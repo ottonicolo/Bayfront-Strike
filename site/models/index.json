@@ -1,0 +1,584 @@
+[
+  {
+    "id": "T36000180000106E12",
+    "bytes": 8012388,
+    "surveys": 3,
+    "triangles": 74546
+  },
+  {
+    "id": "T36000186000106E14",
+    "bytes": 6586024,
+    "surveys": 1,
+    "triangles": 61005
+  },
+  {
+    "id": "B365561835502063A0",
+    "bytes": 4857132,
+    "surveys": 61,
+    "triangles": 59527
+  },
+  {
+    "id": "T36750180000106E13",
+    "bytes": 433764,
+    "surveys": 1,
+    "triangles": 19293
+  },
+  {
+    "id": "I367781830407063A1",
+    "bytes": 1313732,
+    "surveys": 23,
+    "triangles": 13266
+  },
+  {
+    "id": "I367821829907063A1",
+    "bytes": 1269816,
+    "surveys": 20,
+    "triangles": 12835
+  },
+  {
+    "id": "B365291865802063A0",
+    "bytes": 1062476,
+    "surveys": 8,
+    "triangles": 12569
+  },
+  {
+    "id": "B366771855901063A0",
+    "bytes": 874692,
+    "surveys": 17,
+    "triangles": 10575
+  },
+  {
+    "id": "B365931850802063A0",
+    "bytes": 949212,
+    "surveys": 7,
+    "triangles": 10536
+  },
+  {
+    "id": "I363841834407063A0",
+    "bytes": 894520,
+    "surveys": 10,
+    "triangles": 8820
+  },
+  {
+    "id": "B368071821301063A0",
+    "bytes": 769836,
+    "surveys": 12,
+    "triangles": 8412
+  },
+  {
+    "id": "B364261823601063A0",
+    "bytes": 674364,
+    "surveys": 4,
+    "triangles": 8192
+  },
+  {
+    "id": "B365301861101063A0",
+    "bytes": 626448,
+    "surveys": 5,
+    "triangles": 7875
+  },
+  {
+    "id": "B365321848401063A0",
+    "bytes": 733512,
+    "surveys": 13,
+    "triangles": 7823
+  },
+  {
+    "id": "I364951852607063A0",
+    "bytes": 738416,
+    "surveys": 12,
+    "triangles": 7322
+  },
+  {
+    "id": "B365821826601063A0",
+    "bytes": 546388,
+    "surveys": 10,
+    "triangles": 6250
+  },
+  {
+    "id": "B366451844501063A0",
+    "bytes": 498820,
+    "surveys": 2,
+    "triangles": 6107
+  },
+  {
+    "id": "B365581834201063A0",
+    "bytes": 447268,
+    "surveys": 4,
+    "triangles": 5742
+  },
+  {
+    "id": "B364251812001063A0",
+    "bytes": 406444,
+    "surveys": 6,
+    "triangles": 4743
+  },
+  {
+    "id": "I367821836007063A1",
+    "bytes": 433248,
+    "surveys": 11,
+    "triangles": 4336
+  },
+  {
+    "id": "I365401851903063A0",
+    "bytes": 423104,
+    "surveys": 4,
+    "triangles": 4135
+  },
+  {
+    "id": "B364591826001063A0",
+    "bytes": 345064,
+    "surveys": 2,
+    "triangles": 3975
+  },
+  {
+    "id": "B366611841701063A0",
+    "bytes": 303584,
+    "surveys": 2,
+    "triangles": 3754
+  },
+  {
+    "id": "B366351831401063A0",
+    "bytes": 294552,
+    "surveys": 10,
+    "triangles": 3602
+  },
+  {
+    "id": "B366681852101063A0",
+    "bytes": 258760,
+    "surveys": 3,
+    "triangles": 3073
+  },
+  {
+    "id": "B366491836101063A0",
+    "bytes": 246848,
+    "surveys": 2,
+    "triangles": 2917
+  },
+  {
+    "id": "B366941850201063A0",
+    "bytes": 228900,
+    "surveys": 4,
+    "triangles": 2900
+  },
+  {
+    "id": "B364381810602063A0",
+    "bytes": 240792,
+    "surveys": 17,
+    "triangles": 2635
+  },
+  {
+    "id": "B364271829201063A0",
+    "bytes": 215904,
+    "surveys": 1,
+    "triangles": 2532
+  },
+  {
+    "id": "B366791846701063A0",
+    "bytes": 191644,
+    "surveys": 8,
+    "triangles": 2377
+  },
+  {
+    "id": "B364551820701063A0",
+    "bytes": 202456,
+    "surveys": 2,
+    "triangles": 2341
+  },
+  {
+    "id": "B367591824401063A0",
+    "bytes": 198596,
+    "surveys": 6,
+    "triangles": 2271
+  },
+  {
+    "id": "B364511829301063A0",
+    "bytes": 187172,
+    "surveys": 2,
+    "triangles": 2218
+  },
+  {
+    "id": "B365861844001063A0",
+    "bytes": 177432,
+    "surveys": 2,
+    "triangles": 2161
+  },
+  {
+    "id": "B364311819101063A0",
+    "bytes": 160320,
+    "surveys": 1,
+    "triangles": 2159
+  },
+  {
+    "id": "B364721831101063A0",
+    "bytes": 162132,
+    "surveys": 2,
+    "triangles": 2059
+  },
+  {
+    "id": "I367141833307063A0",
+    "bytes": 198364,
+    "surveys": 5,
+    "triangles": 1983
+  },
+  {
+    "id": "I366301824103063A0",
+    "bytes": 200944,
+    "surveys": 24,
+    "triangles": 1883
+  },
+  {
+    "id": "B366401843001063A0",
+    "bytes": 138944,
+    "surveys": 1,
+    "triangles": 1814
+  },
+  {
+    "id": "B364881822301063A0",
+    "bytes": 140116,
+    "surveys": 2,
+    "triangles": 1687
+  },
+  {
+    "id": "B366681843901063A0",
+    "bytes": 127872,
+    "surveys": 1,
+    "triangles": 1674
+  },
+  {
+    "id": "B366851849101063A0",
+    "bytes": 122308,
+    "surveys": 1,
+    "triangles": 1557
+  },
+  {
+    "id": "B366181845201063A0",
+    "bytes": 110884,
+    "surveys": 1,
+    "triangles": 1552
+  },
+  {
+    "id": "B365981837601063A0",
+    "bytes": 123760,
+    "surveys": 3,
+    "triangles": 1551
+  },
+  {
+    "id": "B366201840801063A0",
+    "bytes": 127580,
+    "surveys": 1,
+    "triangles": 1546
+  },
+  {
+    "id": "B366271839301063A0",
+    "bytes": 120248,
+    "surveys": 2,
+    "triangles": 1497
+  },
+  {
+    "id": "B366581838701063A0",
+    "bytes": 112412,
+    "surveys": 1,
+    "triangles": 1492
+  },
+  {
+    "id": "B367551816901063A0",
+    "bytes": 126220,
+    "surveys": 2,
+    "triangles": 1480
+  },
+  {
+    "id": "B366441833401063A0",
+    "bytes": 108412,
+    "surveys": 1,
+    "triangles": 1465
+  },
+  {
+    "id": "B364431826301063A0",
+    "bytes": 98056,
+    "surveys": 1,
+    "triangles": 1324
+  },
+  {
+    "id": "B365471823801063A0",
+    "bytes": 100048,
+    "surveys": 1,
+    "triangles": 1316
+  },
+  {
+    "id": "B364781819801063A0",
+    "bytes": 99264,
+    "surveys": 1,
+    "triangles": 1312
+  },
+  {
+    "id": "B365061839001063A0",
+    "bytes": 104728,
+    "surveys": 2,
+    "triangles": 1309
+  },
+  {
+    "id": "B364931824901063A0",
+    "bytes": 94340,
+    "surveys": 1,
+    "triangles": 1255
+  },
+  {
+    "id": "B365311818301063A0",
+    "bytes": 98960,
+    "surveys": 7,
+    "triangles": 1255
+  },
+  {
+    "id": "B366461840101063A0",
+    "bytes": 110248,
+    "surveys": 1,
+    "triangles": 1240
+  },
+  {
+    "id": "I364011846804063A0",
+    "bytes": 125460,
+    "surveys": 7,
+    "triangles": 1175
+  },
+  {
+    "id": "B364121822701063A0",
+    "bytes": 78204,
+    "surveys": 1,
+    "triangles": 1124
+  },
+  {
+    "id": "B365621849001063A0",
+    "bytes": 109136,
+    "surveys": 1,
+    "triangles": 1057
+  },
+  {
+    "id": "B364531836501063A0",
+    "bytes": 85308,
+    "surveys": 3,
+    "triangles": 1014
+  },
+  {
+    "id": "B364581832001063A0",
+    "bytes": 75976,
+    "surveys": 1,
+    "triangles": 988
+  },
+  {
+    "id": "B365071830101063A0",
+    "bytes": 75316,
+    "surveys": 1,
+    "triangles": 985
+  },
+  {
+    "id": "B365211824801063A0",
+    "bytes": 64348,
+    "surveys": 2,
+    "triangles": 844
+  },
+  {
+    "id": "B365341821101063A0",
+    "bytes": 86620,
+    "surveys": 13,
+    "triangles": 820
+  },
+  {
+    "id": "B367411835001063A0",
+    "bytes": 64268,
+    "surveys": 1,
+    "triangles": 813
+  },
+  {
+    "id": "B365081819501063A0",
+    "bytes": 60112,
+    "surveys": 2,
+    "triangles": 754
+  },
+  {
+    "id": "B365021827501063A0",
+    "bytes": 53260,
+    "surveys": 2,
+    "triangles": 659
+  },
+  {
+    "id": "B364941835001063A0",
+    "bytes": 46588,
+    "surveys": 1,
+    "triangles": 585
+  },
+  {
+    "id": "B366991845901063A0",
+    "bytes": 41748,
+    "surveys": 1,
+    "triangles": 499
+  },
+  {
+    "id": "B366261834401063A0",
+    "bytes": 38644,
+    "surveys": 1,
+    "triangles": 441
+  },
+  {
+    "id": "B365861850301063A0",
+    "bytes": 39516,
+    "surveys": 1,
+    "triangles": 409
+  },
+  {
+    "id": "B364471839301063A0",
+    "bytes": 40028,
+    "surveys": 1,
+    "triangles": 405
+  },
+  {
+    "id": "B364211818901063A0",
+    "bytes": 37948,
+    "surveys": 1,
+    "triangles": 389
+  },
+  {
+    "id": "B365451868301063A0",
+    "bytes": 34276,
+    "surveys": 1,
+    "triangles": 379
+  },
+  {
+    "id": "B365951848901063A0",
+    "bytes": 39492,
+    "surveys": 1,
+    "triangles": 373
+  },
+  {
+    "id": "B366051839901063A0",
+    "bytes": 28120,
+    "surveys": 1,
+    "triangles": 309
+  },
+  {
+    "id": "B363871822601063A0",
+    "bytes": 28724,
+    "surveys": 1,
+    "triangles": 308
+  },
+  {
+    "id": "B367821818201063A0",
+    "bytes": 27196,
+    "surveys": 1,
+    "triangles": 299
+  },
+  {
+    "id": "B364051824801063A0",
+    "bytes": 23748,
+    "surveys": 1,
+    "triangles": 258
+  },
+  {
+    "id": "B366011828001063A0",
+    "bytes": 19620,
+    "surveys": 1,
+    "triangles": 222
+  },
+  {
+    "id": "B367871823701063A0",
+    "bytes": 18664,
+    "surveys": 1,
+    "triangles": 205
+  },
+  {
+    "id": "B364191824501063A0",
+    "bytes": 17676,
+    "surveys": 1,
+    "triangles": 196
+  },
+  {
+    "id": "B364081851001063A0",
+    "bytes": 19712,
+    "surveys": 1,
+    "triangles": 188
+  },
+  {
+    "id": "B366331835801063A0",
+    "bytes": 17364,
+    "surveys": 1,
+    "triangles": 186
+  },
+  {
+    "id": "B367461831501063A0",
+    "bytes": 19300,
+    "surveys": 1,
+    "triangles": 175
+  },
+  {
+    "id": "B366981828601063A0",
+    "bytes": 15504,
+    "surveys": 1,
+    "triangles": 164
+  },
+  {
+    "id": "B366791854601063A0",
+    "bytes": 13424,
+    "surveys": 1,
+    "triangles": 147
+  },
+  {
+    "id": "B367161817001063A0",
+    "bytes": 9892,
+    "surveys": 1,
+    "triangles": 97
+  },
+  {
+    "id": "B366811818001063A0",
+    "bytes": 8668,
+    "surveys": 1,
+    "triangles": 92
+  },
+  {
+    "id": "B364611848801063A0",
+    "bytes": 8100,
+    "surveys": 1,
+    "triangles": 82
+  },
+  {
+    "id": "B364731833401063A0",
+    "bytes": 7560,
+    "surveys": 1,
+    "triangles": 72
+  },
+  {
+    "id": "B367881829401063A0",
+    "bytes": 7180,
+    "surveys": 1,
+    "triangles": 68
+  },
+  {
+    "id": "B364101824801063A0",
+    "bytes": 6044,
+    "surveys": 1,
+    "triangles": 59
+  },
+  {
+    "id": "B365581866701063A0",
+    "bytes": 4860,
+    "surveys": 1,
+    "triangles": 39
+  },
+  {
+    "id": "B363991857901063A0",
+    "bytes": 4376,
+    "surveys": 2,
+    "triangles": 22
+  },
+  {
+    "id": "B365821862201063A0",
+    "bytes": 2904,
+    "surveys": 1,
+    "triangles": 16
+  },
+  {
+    "id": "B364931817901063A0",
+    "bytes": 2404,
+    "surveys": 1,
+    "triangles": 10
+  }
+]

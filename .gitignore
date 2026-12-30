@@ -1,0 +1,15 @@
+.DS_Store
+node_modules/
+__pycache__/
+*.pyc
+.cache/
+raw/
+.env*
+*.log
+*.blend1
+/sources
+test-output/
+/assets/*.glb
+/assets
+
+/OpenPolyU 3D.app/
