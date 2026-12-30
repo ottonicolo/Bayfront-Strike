@@ -6,17 +6,19 @@ function floorCovered(scene,layout,world){
   if(!floor||floor.material.transparent||floor.material.alphaTest>0||!floor.material.depthWrite)return false
   const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),.998,1.002)
   for(const side of [-1,1])for(const end of [-1,1]){
-    ray.ray.origin.set((layout.width+.015)*side,1,(layout.depth+.015)*end).applyMatrix4(world)
+    ray.ray.origin.set((layout.width+.015)*side,0,(layout.depth+.015)*end).applyMatrix4(world)
+    ray.ray.origin.y++
     if(!ray.intersectObject(floor,false).length)return false
   }
   return true
 }
 
-export function arenaScreen(layout,basis,scene){
+export function arenaScreen(layout,basis,scene,scale=1){
   const [x,y,z,angle,local]=layout.origin
   const world=new Matrix4().makeRotationY(angle)
   if(local)world.multiply(new Matrix4().makeTranslation(x,y,z))
   else world.setPosition(x,y,z)
+  world.scale(new Vector3(scale,scale,scale))
   const floor=floorCovered(scene,layout,world)
   const e=world.invert().multiply(basis).elements
   const panels=[],faces=[[],[],[],[]]
@@ -43,7 +45,7 @@ export function arenaScreen(layout,basis,scene){
     if(position.x===px&&position.y===py&&position.z===pz)return
     px=position.x;py=position.y;pz=position.z
     ox=position.x*e[0]+position.z*e[8]+e[12]
-    oy=position.y+e[13]
+    oy=position.y*e[5]+e[13]
     oz=position.x*e[2]+position.z*e[10]+e[14]
     rx=width-ox;lx=width+ox;rz=depth-oz;lz=depth+oz
     valid=Math.min(lx,rx,lz,rz,oy)>.17
@@ -84,7 +86,7 @@ export function arenaScreen(layout,basis,scene){
     const du=Math.abs(e[0])*dx+Math.abs(e[8])*dz+.015
     const dv=Math.abs(e[2])*dx+Math.abs(e[10])*dz+.015
     const x0=u-du,x1=u+du,z0=v-dv,z1=v+dv
-    const low=min.y+e[13]-oy-.015,high=max.y+e[13]-oy+.015
+    const low=min.y*e[5]+e[13]-oy-.015,high=max.y*e[5]+e[13]-oy+.015
     if(floor&&(high+oy<-.01||x0>rx||-x1>lx||z0>rz||-z1>lz)){
       if(oy<=1.302?high+oy<1.302:high<(1.302-oy)*Math.max(1,x1/rx,-x0/lx,z1/rz,-z0/lz))return true
     }

@@ -8,6 +8,7 @@ import {bayExterior} from './bay-exterior.js'
 import {wingPoint,towerPoint} from './bay-plan.js'
 import {visibility} from './visibility.js'
 import {cityLayers} from './payload.js'
+import {getArena} from './arena.js'
 
 async function unpack(file){
   const response=await fetch(file+'.bin')
@@ -73,33 +74,59 @@ function illumination(bytes,depth){
   t.unpackAlignment=1;t.needsUpdate=true
   return {volume:t}
 }
-export async function city(scene,camera,renderer,compact,progress){
+export function fitCanopy(scene,layout=getArena('canopy')){
+  const [x,y,z]=layout.origin,scale=layout.scale
+  const pivot=new T.Vector3(x,y,z).multiplyScalar(1-scale)
+  for(const name of ['Veteran trees · crown','Veteran trees · trunks','Veteran trees · trunks and limbs',
+    'University Square · timber','University Square · frame']){
+    const part=scene.getObjectByName(name)
+    if(!part)continue
+    part.position.copy(pivot)
+    part.scale.setScalar(scale)
+  }
+}
+export const sharedTextures=Object.freeze(['brick','bark','stone','leaf','sky','wood','concrete','aggregate','banyan','asphalt','hibiscus','roof','cirrus','glass','steel','fern','mulch','runoff','limestone','zoysia'])
+export const cityTextures=Object.freeze(['lawn','gate','ficus','diner','sprig','pendant'])
+
+export async function environmentMaps(compact,progress){
+  let loaded=4
+  const [cube]=await Promise.all([
+    readCube(0,compact),
+    prepareMaps(null,sharedTextures,()=>progress(++loaded))
+  ])
+  cube.addEventListener('dispose',cube.onUpdate)
+  cube.onUpdate=null
+  progress(26)
+  return cube
+}
+
+export async function city(scene,camera,renderer,compact,cube,progress,waitForCity){
   const district=new T.Group()
   scene.add(district)
-  const active=['brick','bark','lawn','stone','leaf','sky','wood','concrete','aggregate','banyan','gate','asphalt','hibiscus','roof','cirrus','glass','steel','fern','diner','ficus','mulch','runoff','limestone','sprig','zoysia','pendant']
-  let loaded=4
+  let loaded=26
   const add=n=>progress(loaded+=n)
-  const [models,field,cube,layers]=await Promise.all([
-    unpack('city').then(data=>{add(8);return cityMeshes(data)}),
-    unpack('bounce').then(bytes=>{
+  const [models,field,layers]=await Promise.all([
+    unpack('city').then(async data=>{await waitForCity?.();add(8);return cityMeshes(data)}),
+    unpack('bounce').then(async bytes=>{
+      await waitForCity?.()
       add(2)
       return illumination(bytes,renderer.capabilities.max3DTextureSize||renderer.getContext().getParameter(renderer.getContext().MAX_3D_TEXTURE_SIZE))
     }),
-    readCube(0,compact).then(cube=>{add(2);return cube}),
     cityLayers(()=>add(1)),
-    prepareMaps(null,active,()=>add(1))
+    prepareMaps(null,cityTextures,()=>add(1))
   ])
-  const checkpoint=n=>{
+  const checkpoint=async n=>{
     progress(n)
-    return globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0))
+    await (globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0)))
+    await waitForCity?.()
   }
   await checkpoint(46)
   const venue=await assemble(scene,district,maps,compact,checkpoint,true,models,{layers})
+  await checkpoint(89)
+  fitCanopy(scene)
   const skyline=bayBuilder(scene,district,maps)
   bayExterior(skyline,skyline.row(wingPoint,88.5),skyline.row(towerPoint,35.7))
   skyline.finish()
-  const close=cube.onUpdate
-  cube.onUpdate=null
   venue.reflect(cube)
   for(const lab of venue.probes)lab?.activate(cube)
   scene.traverse(o=>{
@@ -107,7 +134,8 @@ export async function city(scene,camera,renderer,compact,progress){
     if(o.material?.userData.detail?.startsWith('T'))o.renderOrder=200
     if(o.name.startsWith('Skyline ')||o.name==='District embankments')o.renderOrder=231
   })
+  await checkpoint(90)
   lightSurfaces(scene,field)
   const reset=visibility(scene,camera)
-  return {animate:venue.animate,reset,close}
+  return {animate:venue.animate,reset}
 }

@@ -5,15 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0a1721">
 <title>Bayfront Strike</title>
-<meta name="description" content="A first-person robot shooter. Play 5v5 against bots in three waterfront arenas.">
+<meta name="description" content="Fight in three waterfront arenas or outlast 99 bots in a solo battle royale across Bay Campus.">
 <meta property="og:title" content="Bayfront Strike">
-<meta property="og:description" content="Three arenas. Two squads. Play in your browser.">
+<meta property="og:description" content="5v5 or solo battle royale. Play in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://ottonicolo.github.io/Bayfront-Strike/strike.webp">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMwYjFjMjYiLz48cGF0aCBkPSJNMTcgMTJoMzVsNCA1LTYgMTItNSAzIDIgNC03IDEzLTYgM0g3bDEwLTE4aDEybC01IDloN2w1LTlIMTlsNS05aDE0bDMtNUgxM3oiIGZpbGw9IiNmZjY5M2UiLz48cGF0aCBkPSJNOSAyNWgxMGwtNSA5SDR6IiBmaWxsPSIjNzRmNGRmIi8+PC9zdmc+Cg==">
 <link rel="preload" as="font" type="font/woff2" href="display.woff2" crossorigin>
 <link rel="preload" as="image" href="strike.webp">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="cartography.css">
+<link rel="stylesheet" href="locker.css">
 <script type="module" src="app.js"></script>
 </head>
 <body data-state="menu" data-loaded="false">
@@ -32,12 +34,16 @@
 <symbol id="medal" viewBox="0 0 24 24"><path d="M8 12 4 3h5l3 6 3-6h5l-4 9"/><circle cx="12" cy="16" r="5.5"/></symbol>
 <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M1 12h6m10 0h6M12 1v6m0 10v6"/></symbol>
 <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8z"/></symbol>
+<symbol id="bag" viewBox="0 0 24 24"><path d="M4 7h16l1.3 14H2.7L4 7Zm4 2V6a4 4 0 1 1 8 0v3"/></symbol>
+<symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 5h3q2 0 4 4m4 6q2 4 4 4h3m0-14h-3q-2 0-6 7t-6 7H3M18 2l3 3-3 3m0 8 3 3-3 3"/></symbol>
+<symbol id="turn" viewBox="0 0 24 24"><path d="M8 6C-1 8-1 16 11 16h3M8 13l4 3-4 3m8-13c8 2 8 8 2 9"/></symbol>
 </svg>
 <canvas id="world" tabindex="-1" aria-label="Bayfront Strike"></canvas>
 <main id="front">
 <header>
 <div class="badge solo"><img src="icon.svg" alt="" width="40" height="40"><i></i><span data-t="solo">Single player</span><span data-t="bots">vs bots</span></div>
 <nav>
+<button id="store" class="tool" data-label="store"><svg><use href="#bag"/></svg><span data-t="store">Store</span></button>
 <button id="career" class="tool" data-label="profile" hidden><svg><use href="#medal"/></svg><span data-t="profile"></span></button>
 <label class="tool lang"><svg><use href="#globe"/></svg><span data-t="short">EN</span><svg class="down"><use href="#next"/></svg>
 <select id="language" data-label="language" aria-label="Language"><option value="en">English</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select></label>
@@ -51,6 +57,7 @@
 <div id="modes" data-label="mode" role="group">
 <button data-mode="relay" data-t="relay" aria-pressed="true">Uplink</button>
 <button data-mode="clash" data-t="clash" aria-pressed="false">Team clash</button>
+<button data-mode="royale" aria-pressed="false"><span data-t="royale">Royale</span><small>100</small></button>
 <button data-mode="range" data-t="range" aria-pressed="false">Range</button>
 </div>
 <p id="details"></p>
@@ -77,13 +84,15 @@
 <span class="linkNote">Windows / macOS · <span data-t="saves">Local saves</span></span>
 </div>
 <div id="portable" hidden><svg><use href="#medal"/></svg><span data-t="saves"></span></div>
-<div id="build" class="badge"><span id="nosave" data-t="noSave">Web · No saves</span><i></i>V1.0.1</div>
+<div id="build" class="badge"><span id="nosave" data-t="noSave">Web · No saves</span><i></i>V1.1.0</div>
 </footer>
 </main>
 <div id="hud" hidden>
-<div id="hurt"></div><div id="angle" hidden></div>
+<div id="storm" hidden></div><div id="hurt"></div><div id="angle" hidden></div>
 <div class="top"><div class="scores"><b id="blue">0</b><span id="time">01:15</span><b id="red">0</b></div><div id="targetLine"></div><p id="task"></p></div>
 <div id="map"><canvas id="radar" width="270" height="368"></canvas><span class="badge" id="place"></span></div>
+<div id="course" hidden><svg viewBox="0 0 24 24"><path d="M12 2 21 21 12 17 3 21Z"/></svg><span></span></div>
+<div id="pickup" hidden></div>
 <div id="news"></div><div id="markers"></div>
 <div id="reticle"><i></i><i></i><i></i><i></i><b></b></div>
 <div id="hit" hidden><i></i><i></i><i></i><i></i></div>
@@ -102,6 +111,7 @@
 <div id="touch" hidden>
 <button id="pauseTouch" data-label="pause">Ⅱ</button>
 <button data-pad="Tab" id="showScore" data-label="score"><svg><use href="#bars"/></svg></button>
+<button data-pad="KeyV" id="viewTouch" data-label="KeyV">3P</button>
 <div id="stick" role="button" data-label="move"><i></i></div>
 <button data-pad="KeyQ" id="swapTouch" data-label="KeyQ">⇄</button>
 <button data-pad="aim" id="aimTouch" data-label="aim"><svg><use href="#target"/></svg></button>
@@ -114,6 +124,37 @@
 </div>
 <section id="board" hidden></section>
 <section id="overlay" hidden>
+<div id="tactical" role="dialog" aria-modal="true" data-label="overview" hidden></div>
+<div id="outfitter" role="dialog" aria-modal="true" data-label="store" hidden>
+<div class="closetHeader">
+<button id="exitStore" class="tool" data-label="back"><svg><use href="#prev"/></svg><span data-t="back"></span></button>
+<h2 data-t="store"></h2>
+<div class="wallet"><i>CR</i><b id="coins"></b></div>
+</div>
+<div id="mannequin">
+<canvas id="mirror" data-label="rotate"></canvas>
+<div id="suitLoading" class="badge" data-t="loading"></div>
+<div class="mirrorTools">
+<button id="spin" class="tool" data-label="spin"><svg><use href="#turn"/></svg></button>
+<span data-t="rotate"></span>
+<button id="mix" class="tool" data-label="randomLook"><svg><use href="#shuffle"/></svg></button>
+</div>
+</div>
+<section id="catalog">
+<div id="sections" role="group" data-label="categories"></div>
+<div id="collection">
+<b id="itemName"></b>
+<select id="finishFilter" data-label="fxTab"></select>
+<button class="small" id="inventory" aria-pressed="false" data-t="owned"></button>
+</div>
+<div id="merch"></div>
+<div class="basket">
+<div class="cartLine"><div id="traits"></div><button id="undoLook" class="small" data-t="undoLook"></button></div>
+<button id="unlock" class="primary"><span></span><b></b></button>
+<p id="earn" role="status"></p>
+</div>
+</section>
+</div>
 <div id="paused" class="panel compact" hidden>
 <p id="resumeNote" class="kicker"></p><h2 data-t="paused"></h2>
 <button id="resume" class="primary"><span data-t="resume"></span><svg><use href="#arrow"/></svg></button>
@@ -123,6 +164,7 @@
 <div id="options" class="panel" hidden>
 <div class="panelhead"><h2 data-t="settings"></h2><button class="close" data-label="close"><svg><use href="#closeX"/></svg></button></div>
 <div class="prefs">
+<label><span data-t="perspective"></span><select id="perspective"><option value="first" data-t="firstPerson"></option><option value="third" data-t="thirdPerson"></option></select></label>
 <label><span data-t="audio"></span><input type="range" id="volume" step=".01" min="0" max="1"><output id="vol"></output></label>
 <label><span data-t="sens"></span><input type="range" id="sensitivity" min=".25" max="2.5" step=".05"><output id="sense"></output></label>
 <label><span data-t="fov"></span><input type="range" id="fov" min="58" max="94" step="1"><output id="view"></output></label>
@@ -141,6 +183,7 @@
 <p class="kicker" id="summaryMode"></p><h2 id="winner"></h2>
 <div id="finalScore"></div>
 <div class="data" id="records"></div>
+<p class="reward" id="earned"></p>
 <div class="foot"><button id="again" class="primary" data-t="again"></button><button id="home" class="alt" data-t="menu"></button></div>
 </div>
 <div id="record" class="panel" hidden>

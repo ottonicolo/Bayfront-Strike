@@ -1,14 +1,18 @@
 import * as T from 'three'
+import {makeHead,makeBun,shieldLine} from './suit-head.js'
+import {makeBody,makePack} from './suit-body.js'
+import {makePelvis,makeUpper,makeForearm,makeThigh,makeShin,makeBoot,makeGlove} from './suit-limbs.js'
+import {suitMaterial,suitEffects,suitVisor} from './suit-material.js'
 
 const pi=Math.PI,rad=pi/180
 const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(v,h))
 const ease=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
 const coat=(rgb,metal=.23,rough=.4,team=0,light=0)=>[...new T.Color(rgb).toArray(),team,light,metal,rough]
 const rubber=coat(0x101820,.08,.82),joint=coat(0x212b36,.38,.48),graphite=coat(0x384751,.31,.39)
-const titanium=coat(0x839199,.49,.31),alloy=coat(0xbac5c9,.48,.33),ceramic=coat(0xedece2,.13,.35)
+const titanium=coat(0x839199,.49,.31),alloy=coat(0xbac5c9,.48,.33)
 const paint=coat(0xf3f4f5,.17,.36,1,.13),trim=coat(0x9ba7ac,.24,.36,1,.06)
-const lens=coat(0xfbffff,.08,.2,1,1.23),led=coat(0xcaffff,.06,.25,.62,2.12)
-const glass=coat(0x101c29,.26,.22),brass=coat(0xe7ab6c,.44,.31),white=coat(0xf4f7ef,.1,.32,0,.18)
+const lens=coat(0xfbffff,.08,.2,1,1.23)
+const glass=coat(0x101c29,.26,.22),brass=coat(0xe7ab6c,.44,.31)
 
 function part(build){
   const p=[],n=[],rgb=[],surface=[],edge=[],travel=[],ids=[],solids=[]
@@ -102,186 +106,10 @@ function part(build){
   for(const [key,values,size] of [['position',p,3],['normal',n,3],['color',rgb,3],['coating',surface,4],['margins',edge,4],['travel',travel,3]]){
     geo.setAttribute(key,new T.Float32BufferAttribute(values,size))
   }
+  geo.setAttribute('textile',new T.BufferAttribute(new Float32Array(p.length/3*4),4))
   geo.setIndex(ids)
   geo.computeBoundingSphere()
   return geo
-}
-
-function helmet({box,loft,shell,pin}){
-  loft(joint,0,6,[[-168,195,205,-33],[-115,280,268,-7],[-41,321,313],[92,322,319],[163,259,262]])
-  loft(graphite,0,29,[[-118,229,221],[-93,299,275],[85,328,297],[132,290,258]])
-  loft(ceramic,0,2,[[63,353,369,-10],[115,365,357,-5],[189,265,292,14],[209,201,225,19],[213,179,195,25]],.245)
-  loft(paint,0,0,[[89,80,385,-13],[124,84,370,-7],[198,69,282,14],[218,62,211,21]],.11)
-  loft(rubber,0,-20,[[-62,303,309],[8,355,329,-4],[82,357,342,-6],[97,317,340,-4]],.248)
-  loft(glass,0,-71,[[-71,166,217,-3],[-37,290,246,-1],[47,329,261],[70,317,259]],.31)
-  loft(trim,0,-111,[[-47,197,170],[1,298,190],[58,299,184]],.31)
-  loft(lens,0,-135,[[-25,187,143],[-7,249,152],[36,298,144],[45,291,138]],.305)
-  box(led,0,12,-211,136,6,3)
-  loft(graphite,0,-115,[[-165,124,120,18],[-137,159,137,4],[-83,162,139],[-65,94,126,-3]])
-  for(let j=0;j<3;j++)box(rubber,0,-98-14*j,-185+j*1.3,92-7*j,7,5)
-  for(const s of [-1,1]){
-    loft(ceramic,s*116,-81,[[-134,39,134,2,-s*28],[-106,60,149,-3,-s*14],[-37,64,137,1,s*15],[-23,49,113,5,s*16]])
-    box(titanium,119*s,-80,-162,14,57,9,0,0,-23*s)
-    pin(rubber,166*s,2,22,86,32)
-    pin(titanium,184*s,2,22,72,16)
-    pin(joint,195*s,2,22,54,11)
-    pin(paint,201*s,2,22,37,5)
-    pin(graphite,205*s,2,22,17,6,'x',6)
-    box(paint,79*s,102,154,37,26,16,0,s*12)
-    box(joint,83*s,147,-153,50,11,16,34,0,0)
-    box(titanium,87*s,17,165,19,77,9)
-  }
-  shell(rubber,0,15,169,130,77,30,5)
-  for(const s of [-1,1]){
-    box(titanium,s*145,108,59,28,19,47,0,s*9)
-    for(let i=0;i<3;i++)box(rubber,s*152,54-i*22,99,24,10,58,0,s*27)
-    box(graphite,91*s,144,-149,31,9,15,34,0,0)
-  }
-  box(lens,0,24,185,91,14,3)
-  for(let i=-1;i<=1;i++)box(graphite,32*i,-5,186,24,12,6)
-}
-
-function chest({box,loft,shell,pin}){
-  pin(rubber,0,207,0,80,117,'y',12)
-  for(const y of [202,229])pin(titanium,0,y,0,85,10,'y',12)
-  pin(graphite,0,195,0,117,39,'y',12)
-  pin(titanium,0,210,0,115,10,'y',12)
-  loft(joint,0,3,[[-199,240,177],[-85,288,212],[36,433,267],[147,420,246],[191,267,202]])
-  for(let j=0;j<3;j++){
-    const a=279+26*j,b=184+16*j
-    shell(j?graphite:joint,0,-157+44*j,-7,a,38,b,6)
-    box(titanium,0,-147+44*j,-b/2-9,58,5,7)
-  }
-  loft(graphite,0,0,[[-89,308,258,-9],[44,456,312,-8],[144,434,291],[186,303,250]])
-  loft(ceramic,0,-88,[[-56,264,134,-10],[56,435,180,-6],[128,420,147,2],[165,276,112,8]])
-  loft(paint,0,-136,[[-42,157,100,5],[11,283,136],[93,344,125],[118,302,101,6]],.29)
-  loft(rubber,0,-191,[[17,48,30,-2],[82,104,32,3],[91,93,31,3]])
-  box(led,0,64,-206,56,8,4)
-  for(const s of [-1,1]){
-    box(ceramic,155*s,144,-73,72,67,163,0,0,-s*13)
-    box(graphite,167*s,168,-72,31,30,148,0,0,-s*13)
-    box(titanium,154*s,79,-177,28,12,11,0,s*25)
-    box(trim,178*s,11,-145,31,71,33,0,s*29,-s*13)
-    box(joint,203*s,31,-45,21,110,86,0,0,-s*17)
-    shell(joint,s*140,53,128,86,235,101,11)
-    pin(titanium,140*s,65,156,31,175,'y')
-    for(const y of [-13,89,135])pin(rubber,140*s,y,156,36,18,'y')
-    box(lens,140*s,36,188,11,63,5)
-  }
-  shell(graphite,0,58,162,210,271,104,13)
-  shell(paint,0,91,207,168,189,44,8)
-  box(rubber,0,91,231,118,128,9)
-  for(let j=0;j<5;j++)box(j===0?lens:titanium,0,138-j*23,237,94,7,8)
-  box(titanium,0,-38,214,90,14,8)
-}
-
-function pelvis({box,shell,pin,loft}){
-  pin(joint,0,107,0,111,128,'y',12)
-  for(let j=0;j<2;j++)pin(titanium,0,124+j*27,0,118,10,'y',12)
-  loft(graphite,0,0,[[-77,220,164],[-15,343,203],[86,342,212],[112,280,196]])
-  shell(rubber,0,57,0,383,61,235,6)
-  shell(titanium,0,49,-108,126,72,42,7)
-  box(joint,0,49,-131,82,43,5)
-  box(paint,0,49,-135,54,15,4)
-  for(const s of [-1,1]){
-    shell(graphite,s*189,35,-8,79,144,152,9)
-    box(trim,s*225,71,-8,12,33,102)
-    shell(joint,s*111,37,106,86,98,60)
-    box(titanium,s*111,56,136,51,14,8)
-    loft(ceramic,s*90,-70,[[-31,42,56,0,-s*16],[4,79,91],[31,72,92]])
-  }
-}
-
-function upperArm({box,loft,shell,pin}){
-  pin(rubber,0,0,0,76,141)
-  pin(joint,0,-160,0,66,219,'y')
-  loft(paint,0,-2,[[-109,174,182],[-60,218,223],[39,225,207],[53,210,198]],.255)
-  loft(ceramic,0,-2,[[39,226,209],[61,206,198],[92,173,172],[107,147,143]],.26)
-  for(const s of [-1,1]){
-    box(joint,s*111,-4,-4,8,57,102)
-    for(let i=0;i<3;i++)box(i===0?led:ceramic,s*116,-4,-32+i*26,3,32,12,18)
-    box(graphite,65*s,-185,0,16,127,65)
-    pin(titanium,s*73,-177,0,11,4,'x',6)
-  }
-  shell(graphite,0,-158,0,138,105,158,8)
-  loft(ceramic,0,-49,[[-230,75,50],[-206,98,85],[-126,123,94],[-116,107,83]])
-  pin(titanium,0,-241,0,59,35,'y')
-  pin(joint,0,-286,0,54,72,'y')
-}
-
-function forearm({box,loft,shell,pin}){
-  pin(rubber,0,0,0,65,136)
-  for(const s of [-1,1]){
-    pin(titanium,s*71,0,0,48,13)
-    pin(graphite,s*79,0,0,34,6)
-    pin(alloy,s*83,0,0,14,4,'x',6)
-  }
-  pin(joint,0,-157,0,54,246,'y')
-  loft(graphite,0,0,[[-261,100,121],[-192,140,148],[-72,157,168],[-39,128,142]])
-  loft(ceramic,0,-18,[[-239,108,89],[-135,154,151],[-70,163,151],[-52,148,136]])
-  shell(paint,0,-122,-84,95,119,35,8)
-  for(const s of [-1,1]){
-    box(rubber,s*73,-126,4,15,88,51)
-    box(titanium,s*81,-115,4,6,47,17)
-  }
-  pin(trim,0,-242,0,69,24,'y')
-  pin(rubber,0,-278,0,53,37,'y')
-  pin(alloy,0,-272,0,57,9,'y')
-}
-
-function thigh({box,loft,shell,pin}){
-  pin(joint,0,-24,0,73,159)
-  pin(titanium,0,-182,0,61,306,'y')
-  shell(graphite,0,-185,7,153,240,153,10)
-  loft(ceramic,0,-17,[[-322,112,109],[-268,147,158],[-97,177,183],[-71,167,157]])
-  loft(graphite,0,-74,[[-268,70,62],[-160,111,87],[-105,114,80]])
-  for(let i=0;i<3;i++)box(i===0?paint:rubber,0,-137-i*23,-116+i*1.6,69-i*6,10,6)
-  for(const s of [-1,1]){
-    box(titanium,s*72,-202,45,14,157,24)
-    box(joint,s*83,-143,-7,13,48,95)
-    pin(alloy,s*91,-143,-13,10,4,'x',6)
-  }
-  box(rubber,0,-183,84,90,162,11)
-  for(let j=0;j<5;j++)box(j===4?trim:graphite,0,-124-j*25,92,69,12,9)
-  pin(joint,0,-344,0,55,89,'y')
-  pin(rubber,0,-325,0,68,33,'y')
-}
-
-function shank({box,loft,shell,pin}){
-  pin(joint,0,0,0,77,143)
-  for(const s of [-1,1]){
-    pin(titanium,s*76,0,0,50,15)
-    pin(rubber,s*87,0,0,37,7)
-    pin(alloy,s*92,0,0,17,6,'x',6)
-    pin(alloy,s*43,-249,32,16,195,'y',8)
-  }
-  pin(joint,0,-212,0,51,315,'y')
-  loft(graphite,0,0,[[-321,113,131],[-123,153,172],[-63,129,153]])
-  loft(ceramic,0,-29,[[-313,94,91],[-147,146,149],[-91,147,143]])
-  loft(paint,0,-65,[[-266,37,49],[-127,95,92],[-98,84,83]])
-  loft(rubber,0,-62,[[-100,100,99],[-4,152,136],[53,118,121]])
-  loft(titanium,0,-96,[[-67,87,68],[4,140,85],[50,102,67]])
-  box(paint,0,13,-138,72,12,5)
-  shell(joint,0,-342,0,117,66,123,8)
-  pin(alloy,0,-378,0,48,51,'y')
-  for(const s of [-1,1]){
-    pin(titanium,s*46,-198,71,13,179,'y',8)
-    pin(joint,s*46,-188,71,18,82,'y',8)
-    pin(trim,s*46,-154,71,19,11,'y',8)
-  }
-  shell(graphite,0,-167,77,68,140,42)
-  box(paint,0,-128,98,51,19,7)
-  for(let j=0;j<3;j++)box(rubber,0,-165-j*19,98,39,9,7)
-}
-
-function boot({box,loft,shell,pin}){
-  pin(graphite,0,-2,0,50,128)
-  loft(rubber,0,-44,[[-105,158,276],[-88,172,289],[-59,174,286],[-51,160,274]],.236)
-  loft(joint,0,-37,[[-61,164,271],[-24,160,261,4],[27,141,162,25],[53,146,135,36]])
-  loft(titanium,0,-112,[[-64,161,148],[-38,163,146],[-9,128,111,22]])
-  shell(graphite,0,-8,-56,146,42,72,5)
-  box(paint,0,-35,95,97,14,11)
-  for(let i=0;i<4;i++)box(rubber,0,-87,-123+56*i,177,15,27)
 }
 
 const weapons={
@@ -382,56 +210,6 @@ function weapon(type,{box,shell,pin,slide}){
   })
 }
 
-function armor(){
-  const material=new T.MeshStandardMaterial({vertexColors:true})
-  const tint=color=>'vec3('+new T.Color(color).toArray().map(n=>n.toFixed(7)).join(',')+')'
-  material.onBeforeCompile=shader=>{
-    const common='varying vec4 finish, panel; varying vec2 effect; varying vec3 localMm, squad;\n'
-    shader.vertexShader=common+'attribute vec4 coating, margins, pulse; attribute vec3 travel;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      float grab=smoothstep(.04,.26,pulse.w)*(1.-smoothstep(.79,.98,pulse.w));
-      float slide=smoothstep(.28,.45,pulse.w)*(1.-smoothstep(.52,.75,pulse.w));
-      transformed.yz+=travel.xy*grab+vec2(-.136,.014)*travel.z*slide;`)
-      .replace('#include <color_vertex>',`
-      #include <color_vertex>
-      squad=mix(${tint(0x4fead0)},${tint(0xff7542)},pulse.x);
-      vColor.rgb*=mix(vec3(1.),squad,coating.x);
-      finish=coating;
-      panel=margins;
-      localMm=position*1000.;
-      effect=pulse.yz;`)
-    shader.fragmentShader=common+shader.fragmentShader.replace('#include <tonemapping_fragment>',`
-      #include <tonemapping_fragment>
-      float value=max(max(gl_FragColor.r,gl_FragColor.g),gl_FragColor.b);
-      vec3 pigment=vColor.rgb/max(.001,max(vColor.r,max(vColor.g,vColor.b)));
-      float chroma=finish.x*mix(.68,.48,step(.5,finish.y))*(1.-.16*effect.x);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,pigment*value,chroma);`)
-      .replace('#include <color_fragment>', `
-      #include <color_fragment>
-      if(effect.y>0.){
-        float pattern=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-        if(pattern<effect.y)discard;
-      }
-      float gap=min(min(panel.x,panel.y),min(panel.z,panel.w));
-      float pixel=max(.06,length(fwidth(localMm))*.58);
-      vec3 dots=fract(floor(localMm*1.12)*vec3(.1069,.1137,.0933));
-      dots+=dot(dots,dots.yzx+46.43);
-      float grain=(fract((dots.x+dots.y)*dots.z)-.5)*(1.-smoothstep(.36,1.81,pixel));
-      float edge=(1.-smoothstep(.0,.82+pixel,gap))*min(1.,1.1/pixel);
-      float wear=(.02+finish.z*.12)*edge;
-      diffuseColor.rgb=diffuseColor.rgb*(1.+grain*.112)+wear;
-      totalEmissiveRadiance+=diffuseColor.rgb*(finish.y+effect.x*.18);`)
-      .replace('#include <metalnessmap_fragment>','float metalnessFactor=finish.z;')
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(finish.w+grain*.09-.075*edge,.11,.93);')
-      .replace('#include <emissivemap_fragment>',`
-        float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-        totalEmissiveRadiance+=(.027+.056*finish.z)*rim*vec3(.75,.89,1.);
-        vec3 signal=mix(squad,vec3(1.,.95,.89),.145);
-        totalEmissiveRadiance+=signal*effect.x*(.042+.209*edge+.51*rim);`)
-  }
-  return material
-}
-
 function glow(){
   const geo=new T.BufferGeometry()
   const p=[],uv=[],indices=[]
@@ -502,14 +280,38 @@ function contact(){
   })]
 }
 
+const templates=new Map()
+function shellFor(name,build){
+  let source=templates.get(name)
+  if(!source){source=build();templates.set(name,source)}
+  const geometry=new T.BufferGeometry()
+  geometry.boundingSphere=source.boundingSphere.clone()
+  geometry.setIndex(source.index)
+  for(const [key,attribute] of Object.entries(source.attributes))geometry.setAttribute(key,attribute)
+  return geometry
+}
+
+function distantWeapon({box}){
+  box(graphite,0,0,-279,79,107,581)
+  box(joint,0,-89,-249,68,139,131,7)
+  box(rubber,0,3,-679,42,40,292)
+  box(steelTip,0,77,-311,65,61,173)
+  box(trim,0,19,-482,84,34,126)
+  for(const s of [-1,1])box(rubber,s*56,-94,-376+s*114,76,103,115)
+}
+const steelTip=coat(0x455964,.49,.36)
+
 export function createFrames(count){
-  const group=new T.Group(),material=armor()
-  group.name='Bayfront Strike / Frames'
+  const {material,clock,advance}=suitMaterial()
+  const group=new T.Group()
+  group.name='Bayfront Strike / Operators'
   const batches=[]
   function batch(name,geometry,mat=material,multiple=1){
     const capacity=Math.max(1,count*multiple)
     const pulse=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
     geometry.setAttribute('pulse',pulse.setUsage(T.DynamicDrawUsage))
+    const outfit=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
+    geometry.setAttribute('outfit',outfit.setUsage(T.DynamicDrawUsage))
     const mesh=new T.InstancedMesh(geometry,mat,capacity)
     mesh.name=name
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -521,16 +323,37 @@ export function createFrames(count){
     group.add(mesh)
     return mesh
   }
-  const head=batch('Helmet',part(helmet))
-  const torso=batch('Chest',part(chest))
-  const hips=batch('Pelvis',part(pelvis))
-  const upper=batch('Upper arms',part(upperArm),material,2)
-  const lower=batch('Forearms',part(forearm),material,2)
-  const thighs=batch('Thighs',part(thigh),material,2)
-  const shins=batch('Shins',part(shank),material,2)
-  const boots=batch('Boots',part(boot),material,2)
+  function costume(quality){
+    function piece(name,build,many=1,id=0){
+      const key=(quality===1?'Close ':quality===-1?'Distant ':'')+name+(id?' '+id:'')
+      return batch(key,shellFor(key,()=>build(quality,id)),material,many)
+    }
+    function collection(name,build,many=1,shared=false){
+      if(shared)return new Array(8).fill(piece(name,build,many))
+      return Array.from({length:8},(_,id)=>piece(name,build,many,id))
+    }
+    return {
+      heads:collection('Helmet',makeHead),
+      bodies:collection('Chest',makeBody),
+      packs:collection('Backpack',makePack,1,quality<0),
+      hips:piece('Pelvis',makePelvis),
+      sleeves:collection('Upper arms',makeUpper,2,quality<1),
+      lower:piece('Forearms',makeForearm,2),
+      legs:collection('Thighs',makeThigh,2,quality<0),
+      shins:collection('Shins',makeShin,2,quality<0),
+      boots:piece('Boots',makeBoot,2)
+    }
+  }
+  const medium=costume(0),detailed=costume(1),distant=costume(-1)
+  const visor=batch('Face shield',...suitVisor(shieldLine))
+  visor.renderOrder=2
+  const bun=batch('Tied hair',shellFor('Tied hair',makeBun))
+  const gloves=[-1,1].map(s=>batch('Glove '+s,shellFor('Glove '+s,()=>makeGlove(s))))
   const guns={}
-  for(const name of Object.keys(weapons))guns[name]=batch(name,part(b=>weapon(name,b)))
+  for(const name of Object.keys(weapons))guns[name]=batch(name,shellFor(name,()=>part(b=>weapon(name,b))))
+  const farGun=batch('Distant carbine',shellFor('Distant carbine',()=>part(distantWeapon)))
+  const aura=batch('Suit particles',...suitEffects(clock))
+  aura.renderOrder=3
   const flare=batch('Muzzle flash',...glow())
   const shade=batch('Contact',...contact(),3)
   flare.renderOrder=4
@@ -548,11 +371,13 @@ export function createFrames(count){
   function muzzle(index,out=new T.Vector3()){
     return active[index]?out.copy(tips[index]):null
   }
-  let team,flash,dissolve,reload
+  const levels=new Int8Array(count)
+  let team,flash,dissolve,reload,dye,fx,face,seed,width
 
   function put(mesh,m,signal=team){
     const i=mesh.count++
     mesh.setMatrixAt(i,world.multiplyMatrices(root,m))
+    mesh.geometry.attributes.outfit.setXYZW(i,dye,fx,face,seed)
     mesh.geometry.attributes.pulse.setXYZW(i,signal,flash,dissolve,reload)
   }
   function place(m,point,pitch,yaw,roll){
@@ -568,6 +393,7 @@ export function createFrames(count){
     z.normalize()
     x.crossVectors(y,z)
     y.multiplyScalar(extent/length)
+    if(width!==1){x.multiplyScalar(width);z.multiplyScalar(width)}
     put(mesh,local.makeBasis(x,y,z).setPosition(a))
   }
   function jointPair(first,last,a,b,l1,l2,px,py,pz,ca=1,sa=0){
@@ -583,21 +409,42 @@ export function createFrames(count){
     segment(last,middle,b,l2,ca,sa)
   }
   function shadow(u,v,w,d,strength){
-    local.makeScale(w,1,d).setPosition(u,.013,v)
+    local.makeScale(w,1,d).setPosition(u,.027,v)
     put(shade,local,strength*(1-dissolve))
   }
-  function update(actors,time=0,dt=0){
+  function update(actors,time=0,dt=0,wardrobe,eye){
+    advance(time)
     active.fill(0)
     for(const mesh of batches)mesh.count=0
     for(let i=0;i<count;i++){
       const actor=actors[i]
-      if(!actor)continue
+      if(!actor){
+        motion[i]=heading[i]=0
+        continue
+      }
       const death=actor.alive?0:actor.death??10
       if(death>1.23){
         motion[i]=heading[i]=0
         continue
       }
-      team=actor.team
+      const preview=actor.preview===true
+      const style=wardrobe?.[i]
+      const headId=style?.head&7,bodyId=style?.body&7,packId=style?.pack&7,pantsId=style?.pants&7
+      face=style?.face&7;dye=style?.dye&15;fx=style?.fx&7
+      seed=((actor.id??i)*.61803399+face*.067)%1
+      width=(face>=4?.867:.931)*(1-.009*(face%4))
+      let level=0
+      if(preview)level=1
+      else if(eye){
+        const dx=actor.position.x-eye.x,dz=actor.position.z-eye.z,range=dx*dx+dz*dz
+        level=range<(levels[i]===1?225:144)?1:range>(levels[i]===-1?1024:1444)?-1:0
+      }
+      levels[i]=level
+      const {heads,bodies,packs,hips,sleeves,lower,legs,shins:calves,boots}=level===1?detailed:level===-1?distant:medium
+      const shins=calves[pantsId]
+      const upper=sleeves[bodyId]
+      const head=heads[headId],torso=bodies[bodyId],pack=packs[packId],thighs=legs[pantsId]
+      team=actor.team?1:0
       reload=clamp(actor.reload??0)
       const hit=1-ease(.015,.186,actor.hit??10),fire=actor.fire??10
       const recoil=(1-ease(.008,.15,fire))*(actor.alive?1:0)
@@ -605,7 +452,7 @@ export function createFrames(count){
       dissolve=ease(.83,1.23,death)
       const dip=ease(.02,.47,death),fall=ease(.13,.67,death),rest=ease(.33,.69,death)
       const standing=1-fall
-      const speed=clamp(actor.speed??0,0,9),yaw=actor.yaw,pitch=clamp(actor.pitch??0,-1,1)
+      const speed=clamp(actor.speed??0,0,9),yaw=actor.yaw??0,pitch=clamp(actor.pitch??0,-1,1)
       const running=ease(2.5,6.3,speed)
       const frequency=1.03+.218*speed
       const step=clamp(dt,0,.1)
@@ -626,20 +473,29 @@ export function createFrames(count){
       const crouch=clamp(actor.crouch??0)
       const crouching=crouch*(1-dip)
       const h=.852+breath*.004-(.031+.048*running+.017*bounce)*walk-.014*hit*standing-.399*dip-.199*rest-crouch*(.598-.399*dip-.199*rest)
-      const roll=(.03*wave*walk-.105*lateral*walk+.062*hit*side)*standing
+      const roll=preview?.012+.004*breath:(.03*wave*walk-.105*lateral*walk+.062*hit*side)*standing
       const high=ease(.08,.92,pitch)*standing
-      const twist=(-.235+.113*wave*walk+.051*recoil-.089*hit*side-.135*high)*standing
-      const lean=(-.057-.076*walk+pitch*.096+.121*hit-.205*(dip-rest))*standing+1.582*fall
+      const twist=preview?.034+.021*breath:(-.235+.113*wave*walk+.051*recoil-.089*hit*side-.135*high)*standing
+      const lean=preview?-.018+.007*breath:(-.076-.104*walk+pitch*.096+.121*hit-.205*(dip-rest))*standing+1.582*fall
       root.makeRotationY(yaw).setPosition(actor.position)
-      center.set(sway,h,.07*fall+.087*crouching)
-      place(waist,center,fall*.72,facing+.097*wave*walk,.015*wave*walk)
-      put(hips,waist)
+      center.set(sway+(preview?.011:0),h,.07*fall+.087*crouching)
+      place(waist,center,fall*.72,facing+.097*wave*walk,preview?-.019:.015*wave*walk)
+      put(hips,local.copy(waist).scale(scale.set(.161+.839*width,1,width)))
       place(spine,center,lean,twist,roll)
       center.set(0,.343+.026*walk,0).applyMatrix4(spine)
-      put(torso,place(local,center,lean,twist,roll))
-      center.set(0,.762+.04*walk,-.008+.061*walk+(.012*pitch+.051*Math.max(0,-pitch))*standing).applyMatrix4(spine)
-      put(head,place(local,center,clamp(pitch*.81-.013+hit*.19,-.52,.58)*standing+fall*1.51,
-        .019*breath-.045*walk*wave+side*.22*fall,roll*.42))
+      place(local,center,lean,twist,roll)
+      local.scale(scale.set(width,1,width))
+      put(torso,local)
+      put(pack,local)
+      if(fx&&level>=0&&actor.alive)put(aura,local,Number(preview))
+      center.set(0,.772+.04*walk,-.008+.061*walk+(.012*pitch+.051*Math.max(0,-pitch))*standing).applyMatrix4(spine)
+      place(local,center,clamp(pitch*.81-.013+hit*.19,-.52,.58)*standing+fall*1.51,
+        .019*breath-.045*walk*wave+side*.22*fall,roll*.42)
+      const skull=.448+.518*width
+      local.scale(scale.set(skull,.966,skull))
+      put(head,local)
+      if(level>=0&&headId===3)put(visor,local)
+      if(level>=0&&face>=4&&headId!==2&&headId!==6&&headId!==5)put(bun,local)
       if(actor.grounded!==false)shadow(sway,.19*fall,1.09+.23*fall,.89+1.21*fall,.35)
 
       const type=actor.weapon??'rifle',spec=weapons[type]??weapons.rifle
@@ -654,24 +510,30 @@ export function createFrames(count){
         -.118+.019*recoil-.066*fall-.026*high-.044*ads-(pistol?.054*high:0)).applyMatrix4(spine)
       const gunTilt=Math.max(aim,-Math.asin(clamp((center.y-.063)/(spec.muzzle+.01))))
       place(gun,center,gunTilt,-.017*wave*walk+.49*fall+.127*service,roll-.123*walk-.362*fall-.58*service)
-      put(guns[type]??guns.rifle,gun)
-      if(actor.alive){
+      if(!preview)put(level<0&&!pistol?farGun:guns[type]??guns.rifle,gun)
+      if(actor.alive&&!preview){
         center.set(0,0,-spec.muzzle-.01).applyMatrix4(gun)
         tips[i].copy(center).applyMatrix4(root)
         active[i]=1
       }
-      if(actor.alive&&fire<.082){
+      if(!preview&&actor.alive&&fire<.082){
         const strength=1-ease(.012,.082,fire)
         const size=(pistol?.22:type==='marksman'?.44:.316)*(.56+.44*strength)
         put(flare,local.copy(gun).setPosition(center).scale(scale.setScalar(size)),strength)
       }
       for(let s=-1;s<=1;s+=2){
-        start.set(s*.249,.471+.026*high+.026*walk,s===1?0:-.027-.042*high-.047*ads).applyMatrix4(spine)
-        if(s===1)end.set(.068,-.119,-spec.grip+.023)
-        else end.set(-.074,(pistol?-.12:-.073)-.069*grab-.136*slide,
-          -spec.support+.017+(spec.support-spec.grip-(pistol?-.013:.118))*grab+.014*slide)
-        end.applyMatrix4(gun)
-        jointPair(upper,lower,start,end,.314,.301,s*.88,-1+1.15*fall,.39)
+        start.set(s*.218*width,.491+.026*high+.026*walk,preview?0:s===1?0:-.027-.042*high-.047*ads).applyMatrix4(spine)
+        if(preview){
+          end.set(s*.283*width,-.105+.004*s*breath,-.084+.015*breath+s*.018).applyMatrix4(spine)
+          jointPair(upper,lower,start,end,.314,.301,s*.393,-.262,.833)
+          put(gloves[s===1?1:0],place(local,end,.186+.029*breath,s*.121,-s*.082).scale(scale.setScalar(.58+.42*width)))
+        }else{
+          if(s===1)end.set(.068,-.119,-spec.grip+.023)
+          else end.set(-.074,(pistol?-.12:-.073)-.069*grab-.136*slide,
+            -spec.support+.017+(spec.support-spec.grip-(pistol?-.013:.118))*grab+.014*slide)
+          end.applyMatrix4(gun)
+          jointPair(upper,lower,start,end,.314,.301,s*.88,-1+1.15*fall,.39)
+        }
 
         const phase=(gait[i]+(s===1?.5:0))%1
         const stance=.563-.195*running
@@ -681,24 +543,29 @@ export function createFrames(count){
         const drift=stride*(phase<stance?1-2*phase/stance:2*ease(0,1,pass)-1)
         const toe=(-.405+.681*pass)*lift+.118*fall
         const across=drift*(lateral*ca-forward*sa)
-        const along=drift*(lateral*sa+forward*ca)+s*.092*(1-walk*.88)-.524*fall-(s<0?.288:.011)*crouching
-        const spread=.154+.038*Math.abs(lateral)*walk+.059*fall+.031*crouching
+        const along=drift*(lateral*sa+forward*ca)+s*(preview?.072:.093)*(1-walk*.88)-.524*fall-(s<0?.288:.011)*crouching
+        const spread=(preview?.135:.154)+.038*Math.abs(lateral)*walk+.059*fall+.031*crouching
         const offset=s*Math.max(.126,spread+s*across)
         const u=offset*ca+along*sa,v=along*ca-offset*sa
         const footHeight=.105+lift*(.121+.095*running)+.011*fall
-        start.set(s*.116,0,0).applyMatrix4(waist)
+        start.set(s*(.029+.072*width),(preview?.069:.053)*(1-walk)*(1-crouching)*standing,0).applyMatrix4(waist)
         end.set(u,footHeight,v)
         const out=s*(.21+.28*fall)
         jointPair(thighs,shins,start,end,.416,.41,out*ca-standing*sa,1.18*fall,-out*sa-standing*ca,ca,sa)
-        put(boots,place(local,end,toe,facing-s*.139,0))
+        const size=.484+.516*width
+        put(boots,place(local,end,toe,facing-s*.139,0).scale(scale.set(size,1,size)))
         if(actor.grounded!==false)shadow(u,v-.045,.447,.583,.49-.36*lift)
       }
     }
     for(const mesh of batches){
       mesh.visible=mesh.count>0
       if(mesh.visible){
-        mesh.instanceMatrix.needsUpdate=true
-        mesh.geometry.attributes.pulse.needsUpdate=true
+        const matrix=mesh.instanceMatrix,signal=mesh.geometry.attributes.pulse,outfit=mesh.geometry.attributes.outfit
+        matrix.clearUpdateRanges();signal.clearUpdateRanges();outfit.clearUpdateRanges()
+        matrix.addUpdateRange(0,mesh.count*16)
+        signal.addUpdateRange(0,mesh.count*4)
+        outfit.addUpdateRange(0,mesh.count*4)
+        matrix.needsUpdate=signal.needsUpdate=outfit.needsUpdate=true
       }
     }
   }
@@ -720,5 +587,14 @@ export function createFrames(count){
       group.visible=shown
     }
   }
-  return {group,update,warm,muzzle}
+  function dispose(){
+    const materials=new Set()
+    for(const mesh of batches){
+      materials.add(mesh.material)
+      mesh.geometry.dispose()
+      mesh.dispose()
+    }
+    for(const mat of materials)mat.dispose()
+  }
+  return {group,update,warm,muzzle,dispose}
 }

@@ -1,10 +1,11 @@
 import {getArena,arenas,clamp,radius} from './arena.js'
 import {body,gear,loadout,mains,chamber,reload,equip,supply,service,look,eye,lerp,ease,trace,damage,deviation} from './ordnance.js'
 import {think,levels,rangeNode} from './squad.js'
+import {royaleRules,startRoyale,stepRoyale,eliminateRoyale,evaluateRoyale,audible} from './royale.js'
 
-export const modes=['relay','clash','range']
+export const modes=['relay','clash','range','royale']
 export const normalMatch={arena:'canopy',mode:'relay',level:'normal',weapon:'rifle'}
-export const rules={relay:{goal:4,time:75},clash:{goal:30,time:210},range:{goal:0,time:60}}
+export const rules={relay:{goal:4,time:75},clash:{goal:30,time:210},range:{goal:0,time:60},royale:royaleRules}
 const names=['You','Bolt','Lumen','Mako','Flux','Pyro','Kite','Rook','Haze','Echo']
 const TAU=2*Math.PI
 export function checkChoice(options){
@@ -19,31 +20,36 @@ export class Battle {
     if(!checkChoice(options))throw Error('Invalid match')
     const {arena,mode,level,weapon}=options
     this.options={arena,mode,level,weapon}
-    this.arena=getArena(arena)
+    this.arena=getArena(mode==='royale'?'campus':arena)
     this.mode=mode
     this.level=level
     this.seed=seed>>>0||1703068
     this.ticks=0;this.time=0;this.auto=false
     this.round=0;this.score=[0,0];this.winner=-1
-    this.actors=names.map((name,i)=>body(i,i<5?0:1,name))
+    this.actors=mode==='royale'
+      ?Array.from({length:royaleRules.players},(_,i)=>body(i,i,i?names[1+(i-1)%9]+'-'+String(i).padStart(2,'0'):names[0]))
+      :names.map((name,i)=>body(i,i<5?0:1,name))
     this.hero=this.actors[0]
     this.events=[]
     this.held=false
     this.attack=0
     this.watching=0
     this.roundLoss=[0,0]
-    this.roundStart()
+    if(mode==='royale')startRoyale(this)
+    else this.roundStart()
   }
   random(){
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
     return this.seed/4294967296
   }
   send(kind,actor,extra={}){
+    if(this.mode==='royale'&&actor?.id&&extra.target!==0&&!audible(this.hero,actor,kind))return
     if(this.events.length>=150)this.events.shift()
     this.events.push({kind,id:actor?.id??0,t:this.time,...extra})
   }
   drain(){return this.events.splice(0)}
   spawn(a,first=false){
+    if(this.mode==='royale')return
     const {id,team}=a
     const reserve=this.mode==='relay'
     if(this.mode==='range'&&id!==0&&team===0){
@@ -82,7 +88,7 @@ export class Battle {
     const kit=body(id,team,a.name)
     Object.assign(a,{
       alive:true,hp:100,shield,credits:credits-price-(shield?550:0),
-      yaw:Math.atan2(at.x*.64,at.z),pitch:0,speed:0,crouch:0,grounded:true,sprint:false,moveX:0,moveZ:0,vy:0,
+      yaw:Math.atan2(at.x*(pilot&&this.arena.id==='highrise'?.78:.64),at.z),pitch:0,speed:0,crouch:0,grounded:true,sprint:false,moveX:0,moveZ:0,vy:0,
       fire:10,hit:10,death:10,respawn:0,grace:first||this.mode==='range'?0:1.32,weapon:primary,primary,ammo:supply(),
       reload:0,draw:1,bloom:0,shots:0,ads:0,punch:0,sway:0,progress:0,interact:-1,attackers:kit.attackers,streak:0,step:0,spotted:0,bot:kit.bot
     })
@@ -92,6 +98,7 @@ export class Battle {
     if(!first)this.send('spawn',a)
   }
   roundStart(){
+    if(this.mode==='royale')return
     this.round++
     this.attack=(this.round-1)%2
     this.route=this.random()<.5?0:1
@@ -149,7 +156,7 @@ export class Battle {
     return this.actors[this.watching]||this.hero
   }
   spectate(){
-    if(this.hero.alive)return
+    if(this.hero.alive||this.mode==='royale')return
     for(let j=1;j<=4;j++){
       const id=1+((this.watching+j-1)%4)
       if(this.actors[id].alive){this.watching=id;return}
@@ -177,6 +184,7 @@ export class Battle {
   }
   evaluate(){
     if(this.phase!=='live')return
+    if(this.mode==='royale')return evaluateRoyale(this)
     if(this.mode==='relay'){
       if(!this.count(1-this.attack))return this.finish(this.attack,'eliminated')
       if(this.linked===-1&&!this.count(this.attack))return this.finish(1-this.attack,'eliminated')
@@ -222,17 +230,26 @@ export class Battle {
     const block=Math.min(b.shield,Math.ceil(amount*.52))
     const dealt=Math.min(b.hp,amount-block)
     b.shield-=block;b.hp-=dealt
-    b.attackers[a.id]+=dealt+block
+    const royale=this.mode==='royale'
+    if(!royale)b.attackers[a.id]+=dealt+block
+    else if(b.id||this.auto){
+      b.bot.searchX=a.position.x;b.bot.searchZ=a.position.z
+      b.bot.hearing=.86;b.bot.memory=2.28;b.bot.scan=0
+    }
     b.hit=0;b.spotted=1.34;a.hits++
     a.damage+=dealt+block
     const head=part==='head'
     this.send('hit',a,{target:b.id,head,amount:dealt+block})
     if(b.hp)return
+    a.kills++;a.streak++;a.best=Math.max(a.best,a.streak)
+    if(head)a.heads++
+    if(royale){
+      this.send('kill',a,{target:b.id,weapon:a.weapon,head,streak:a.streak})
+      return eliminateRoyale(this,b)
+    }
     b.alive=false;b.death=0;b.deaths++;b.reload=0;b.speed=b.moveX=b.moveZ=0;b.progress=0;b.interact=-1
     b.respawn=this.mode==='relay'?0:this.mode==='range'?.89:2.36
     for(const q of this.actors)if(q!==a&&b.attackers[q.id]>=18)q.assists++
-    a.kills++;a.streak++;a.best=Math.max(a.best,a.streak)
-    if(head)a.heads++
     if(this.mode==='relay')a.credits=Math.min(8000,a.credits+300)
     else this.score[a.team]++
     this.send('kill',a,{target:b.id,weapon:a.weapon,head,streak:a.streak})
@@ -286,7 +303,7 @@ export class Battle {
       if(chamber(a)[0]||!this.held)this.fire(a)
     }
     if(!chamber(a)[0]&&a.fire>.19&&!a.reload&&!using&&chamber(a)[1])this.reload(a)
-    this.held=!!input.fire
+    this.held=!!input.fire&&a.draw===1
   }
   move(a,dt){
     const pos=a.position,priorY=pos.y
@@ -340,6 +357,7 @@ export class Battle {
   }
   step(input={}){
     if(this.phase==='end')return
+    if(this.mode==='royale')return stepRoyale(this,input)
     const dt=1/120
     this.ticks++;this.time=this.ticks*dt
     this.remaining-=dt

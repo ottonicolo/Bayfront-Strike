@@ -1,5 +1,16 @@
 import * as T from 'three'
 export const maps={}
+let clothing
+export function outfitMaps(){
+  clothing??=Promise.all(['faces','fabric'].map(async key=>{
+    const image=await new T.TextureLoader().loadAsync('materials/'+key+'.webp')
+    image.name=key;image.colorSpace=T.SRGBColorSpace
+    image.anisotropy=8
+    if(key==='fabric')image.wrapS=image.wrapT=T.RepeatWrapping
+    maps[key]=image
+  })).catch(e=>{clothing=null;throw e})
+  return clothing
+}
 export async function prepareMaps(urls,include=null,ready){
   const loader=new T.TextureLoader()
   const names=['brick','bark','lawn','stone','leaf','sky','wood','concrete','aggregate','banyan','gate','asphalt','hibiscus','roof','cirrus','glass','steel','fern','diner','ficus','mulch','runoff','limestone','sprig','zoysia','pendant','harbour-print','screen']

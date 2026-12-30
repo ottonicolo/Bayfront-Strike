@@ -1,6 +1,7 @@
 import {t} from './language.js'
 import {eye,gear,deviation,chamber,near} from './ordnance.js'
 import {clamp} from './arena.js'
+import {survey} from './survey.js'
 
 const $=id=>document.getElementById(id)
 const show=(el,on)=>{if(el.hidden===!!on)el.hidden=!on}
@@ -32,65 +33,7 @@ export function objective(game,input){
   if(id===-1)return game.attack===0?t('mission',button):t('defend')
   return game.attack===0?t('defendOne','AB'[id]):t('cutOne',button,'AB'[id])
 }
-function radar(){
-  const el=$('radar'),size=el.width,height=el.height
-  const ctx=el.getContext('2d')
-  const base=document.createElement('canvas')
-  base.width=size;base.height=height
-  const pen=base.getContext('2d')
-  let arena,scale
-  const x=x=>Math.round(size*.5+x*scale),z=z=>Math.round(height*.5+z*scale)
-  function drawMap(layout){
-    arena=layout
-    scale=Math.min((size-20)/(arena.width*2),(height-20)/(arena.depth*2))
-    pen.clearRect(0,0,size,height)
-    pen.fillStyle='#132c3bc4'
-    pen.fillRect(x(-arena.width),z(-arena.depth),arena.width*2*scale,arena.depth*2*scale)
-    pen.strokeStyle='#e1f2ff80'
-    pen.lineWidth=2
-    pen.strokeRect(x(-arena.width),z(-arena.depth),arena.width*2*scale,arena.depth*2*scale)
-    pen.fillStyle='#779eb494'
-    for(const b of arena.ridges)pen.fillRect(x(b.x0),z(b.z0),b.w*scale,b.d*scale)
-    for(const b of arena.blocks){
-      pen.fillStyle=b.h>1.6?'#93a5ad':'#576b76'
-      pen.fillRect(x(b.x0),z(b.z0),b.w*scale,b.d*scale)
-    }
-  }
-  function dot(x,y,r,color){
-    ctx.fillStyle=color
-    ctx.beginPath()
-    ctx.arc(x,y,r,0,Math.PI*2)
-    ctx.fill()
-  }
-  function draw(game){
-    if(game.arena!==arena)drawMap(game.arena)
-    ctx.clearRect(0,0,size,height)
-    ctx.drawImage(base,0,0)
-    if(game.mode==='relay'){
-      ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 22px sans-serif'
-      arena.goals.forEach(([u,v],i)=>{
-        if(game.linked>=0&&game.linked!==i)return
-        dot(x(u),z(v),17,game.linked===i?'#ff8753':'#ffe3a6')
-        ctx.fillStyle='#232635';ctx.fillText('AB'[i],x(u),z(v)+1)
-      })
-    }
-    for(const a of game.actors){
-      if(!a.alive||a.team&&a.spotted<=0&&game.mode!=='range'||a===game.view)continue
-      const px=x(a.position.x),py=z(a.position.z)
-      dot(px,py,8,'#102631')
-      dot(px,py,6,a.team?'#ff754a':'#50edd4')
-    }
-    const a=game.view
-    ctx.save();ctx.translate(x(a.position.x),z(a.position.z));ctx.rotate(-a.yaw)
-    ctx.fillStyle='#ffffff40'
-    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-26,-30);ctx.lineTo(26,-30);ctx.fill()
-    ctx.fillStyle='white';ctx.strokeStyle='#0b202d';ctx.lineWidth=2
-    ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(11,11);ctx.lineTo(0,7);ctx.lineTo(-11,11);ctx.closePath()
-    ctx.stroke();ctx.fill();ctx.restore()
-  }
-  return draw
-}
-function measure(n){
+export function measure(n){
   const seconds=clamp(Math.ceil(n),0,5999)
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
 }
@@ -106,11 +49,11 @@ function place(item,pos){
   if(pos)item.style.transform='translate('+Math.round(pos.x)+'px,'+Math.round(pos.y)+'px) translate(-50%,-50%)'
 }
 export function hud(input,sound){
-  const map=radar()
+  const overview=survey(input)
   const friends=Array.from({length:4},()=>marker('friend',''))
   const goals=['A','B'].map(key=>marker('beacon',key))
   let nextMap=0,lastUpdate=0,untilHit=0,untilKill=0,tipUntil=0,attackAngle=0
-  let lastGame=null,previous='',previousBoard=0
+  let lastGame=null,previous='',previousBoard=0,wasRelative=false
   const feed=[]
   function note(words,time,seconds){
     text('tips',words);tipUntil=time+seconds
@@ -119,6 +62,8 @@ export function hud(input,sound){
     const watch=game.view,player=game.hero,now=game.time
     for(const e of events){
       const a=game.actors[e.id],b=game.actors[e.target],kind=e.kind
+      if(kind==='loot'){overview.loot();sound.play('buy');continue}
+      if(kind==='storm'||kind==='out')continue
       if(kind==='prepare'){feed.length=0;continue}
       if(kind==='hit'||kind==='kill'){
         if(b===player&&kind==='hit'){
@@ -134,7 +79,7 @@ export function hud(input,sound){
             text('confirm',(e.head?t('head')+' · ':'')+name(b)+(e.streak>1?'  /  '+t('chain')+' ×'+e.streak:''))
           }
         }
-        if(kind==='kill'){
+        if(kind==='kill'&&(game.mode!=='royale'||a===player||b===player||near(b.position,player.position)<60)){
           const info=who(a)+'<i>'+gear[e.weapon].code+(e.head?' ◆':'')+'</i>'+who(b)
           feed.unshift({end:now+4.33,html:'<div class="'+(a===player||b===player?'key':'')+'">'+info+'</div>'})
           if(feed.length>4)feed.pop()
@@ -191,8 +136,9 @@ export function hud(input,sound){
     }
     const showGoals=relay&&(live||prep)
     for(let i=0;i<2;i++){
-      const [x,z]=game.arena.goals[i]
       const active=showGoals&&(game.linked===-1||game.linked===i)
+      if(!active){place(goals[i],null);continue}
+      const [x,z]=game.arena.goals[i]
       const distance=Math.hypot(x-a.position.x,z-a.position.z)
       const pos=active&&distance>2.72?stage.project(x,4.07,z):null
       place(goals[i],pos)
@@ -200,28 +146,39 @@ export function hud(input,sound){
     }
     for(let i=0;i<4;i++){
       const f=game.actors[i+1]
-      const pos=f.alive&&f!==a&&near(f.position,a.position)>1.03?stage.project(f.position.x,f.position.y+eye(f)+.57,f.position.z):null
+      const pos=!f.team&&f.alive&&f!==a&&near(f.position,a.position)>1.03?stage.project(f.position.x,f.position.y+eye(f)+.57,f.position.z):null
       place(friends[i],pos)
     }
   }
   function paint(game,stage,events){
     const a=game.view,hero=game.hero,now=game.time,phase=game.phase
+    const solo=game.mode==='royale'
     if(lastGame!==game){
       lastGame=game;nextMap=lastUpdate=previousBoard=untilHit=untilKill=tipUntil=0
       feed.length=0
-      text('place',t(game.options.arena))
-      if(input.touch)note(t('touch'),now,3.8)
+      overview.init(game)
+      text('place',t(game.arena.id))
+      $('blue').dataset.caption=solo?t('remaining'):''
+      $('red').dataset.caption=solo?t('eliminations'):''
+      wasRelative=false
+      if(input.touch)note(t('mapMarkTouch'),now,3.8)
       else if(input.drag)note(t('drag'),now,5)
+      else if(solo)note(input.label('KeyM')+'   '+t('overview')+'    ·    '+t('guideSupplies'),now,5.4)
       else{
         const keys=['KeyW','KeyA','KeyS','KeyD'].map(input.label).join(' ')
         const loadout=game.mode==='relay'?'':input.label('KeyB')+'  '+t('armory')+'    ·    '
         note(keys+'   '+t('move')+'    ·    '+loadout+'Esc   '+t('pause'),now,4.1)
       }
     }
+    if(input.drag&&!wasRelative&&!input.touch)note(t('drag'),now,4)
+    if(!input.drag&&wasRelative)tipUntil=0
+    wasRelative=input.drag
     handle(game,events)
-    if(!$('board').hidden&&now>=previousBoard){board(game);previousBoard=now+.16}
-    if(now>=nextMap){map(game);nextMap=now+.052}
-    if(now>=lastUpdate||events.length){
+    if(!$('board').hidden&&now>=previousBoard){if(solo)overview.full();else board(game);previousBoard=now+.16}
+    if(now>=nextMap){overview.map();nextMap=now+.052}
+    overview.guide(stage)
+    const outside=solo&&overview.update(sound)
+    if(now>=lastUpdate||events.length&&(!solo||events.some(e=>!e.id||e.target===0||e.kind==='kill'||e.kind==='out'))){
       lastUpdate=now+.097
       text('hp',a.hp);text('armor',a.shield)
       $('bar').style.setProperty('--value',a.hp+'%')
@@ -231,15 +188,16 @@ export function hud(input,sound){
       text('ammo',n);text('supply','/ '+(game.mode==='range'?'∞':total))
       $('ammo').classList.toggle('low',n<=Math.ceil(gear[a.weapon].mag*.18))
       text('gun',gear[a.weapon].name)
-      text('blue',game.score[0]);text('red',game.score[1])
+      text('blue',solo?game.alive:game.score[0]);text('red',solo?hero.kills:game.score[1])
       show($('red'),game.mode!=='range')
-      text('time',game.overtime?'OT':measure(game.remaining))
-      $('time').classList.toggle('running',phase==='live'&&(game.linked>=0||game.remaining<=10))
+      text('time',game.overtime?'OT':measure(solo?game.zone.seconds:game.remaining))
+      $('time').classList.toggle('running',solo?outside||game.zone.closing:phase==='live'&&(game.linked>=0||game.remaining<=10))
       const relay=game.mode==='relay'
       const line=relay?game.count(0)+'   /   '+t('round',game.round)+'  ·  '+t(game.attack===0?'attack':'defense')+'   /   '+game.count(1):t(game.mode)
-      text('targetLine',line)
-      text('task',relay||game.mode==='clash'?objective(game,input):'')
-      show($('task'),game.mode!=='range'&&phase!=='between'&&(phase==='prepare'||game.linked>=0||now<7||game.overtime||game.mode==='clash'))
+      text('targetLine',solo?t(game.zone.closing?'phaseMove':'phaseHold',game.zone.stage):line)
+      const task=solo?outside?t('returnRing'):hero.grace>0?t('protection',Math.ceil(hero.grace)):'':relay||game.mode==='clash'?objective(game,input):''
+      text('task',task)
+      show($('task'),!!task&&phase!=='between'&&(solo||phase==='prepare'||game.linked>=0||now<7||game.overtime||game.mode==='clash'))
       show($('spectating'),!hero.alive&&phase==='live')
       if(!hero.alive)text('spectating',hero.respawn>0?t('respawn',Math.ceil(hero.respawn)):a===hero?t('out'):t('spectate',a.name)+'   ·   '+t('nextAlly'))
       show($('banner'),phase==='between')
@@ -250,14 +208,14 @@ export function hud(input,sound){
       if(!$('fps').hidden)text('fps',stage.stats.fps+' FPS   '+stage.stats.width+' × '+stage.stats.height)
     }
     const hurt=hero.hit<.57&&phase==='live'
-    show($('hurt'),hurt);show($('angle'),hurt)
+    show($('hurt'),hurt);show($('angle'),hurt&&!outside)
     if(hurt){
       $('hurt').style.opacity=1-hero.hit/.57
       $('angle').style.transform='rotate('+(attackAngle+hero.yaw)+'rad)'
     }
     show($('hit'),untilHit>now)
     show($('confirm'),untilKill>now)
-    const dot=a.alive&&a.ads<.81&&!a.progress&&!a.reload&&phase==='live'
+    const dot=a.alive&&a.ads<.81&&!a.progress&&!a.reload&&(phase==='live'||phase==='prepare')
     show($('reticle'),dot)
     if(dot)$('reticle').style.setProperty('--spread',Math.round(4+deviation(a)*innerHeight*.39)+'px')
     if(hero.ads>.05||hero.speed>.5||hero.progress>0||hero.fire<.25||hero.hit<.25)tipUntil=0
@@ -268,5 +226,5 @@ export function hud(input,sound){
     show($('label'),free)
     if(free)text('label',t('release',input.label('AltLeft')))
   }
-  return {paint,release,note}
+  return {paint,release,note,map:overview.open,unmap:overview.unmap,pin:overview.pin,clear:overview.clear}
 }

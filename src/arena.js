@@ -1,4 +1,6 @@
 import {AStar,Edge,Graph,NavNode,Vector3} from 'yuka'
+import {campusPlan} from './campus.js'
+import {ArenaIndex,CampusGraph} from './arena-index.js'
 
 export const arenas=['canopy','switchyard','highrise']
 export const radius=.36
@@ -24,7 +26,7 @@ function plan(id){
     ridges.push({x,z,w,d,h,ramp,y0:0,y1:h,x0:x-w*.5,x1:x+w*.5,z0:z-d*.5,z1:z+d*.5})
   }
   if(id==='canopy'){
-    width=17.58;depth=27.12
+    width=25;depth=38
     origin=[-6.27,11.638,72.36,-.27053,true]
     goals=[[-11.75,2.4],[11.75,-2.4]]
     for(const [x,z,left] of [[-8.45,-17.18,true],[11.33,-17.58,false]]){
@@ -52,8 +54,21 @@ function plan(id){
     body(-7.39,16.3,1.44,2.23,1.23,'low')
     body(-.31,19.61,2.36,4.2,2.67,'fin')
     body(12.73,20.4,4.91,1.73,2.69,'pod')
+    pair(21.66,-1.31,4.1,2.25,2.56,'pod')
+    pair(20.07,-9.42,2.11,6.53,1.22,'low')
+    pair(23.96,-14.84,2.08,4.76,3.49,'tower')
+    pair(19.87,-19.62,2.43,4.14,2.42,'bulk')
+    pair(22.15,-26.59,3.12,1.6,1.12,'low')
+    pair(17.31,-30.59,6.52,2.4,2.56,'pod')
+    pair(10.81,-28.41,3.36,1.92,1.15,'low')
+    pair(5.94,-29.21,3.05,1.73,1.14,'low')
+    pair(19.95,31.05,3.41,3.86,2.51,'fin')
+    pair(12.7,29.14,4.46,2.89,2.72,'bulk')
+    pair(3.27,29.87,4.1,2.44,2.61,'pod')
+    pair(19.32,10.92,2.32,3.44,2.49,'fin')
+    pair(21.2,22.62,4.34,1.74,1.2,'low')
   }else if(id==='switchyard'){
-    width=20;depth=32
+    width=29;depth=46
     origin=[205,53.78,75,-.09425,false]
     goals=[[-12.72,-4.6],[12.72,4.6]]
     pair(-5.7,-24.24,9.55,2.62,3.42,'cargo')
@@ -70,11 +85,27 @@ function plan(id){
     pair(-1.57,-3.94,4.7,1.68,2.99,'bulk')
     pair(3.91,-.63,1.77,1.88,1.11,'low')
     body(0,0,2.4,2.4,1.32,'low')
+    pair(23.88,-34.61,3.3,8.92,3.51,'cargo')
+    pair(21.84,-25.91,2.72,4.55,1.23,'low')
+    pair(26.79,-19.62,4.42,6.34,2.87,'bulk')
+    pair(22.83,-12.79,3.58,4.18,3.43,'cargo')
+    pair(25.72,-6.44,3.44,1.89,1.18,'low')
+    pair(23.15,-1.78,4.82,2.89,2.68,'pod')
+    pair(23.47,6.61,2.61,7.54,3.54,'cargo')
+    pair(27.26,14.31,3.48,3.89,3.72,'tower')
+    pair(22.57,17.65,3.17,2.69,1.24,'low')
+    pair(24.23,23.91,6.52,3.18,3.41,'cargo')
+    pair(22.51,34.12,9.73,2.73,3.28,'cargo')
+    pair(15.24,-33.29,4.63,1.73,1.23,'low')
+    pair(7.43,-36.12,4.74,1.92,1.16,'low')
+    pair(3.65,33.71,4.62,2.67,2.72,'pod')
+    pair(13.65,38.09,4.16,4.5,3.42,'cargo')
+    pair(12.31,33.36,7.33,1.89,1.17,'low')
   }else{
-    width=21.3;depth=30
-    origin=[502.81,41.6,32.21,.13721,false]
+    width=31;depth=43
+    origin=[504,41.6,34,.45,false]
     goals=[[-9.8,-5.12],[9.8,5.12]]
-    for(const s of [-1,1])bank(18.35*s,0,5.92,39.8,2.32,6.6)
+    for(const s of [-1,1])bank(23.195*s,0,15.61,39.8,2.32,6.6)
     pair(18.77,4.82,3.02,2.39,1.19,'low',2.32)
     pair(15.44,-7.83,1.21,7.69,3.56,'fin')
     pair(15.44,4.44,.91,4.58,2.79,'fin')
@@ -88,15 +119,30 @@ function plan(id){
     pair(-6.02,.73,3.81,1.45,1.11,'low')
     pair(.73,-4.21,1.46,2.85,1.2,'low')
     body(0,0,3.32,2.78,3.88,'tower')
+    pair(25.06,-9.69,5.18,2.36,1.16,'low',2.32)
+    pair(23.87,-3.37,1.83,5.79,2.71,'fin',2.32)
+    pair(28.62,2.72,4.76,2.02,1.22,'low',2.32)
+    pair(24.17,8.64,2.42,5.25,2.78,'pod',2.32)
+    pair(23.21,-22.51,2.73,3.6,2.86,'fin')
+    pair(27.62,-24.71,3.47,4.17,2.36,'bulk')
+    pair(25.52,-31.23,5.71,1.21,1.16,'low')
+    pair(17.11,-33.43,4.6,3.47,3.11,'pod')
+    pair(5.23,-35.74,3.36,2.21,1.15,'low')
+    pair(10.33,-31.71,5.26,1.83,2.79,'pod')
+    pair(4.29,32.58,6.25,2.52,2.63,'bulk')
+    pair(14.48,34.37,4.7,2.56,1.24,'low')
+    pair(22.46,29.49,1.7,5.58,3.11,'fin')
+    pair(24.78,23.66,5.97,2.68,2.72,'pod')
+    pair(27.22,35.16,4.56,1.94,3.46,'tower')
   }
-  const opening=id==='canopy'?-5.9:id==='switchyard'?-3.6:-5.22
+  const opening=id==='canopy'?-5.25:id==='switchyard'?-5.05:-2.45
   const spawns=[[opening,depth-1.22],[opening-1.69,depth-4.31],[4.8,depth-2.8],[-12.7,depth-2.72],[10.1,depth-2]]
-  return {id,width,depth,blocks,trees,ridges,goals,origin,spawns:[spawns,spawns.map(([x,z])=>[-x,-z])]}
+  return {id,width,depth,blocks,trees,ridges,goals,origin,scale:id==='canopy'?.699:1,spawns:[spawns,spawns.map(([x,z])=>[-x,-z])]}
 }
 const cache=new Map()
 export function getArena(id){
-  if(!arenas.includes(id))throw Error('Unknown arena')
-  if(!cache.has(id))cache.set(id,new Arena(plan(id)))
+  if(id!=='campus'&&!arenas.includes(id))throw Error('Unknown arena')
+  if(!cache.has(id))cache.set(id,new Arena(id==='campus'?campusPlan():plan(id)))
   return cache.get(id)
 }
 function line(x,z,u,w,b,e){
@@ -117,7 +163,10 @@ export class Arena {
       this.ramps.push({bank:b,x0:x-.043,x1:x+.043,z0:b.z0+.82,z1:b.z1-.82,y0:0,y1:b.h})
     }
     this.walls=[...this.blocks,...this.ramps]
-    this.graph()
+    if(this.id==='campus'){
+      this.index=new ArenaIndex(this,line,slabTime)
+      this.nav=new CampusGraph(this)
+    }else this.graph()
   }
   elevation(x,z){
     for(const b of this.ridges)if(x>=b.x0&&x<=b.x1&&z>b.z0&&z<b.z1)
@@ -125,8 +174,14 @@ export class Arena {
     return 0
   }
   clear(x,z,a,b,margin=radius+.08){
+    if(this.index)return this.index.clear(x,z,a,b,margin)
     const u=a-x,w=b-z
-    for(const wall of this.walls)if(line(x,z,u,w,wall,margin))return false
+    for(const wall of this.walls){
+      if(!line(x,z,u,w,wall,margin))continue
+      if(wall.bank&&u*wall.bank.x>0&&x>wall.x0-radius+.0001&&x<wall.x1+radius-.0001&&
+         z>wall.z0-radius+.0001&&z<wall.z1+radius-.0001)continue
+      return false
+    }
     return true
   }
   safe(x,z,pad=radius+.08){
@@ -139,7 +194,7 @@ export class Arena {
       const top=heightAt(side.bank,p.z)
       if(p.y>=top-.025)y=Math.max(y,top)
     }
-    for(const b of this.blocks)if(p.y>=b.y1-.02&&b.y1>y&&p.x>b.x0-radius&&p.x<b.x1+radius&&p.z>b.z0-radius&&p.z<b.z1+radius)y=b.y1
+    for(const b of this.index?this.index.at(p.x,p.z):this.blocks)if(p.y>=b.y1-.02&&b.y1>y&&p.x>b.x0-radius&&p.x<b.x1+radius&&p.z>b.z0-radius&&p.z<b.z1+radius)y=b.y1
     return y
   }
   resolve(p){
@@ -148,7 +203,7 @@ export class Arena {
       let fixed=false
       p.x=clamp(p.x,r-this.width,this.width-r)
       p.z=clamp(p.z,r-this.depth,this.depth-r)
-      for(const b of this.walls){
+      for(const b of this.index?this.index.at(p.x,p.z):this.walls){
         if(p.x<=b.x0-r||p.x>=b.x1+r||p.z<=b.z0-r||p.z>=b.z1+r)continue
         if(b.bank?p.y>=heightAt(b.bank,p.z)-.025:p.y>=b.y1-.02)continue
         const l=p.x-b.x0+r,d=b.x1+r-p.x,f=p.z-b.z0+r,a=b.z1+r-p.z
@@ -177,8 +232,8 @@ export class Arena {
     if(distance===Infinity)for(const n of this.nodes)check(n.x,n.z)
   }
   wallDistance(p,dir,limit=138){
-    let nearest=limit
-    for(const box of this.blocks){
+    let nearest=this.index?this.index.trace(p,dir,limit):limit
+    if(!this.index)for(const box of this.blocks){
       const d=slabTime(p.x,p.y,p.z,dir.x,dir.y,dir.z,box)
       if(d<nearest)nearest=d
     }
@@ -198,7 +253,10 @@ export class Arena {
     }
     if(dir.y<0)nearest=Math.min(nearest,-p.y/dir.y)
     const end=Math.min(-band(p.x,-dir.x,-this.width,this.width),-band(p.z,-dir.z,-this.depth,this.depth))
-    if(p.y+end*dir.y<1.39)nearest=Math.min(nearest,end)
+    if(end<nearest){
+      const edge=clamp(p.x+end*dir.x,-this.width,this.width)
+      if(p.y+end*dir.y<1.39+this.elevation(edge,p.z+end*dir.z))nearest=end
+    }
     return nearest
   }
   graph(){
@@ -225,16 +283,22 @@ export class Arena {
       if(cost<14&&this.clear(n.x,n.z,r.x,r.z))nav.addEdge(new Edge(n.id,k,cost))
     }
   }
+  nearby(x,z,r){
+    if(this.index)return this.nav.nearby(x,z,r)
+    return this.nodes.filter(n=>(n.x-x)**2+(n.z-z)**2<=r*r).map(n=>n.id)
+  }
   nearest(x,z){
+    if(this.index)return this.nav.nearest(x,z)
     let best=-1,cost=Infinity
     for(const n of this.nodes){
       const d=(n.x-x)**2+(n.z-z)**2
-      if(d>=cost||!this.clear(x,z,n.x,n.z,radius-.012))continue
+      if(d>=cost||!this.clear(x,z,n.x,n.z,radius-.0001))continue
       best=n.id;cost=d
     }
     return best
   }
   path(x,z,to){
+    if(this.index)return this.nav.path(x,z,to)
     const start=this.nearest(x,z),end=this.nodes[to]
     if(!end||start<0)return []
     if(this.clear(x,z,end.x,end.z,radius+.005))return [to]

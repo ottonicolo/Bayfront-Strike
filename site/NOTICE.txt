@@ -1,6 +1,7 @@
 Bayfront Strike
 
-The original game takes place in three fictional robot arenas.
+Bayfront Strike features three fictional waterfront arenas and Bay Campus.
+Characters, outfits and tactical maps were designed for this game.
 The city scenery includes adapted geographic data from Hong Kong.
 
 香港特别行政区政府地政总署通过空间数据共享平台及 Open3Dhk 提供三维地图、
@@ -37,7 +38,7 @@ https://portal.csdi.gov.hk/csdi-webpage/metadata/landsd_rcd_1637222018065_52265/
 CSDI terms and conditions
 https://portal.csdi.gov.hk/csdi-webpage/doc/TNC
 
-Lettering uses outlines from Noto Sans CJK HK Medium.
+Lettering and the Bayfront UI CJK interface subset use Noto Sans CJK HK Medium.
 © 2014-2021 Adobe (http://www.adobe.com/).
 See FONT.txt for the SIL Open Font License, Version 1.1.
 https://github.com/notofonts/noto-cjk

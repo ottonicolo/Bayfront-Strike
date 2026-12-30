@@ -41,26 +41,29 @@ Object.defineProperty(window,'readPlayer',{value:()=>{
 }})
 """
 
-def bundle(inspect=True):
-    source=(root/'src/app.js').read_text()+(observation if inspect else '')
-    result=subprocess.run(['../node_modules/.bin/esbuild','--loader=js','--bundle','--format=esm','--minify','--log-level=error'],
-                          cwd=root/'src',input=source.encode(),stdout=subprocess.PIPE,check=True)
-    return result.stdout
+def bundle(inspect=True,extra='',minify=True):
+    source=(root/'src/app.js').read_text(encoding='utf-8')+(observation if inspect else '')+extra
+    build="""const fs=require('node:fs')
+      const stdin={contents:fs.readFileSync(0,'utf8'),resolveDir:process.cwd(),sourcefile:'app.js'}
+      const result=require('esbuild').buildSync({stdin,write:false,format:'esm',bundle:true,
+        minify:process.argv[1]==='minify',logLevel:'error'})
+      process.stdout.write(result.outputFiles[0].contents)"""
+    return subprocess.check_output(['node','-e',build,'minify' if minify else 'readable'],cwd=root/'src',input=source.encode())
 
 @contextmanager
-def local_site(source):
+def local_site(source,folder=None):
     class Handler(SimpleHTTPRequestHandler):
         def log_message(self,*args):
             pass
         def do_GET(self):
-            if self.path.split('?',1)[0]!='/app.js':
+            if source is None or self.path.split('?',1)[0]!='/app.js':
                 return super().do_GET()
             self.send_response(200)
             self.send_header('Content-Type','text/javascript')
             self.send_header('Content-Length',str(len(source)))
             self.end_headers()
             self.wfile.write(source)
-    server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(root/'site')))
+    server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(folder or root/'site')))
     thread=Thread(target=server.serve_forever,daemon=True)
     thread.start()
     try:
@@ -368,14 +371,16 @@ class Player:
         self.wait("a.state==='playing'&&a.drag&&!a.lock",90000)
         before=self.read()
         self.move(81,0)
-        check(self.read()['yaw']==before['yaw'],'Unlocked mouse moved the view')
+        hover=self.read()
+        check(hover['yaw']<before['yaw']-.10 and hover['shots']==0,'Mouse look on capture denial')
         self.mouse.down(button='right')
         self.move(165,-22,steps=8)
         self.mouse.up(button='right')
         after=self.read()
-        check(after['yaw']<before['yaw']-.25 and after['shots']==0,'Right drag fallback')
+        check(after['yaw']<hover['yaw']-.20 and after['shots']==0,'Right button look fallback')
         self.move(68,0)
-        check(self.read()['yaw']==after['yaw'],'Drag continued after release')
+        moved=self.read()
+        check(moved['yaw']<after['yaw']-.08 and moved['shots']==0,'Free aim after releasing right button')
         self.pause()
         self.click('#resume')
         self.wait("a.state==='playing'&&a.drag&&!a.lock")

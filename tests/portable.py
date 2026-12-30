@@ -114,6 +114,7 @@ def snapshot(page):
 def loaded(page, folder):
     page.wait_for_url((folder / 'Start.html').as_uri())
     page.locator('body[data-loaded="true"]').wait_for(state='attached')
+    page.bring_to_front()
     require(page.evaluate('location.protocol==="file:" && globalThis.BAYFRONT_RELEASE===true && !navigator.onLine'),
             'Expected a local release build with networking disabled')
 
@@ -121,6 +122,22 @@ def loaded(page, folder):
 def playing(page):
     page.locator('body[data-state="playing"]').wait_for(state='attached')
     page.locator('#world').wait_for(state='visible')
+    if page.locator('#viewTouch').count():
+        status = """()=>{
+            const canvas=document.getElementById('world')
+            const owner=document.pointerLockElement||document.webkitPointerLockElement
+            return {look:document.body.dataset.look,cursor:getComputedStyle(canvas).cursor,
+                locked:owner===canvas,state:document.body.dataset.state,focused:document.hasFocus(),
+                visible:!document.hidden,touch:!document.getElementById('touch').hidden}
+        }"""
+        stop = time.monotonic() + 15
+        while True:
+            flags = page.evaluate(status)
+            if flags['locked'] and flags.get('look') == 'locked' and flags['cursor'] == 'none':
+                break
+            require(time.monotonic() < stop, 'Aim capture failed after start ' + json.dumps(flags))
+            page.wait_for_timeout(100)
+        print('Aim locked to the game canvas',flush=True)
 
 
 def pause(page):

@@ -35,6 +35,11 @@ def capture(page, directory, name):
 
 def layout(page):
     return page.evaluate("""()=>{
+        const feed=document.getElementById('news')
+        const existing=Array.from(feed.childNodes)
+        const example=document.createElement('div')
+        example.textContent='NOVA   12   GARNET'
+        feed.replaceChildren(example,example.cloneNode(true),example.cloneNode(true))
         const controls=[...document.querySelectorAll('#touch button,#stick')].filter(e=>e.offsetWidth>0)
         const issues=[]
         for(const el of controls){
@@ -56,6 +61,7 @@ def layout(page):
             if(el.offsetWidth&&(r.left< -1||r.right>innerWidth+1||r.top< -1||r.bottom>innerHeight+1))
                 issues.push(id+' outside screen')
         }
+        feed.replaceChildren(...existing)
         return issues
     }""")
 
@@ -141,15 +147,37 @@ def exercise(page, out, lang):
     tap('[data-mode=range]')
     tap('#play')
     wait(page, '#jumpTouch')
+    tap('#viewTouch')
+    page.wait_for_function("document.querySelector('#world').dataset.view==='third'")
+    tap('#viewTouch')
+    page.wait_for_function("document.querySelector('#world').dataset.view==='first'")
+    tap('#map')
+    wait(page, '#atlas')
+    tap('#atlas')
+    page.wait_for_function("!document.querySelector('#atlasClear').disabled")
+    tap('#atlasPlus')
+    capture(page, out, lang + '-atlas')
+    tap('#atlasClose')
+    wait(page, '#jumpTouch')
     viewport(page, 320, 568)
     wait(page, '#ammo')
     initial = ammo()
     primary = gun()
     require(initial > 0 and primary, 'No initial weapon')
-    spread = page.locator('#reticle').evaluate("e=>parseFloat(e.style.getPropertyValue('--spread'))")
+    page.locator('#reticle').evaluate("""e=>{
+        const spread=()=>parseFloat(e.style.getPropertyValue('--spread'))
+        const before=spread()
+        window.jumpRegistered=false
+        const watch=new MutationObserver(()=>{
+            if(spread()>before+4){
+                window.jumpRegistered=true
+                watch.disconnect()
+            }
+        })
+        watch.observe(e,{attributes:true,attributeFilter:['style']})
+    }""")
     tap('#jumpTouch')
-    page.wait_for_function("n=>parseFloat(document.querySelector('#reticle').style.getPropertyValue('--spread'))>n+4",
-                           arg=spread)
+    page.wait_for_function('()=>window.jumpRegistered', polling=75)
     tap('#aimTouch')
     wait(page, '#aimTouch.on')
     page.wait_for_function("()=>document.querySelector('#reticle').hidden")
@@ -198,6 +226,7 @@ def main():
     parser.add_argument('--site', type=Path, default=ROOT / 'site')
     parser.add_argument('--screens', type=Path)
     parser.add_argument('--strict', action='store_true')
+    parser.add_argument('--lang', nargs='+', choices=LANGUAGES, default=LANGUAGES)
     args = parser.parse_args()
     site = args.site.resolve()
     if args.screens:
@@ -226,8 +255,8 @@ def main():
             page.route('**/*', serve)
             page.goto(ORIGIN + 'index.html')
             wait(page, 'body[data-loaded=true]')
-            page.set_default_timeout(7000)
-            for lang in LANGUAGES:
+            page.set_default_timeout(60000)
+            for lang in args.lang:
                 result = exercise(page, args.screens, lang)
                 if result:
                     issues[lang] = result

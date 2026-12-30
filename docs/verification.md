@@ -1,44 +1,70 @@
 # Release checks
 
-[Play](https://ottonicolo.github.io/Bayfront-Strike/) · [Build](development.md) · [Windows and macOS runs](https://github.com/ottonicolo/Bayfront-Strike/actions/workflows/compatibility.yml)
+[Play](https://ottonicolo.github.io/Bayfront-Strike/) · [Build](development.md) · [Compatibility runs](https://github.com/ottonicolo/Bayfront-Strike/actions/workflows/compatibility.yml)
 
-## Reproduce the checks
+## Version 1.1.0
 
-Use Node.js, Python 3.11 or newer, a current Chrome installation and the Python dependencies. The full three-browser run also uses Microsoft Edge and Playwright WebKit.
+The release checks use a fixed simulation step of 1/120 second. Match counts below come from reproducible simulation runs. Browser tests cover rendering, input and persistence separately.
+
+| Check | Result |
+| --- | --- |
+| [Team matches](../tests/simulation.js) | All 1,152 matches ended. Of 30,697 respawns, none overlapped cover or a teammate or came within six metres of a rival. |
+| [Royale](../tests/royale-simulation.js) | 288 matches across three difficulty levels and three player behaviours. All 96 fully simulated matches finished with one survivor. The other runs checked placement at elimination or victory. The test captured 1,525 checkpoints and reconstructed a sample for state comparison. |
+| [Player movement](../tests/royale-pilot.js) | A simulated player finished 48 more Royale matches using movement, aiming, shooting and supply pickups. |
+| [Map and geometry](../tests/campus-field.test.js) | Building faces, ground bounds, coordinates, supply markers, visibility and all seven safe-zone stages agree with gameplay. [Map tests](../tests/cartography.test.js) check screen-to-world conversions, zooming and touch gestures. |
+| [Characters](../tests/suits.test.js) | [Wardrobe tests](../tests/wardrobe.test.js) cover 128 presets, 124 animated sets, seven effects, unique equipment draws and item pricing. [Camera tests](../tests/perspective.test.js) cover walls, aiming, the crosshair and shoulder view. |
+| [Pointer](../tests/capture.py) | Chrome and Edge captured the pointer. Injected denials and WebKit also exercised controls without native capture. Checks include unrestricted turning, pause, temporary release and recovery. |
+| [Touch](../tests/touch.py) | Simulated touch in English, Simplified Chinese and Traditional Chinese. The suite checks eight viewport sizes, rotation, movement, opening the map, marking, changing perspective and firing. A [store and map check](../tests/touch-store.py) covers ten layouts, including the 568 × 320 landscape view. |
+| [Startup](../tests/streaming.py) | Direct Royale play and outfit previews skipped the six city scene buffers. Switching to a team map fetched each layer once. A cancelled load could complete without changing the active match. |
+| [Web and ZIP](../tests/editions.py) | The web edition discarded changes on reload. Offline Chrome restored a 100-player match, purchase balance, clothes, language and camera setting after a restart. |
+| [Upgrade](../tests/upgrade.py) | An in-place 1.0.1 upgrade resumed the saved round, retained a separate player file and checked the installed archive and checksum. |
+| [Source assets](../tools/audit.py) | 97 component models, 422 survey images and 29 materials. The game distributions include the required runtime resources. |
+
+The team simulation runs two game modes, three arenas, three difficulty levels, two player behaviours and 32 seeds. Both player behaviours skip round preparation. A team match exceeding 710 simulated seconds fails the check.
+
+## Reproduce without a browser
+
+Use Node.js 22.14 or newer and Python 3.11 or newer. Run these commands in the project root.
 
 ```sh
 npm ci
-python3 -m pip install -r requirements.txt
-python3 -m playwright install webkit
-npm run build
-npm run qa -- --browsers chrome msedge webkit --full
+python3 -m pip install Pillow
+npm test
+npm run verify
+python3 tools/audit.py
+npm run qa -- --pack-only
 node tests/simulation.js 32
+node tests/royale-simulation.js 32 71
+node tests/royale-pilot.js 16
 ```
 
-`npm run qa` uses Chrome by default. The `--full` flag plays out the offline modes in real time, checks the source scenery and inspects any locally installed model exports. Use `--pack-only` for a check of the committed bundle, web assets, reproducible ZIP and in-place upgrade. The [site checksums](SHA256SUMS) cover the source site directory. The downloadable ZIP has its own checksum attached to the release.
+The packaging check compares the checked-in bundle against a clean build, verifies the web and offline files, builds the ZIP twice and tests the installer. The [site checksums](SHA256SUMS) cover the source site directory. The downloadable ZIP has its own checksum attached to the release.
 
-## Version 1.0.1
+## Browser checks
 
-| Area | Evidence |
-| --- | --- |
-| [Simulation](../tests/simulation.js) | 1,152 of 1,152 matches ended. Of 30,329 respawns, zero overlapped cover or another teammate and zero were within six metres of a rival. |
-| [Browser](../tests/browser.py) | Three arenas × three modes × Chrome, Edge and WebKit. All 27 combinations passed. Changes of arena worked offline after initial loading. No calls to the browser storage APIs under test. |
-| [Scene data](../tests/payload.test.js) | All six scene buffers start in the first batch. The browser test counts the requests. The loader tests cover out-of-order responses, plain and compressed data, missing files and retry. |
-| [Sky](../tests/horizon.py) | The renderer looks across the sky texture boundary at eight bearings and three elevations. The test measures the colour change between neighbouring columns to catch thin vertical seams. |
-| [Desktop](../tests/player.py) | The test uses pointer and keyboard input and reads the scene for assertions. It checks aim, first elimination, reloading, jumping, crouching, more than one full turn, rapid menu toggles and the drag fallback. |
-| [Touch](../tests/touch.py) | Simulated touch input across three languages and eight viewport sizes, including rotation, aiming, firing and loadout selection. |
-| [Offline](../tests/offline.py) | Both entry names opened in Chrome, Edge and WebKit with networking disabled. Tests check the resource bytes and the local references in the two HTML files. |
-| [Profiles](../tests/transfer.py) | Continue, export, import, eight malformed saves, overwrite confirmation, interrupted storage access and full quota. |
-| [Source geometry](../tools/audit.py) | 97 component models and 27 material files. Only the resources required by the game are published to the website. |
+The manual [compatibility workflow](../.github/workflows/compatibility.yml) runs the web and game tests on Linux and pairs Windows with Apple Silicon or Intel macOS for offline tests. An optional release URL and SHA-256 digest let both operating systems test the exact published ZIP.
 
-The match simulation covers all combinations of two competitive modes, three arenas, three difficulty levels, two player behaviours and 32 seeds. One behaviour gives the player the same control logic as a bot. The other leaves the player stationary. Both skip preparation. A match exceeding 710 simulated seconds fails the run.
+Use an isolated machine or runner for tests that exercise pointer lock, fullscreen and touch input. Install the Python dependencies with `python3 -m pip install -r requirements.txt`. The following commands use Chrome and software WebGL.
 
-## Performance
+```sh
+npm run release
+python3 tests/field-review.py input
+python3 tests/outfits.py
+python3 tests/capture.py --browsers chrome
+python3 tests/streaming.py
+python3 tests/editions.py --web local --swiftshader
+python3 tests/editions.py --archive target/archive/Bayfront-Strike.zip --swiftshader
+python3 tests/transfer.py --archive target/archive/Bayfront-Strike.zip --swiftshader
+python3 tests/touch.py --site target/web --strict --lang zh-Hans
+python3 tests/touch-store.py --site target/web --lang zh-Hans
+```
 
-With a local server running on port 47836, use `python3 tests/benchmark.py` to hold forward and fire in Team clash on all three arenas. The test samples browser animation callbacks with frame limiting disabled. Use `--vsync` to keep the browser limit or `--width 1920 --height 1080` to change the buffer size. Reports include the 95th and 99th percentile frame intervals and WebGL errors. Browser callback rates measure the test environment. Players can use **F3** to check their own session.
+The [input review](../tests/field-review.py) enters every mode, sets and clears a waypoint, switches perspective, tests the scope, pauses, resumes and fires. Use `teams`, `campus` or `closet` in place of `input` to capture repeatable screenshots. The [outfit review](../tests/outfits.py) renders each group of eight from the front and back using the game models. Compare the results with the [outfit catalog](outfits.md). The [edition checks](../tests/editions.py) run the packaged client. The [profile checks](../tests/transfer.py) include import and export, damaged saves, blocked storage and quota limits.
 
-## Published package
+To check an update, run `python3 tests/upgrade.py /path/to/previous.zip` after `npm run release`. The offline tests block networking, open **开始.html**, play and save, close Chrome and resume through **Start.html** in the same browser profile.
 
-The manual [compatibility check](../.github/workflows/compatibility.yml) accepts a release asset URL and its SHA-256 digest. Each run pairs Windows with either Apple Silicon or Intel macOS. Both runners download the same ZIP and verify its contents. With networking blocked, headless Chrome opens the Chinese entry point, fires a shot, pauses and reloads. The test then closes the browser, launches a new process with the same temporary profile and resumes the round through the English entry point. The hosted runners use software WebGL for portability. These runs check launch, input and local persistence.
+## Frame rate
 
-Run `python3 tests/upgrade.py /path/to/previous.zip` after `npm run release` to test an in-place update. The [upgrade check](../tests/upgrade.py) resumed a 1.0.0 round in 1.0.1 on Chrome and Edge, preserved an extra player file, and verified the installed ZIP and its checksum.
+Press **F3** during play to see the frame rate and drawing buffer size. Display refresh, browser scheduling, graphics hardware and scene complexity all affect the measurement. The hosted software renderer checks functionality. Measure performance on the target hardware.
+
+On an isolated test machine with the local server on port 47836, run `python3 tests/benchmark.py --vsync --width 1920 --height 1080` to measure Team clash. The report includes the 95th and 99th percentiles of frame intervals and WebGL errors.

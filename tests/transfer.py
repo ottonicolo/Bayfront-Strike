@@ -112,9 +112,9 @@ def set_options(page):
     page.locator('#volume').press('Home')
     page.locator('#sensitivity').press('End')
     page.locator('#fov').press('End')
-    page.locator('#keys button').first.click()
+    page.locator('[data-binding=KeyW]').click()
     page.keyboard.press('z')
-    page.locator('#keys button').nth(14).click()
+    page.locator('[data-binding=KeyH]').click()
     page.keyboard.press('k')
     check_options(page)
     click(page, 'options .close')
@@ -124,8 +124,8 @@ def set_options(page):
 def check_options(page):
     for key, value in {'volume': '0', 'sensitivity': '2.5', 'quality': 'performance', 'fov': '94'}.items():
         require(page.locator('#' + key).input_value() == value, f'Incorrect value for {key}')
-    labels = page.locator('#keys button').all_inner_texts()
-    require(labels[0] == 'Z' and labels[14] == 'K', 'Remapped controls not displayed')
+    require(page.locator('[data-binding=KeyW]').text_content() == 'Z' and
+            page.locator('[data-binding=KeyH]').text_content() == 'K', 'Remapped controls not displayed')
 
 
 def move_and_leave(page, button='play'):

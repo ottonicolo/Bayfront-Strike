@@ -37,7 +37,8 @@ def run(driver,args,engine):
         browser=driver.webkit.launch(**launch)
     else:
         flags=['--mute-audio','--disable-background-networking']
-        if sys.platform=='darwin':flags.append('--use-angle=metal')
+        if args.swiftshader:flags.extend(['--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+        elif sys.platform=='darwin':flags.append('--use-angle=metal')
         if args.uncapped:flags+=['--disable-frame-rate-limit','--disable-gpu-vsync']
         if engine!='chromium':launch['channel']=engine
         browser=driver.chromium.launch(args=flags,**launch)
@@ -48,7 +49,7 @@ def run(driver,args,engine):
     context.add_init_script(script())
     if engine=='webkit':context.add_init_script("globalThis.AudioContext=globalThis.webkitAudioContext=undefined")
     page=context.new_page()
-    page.set_default_timeout(16000)
+    page.set_default_timeout(100000 if args.swiftshader else 16000)
     errors=report['errors']
     requests=[]
     page.on('console',lambda e:errors.append(e.text[:220]) if e.type=='error' else None)
@@ -87,14 +88,15 @@ def run(driver,args,engine):
             snap('lobby-'+lang)
         click('settings')
         state('options')
-        check(page.locator('#keys button').count()==17,'bindings')
-        page.locator('#keys button').first.click()
+        check(page.locator('#keys button').count()==19,'bindings')
+        page.locator('[data-binding=KeyW]').click()
         key('ArrowUp')
-        check(page.locator('#keys button').first.text_content()=='↑','rebinding')
+        check(page.locator('[data-binding=KeyW]').text_content()=='↑','rebinding')
         click('reset')
-        check(page.locator('#keys button').first.text_content()=='W','reset')
+        check(page.locator('[data-binding=KeyW]').text_content()=='W','reset')
         page.select_option('#quality','ultra')
         snap('keys')
+        if args.swiftshader:page.select_option('#quality','auto')
         key('Escape')
         state('menu')
         count=len(requests)
@@ -153,11 +155,11 @@ def run(driver,args,engine):
                 page.wait_for_timeout(290)
                 snap('scope-'+mode)
                 page.mouse.up(button='right')
-                turns=page.evaluate("""async()=>{
+                turns=page.evaluate("""async n=>{
                   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
                   const dt=[]
                   let previous=await frame()
-                  for(let i=0;i<84;i++){
+                  for(let i=0;i<n;i++){
                     document.getElementById('world').dispatchEvent(new MouseEvent('mousemove',{movementX:101,movementY:(i%16<8)?9:-9,bubbles:true}))
                     let now=await frame()
                     if(i>7&&now>previous)dt.push(now-previous)
@@ -168,7 +170,7 @@ def run(driver,args,engine):
                   dt.sort((a,b)=>a-b)
                   return {ms:+mean.toFixed(3),fps:Math.round(1000/mean),p95:+dt[Math.floor(dt.length*.95)].toFixed(2),
                     buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],gl:gl.getError(),programs:requestedPrograms}
-                }""")
+                }""",16 if args.swiftshader else 84)
                 turns.update(arena=arena,mode=mode,addedPrograms=turns['programs']-before)
                 report['frames'].append(turns)
                 check(turns['gl']==0,'WebGL error')
@@ -208,6 +210,7 @@ if __name__=='__main__':
     ap.add_argument('--browsers',nargs='+',choices=engines,default=['chrome'])
     ap.add_argument('--photos',action='store_true')
     ap.add_argument('--uncapped',action='store_true')
+    ap.add_argument('--swiftshader',action='store_true')
     opts=ap.parse_args()
     with sync_playwright() as pw:
         for name in opts.browsers:run(pw,opts,name)

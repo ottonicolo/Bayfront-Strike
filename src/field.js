@@ -66,6 +66,7 @@ function soft(){
   return shade
 }
 const paints=new Map()
+const seamUnits=640
 class Panels{
   constructor(){
     this.count=0
@@ -116,8 +117,8 @@ class Panels{
       t[j+1]=t[j+3]=b;t[j+5]=t[j+7]=b+h/.9
     }
     const k=i*4,e=this.rim
-    e[k+2]=e[k+6]=e[k+9]=e[k+13]=Math.round(h*800)
-    e[k+3]=e[k+4]=e[k+8]=e[k+15]=Math.round(w*800)
+    e[k+2]=e[k+6]=e[k+9]=e[k+13]=Math.round(h*seamUnits)
+    e[k+3]=e[k+4]=e[k+8]=e[k+15]=Math.round(w*seamUnits)
   }
   flush(group,mat,name){
     const n=this.count,g=new T.BufferGeometry()
@@ -127,10 +128,10 @@ class Panels{
       const t=[0,0,cut,h-cut,h,h,h-cut,cut]
       for(const j of [0,1,4,5,1,2,3,4,7,0,5,6]){
         const a=u[j],b=t[j]
-        this.rim[k++]=Math.round(a*800)
-        this.rim[k++]=Math.round(b*800)
-        this.rim[k++]=Math.round((h-b)*800)
-        this.rim[k++]=Math.round((w-a)*800)
+        this.rim[k++]=Math.round(a*seamUnits)
+        this.rim[k++]=Math.round(b*seamUnits)
+        this.rim[k++]=Math.round((h-b)*seamUnits)
+        this.rim[k++]=Math.round((w-a)*seamUnits)
       }
     }
     const idx=new Uint32Array(n*1.5)
@@ -172,7 +173,7 @@ function coating(map,deck=false){
     }
     s.uniforms.fieldGrain={value:maps.aggregate}
     s.vertexShader='attribute vec4 rim; varying vec4 seam; varying vec3 panelLocal;\n'+s.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nseam=rim*.00125; panelLocal=position;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nseam=rim*'+(1/seamUnits)+'; panelLocal=position;')
     s.fragmentShader='uniform sampler2D fieldGrain; varying vec4 seam; varying vec3 panelLocal;\n'+s.fragmentShader
       .replace('#include <map_fragment>',`
         float gap=min(min(seam.x,seam.w),min(seam.y,seam.z));
@@ -217,9 +218,9 @@ function coating(map,deck=false){
 function fieldBuild(layout,group){
   const bare=new Panels(),glow=new Batch(),ink=new Batch(),dust=new Batch(),deck=new Batch()
   const pools={bare,glow,ink,dust,deck}
-  function axis(x,z,angle=0,base=0){
+  function axis(x,z,angle=0,base=0,grade=0){
     const c=Math.cos(angle),s=Math.sin(angle)
-    const at=(a,y,b)=>v(x+a*c+b*s,base+y,z-a*s+b*c)
+    const at=(a,y,b)=>v(x+a*c+b*s,base+y+grade*a,z-a*s+b*c)
     function box(a,h,b,w,d,l,color,key='bare',sides='FTBRLD'){
       const mat=pools[key]
       const left=a-w/2,right=a+w/2,high=h+d/2,low=h-d/2,front=b+l/2,back=b-l/2
@@ -331,11 +332,12 @@ function fieldBuild(layout,group){
             }
           }
         }
-        for(let i=0;i<8;i++){
-          const x=-16.4+4.69*i
+        const run=2*W-5.2,posts=Math.ceil(run/4.69)
+        for(let i=0;i<=posts;i++){
+          const x=run*(i/posts-.5)
           box(x,11.593,z,.059,1.11,.057,silver)
         }
-        box(0,12.065,z,35,.074,.055,silver)
+        box(0,12.065,z,run+2.2,.074,.055,silver)
         box(2.34,8.91,z,4.51,.985,.15,deep)
         const crane=Math.abs(z)>20?24:0
         axis(0,z).label(2.34,8.91,.081,3.946,.723,crane)
@@ -371,16 +373,9 @@ function fieldBuild(layout,group){
         box(b.x,y+(f-y)*u+.017,z+(t-z)*u,b.w-.64,.019,.054,graphite,'bare','T')
       }
     }
-    box(b.x+right*2.8,h+.583,0,.244,1.18,26.6,deep)
-    box(b.x+right*2.8,h+1.222,0,.249,.074,26.7,0x76ecdd,'glow')
-    const rail=axis(b.x+right*2.8,0,-right*Math.PI/2,h)
     const abutment=axis(b.x-right*b.w/2,0,-right*Math.PI/2)
     for(let j=-4;j<=4;j++){
       const z=j*2.9
-      rail.plate(z,.581,.136,2.77,.933,.099,.024,graphite)
-      rail.box(z,.847,.152,1.71,.058,.037,metal,'bare','F')
-      rail.bands(z,.528,.141,1.36,.31,5,deep,right)
-      rail.box(z+1.424,.625,.134,.084,1.14,.097,silver)
       abutment.plate(z,h*.522,.021,2.658,h-.414,.138,.036,graphite,metal)
       abutment.box(z,h-.373,.036,2.03,.032,.04,0xffc665,'glow','F')
       abutment.box(z+1.404,h*.5,.021,.085,h-.053,.103,metal)
@@ -388,14 +383,14 @@ function fieldBuild(layout,group){
       else abutment.bands(z,h*.52,.027,1.183,.442,5,deep,j<0?-1:1)
     }
   }
-  function border(x,z,a,width,side){
-    const {box,label,bands,plate}=axis(x,z,a)
+  function border(x,z,a,width,side,base=0,grade=0){
+    const {box,label,bands,plate}=axis(x,z,a,base,grade)
     const paint=side===-1?orange:side===1?teal:silver
     const slots=Math.ceil(width/3.81)
     const step=width/slots
     box(0,.556,0,width,1.12,.236,deep)
     box(0,1.214,0,width,.213,.161,metal)
-    box(0,1.344,0,width,.041,.176,paint,'glow')
+    box(0,1.3545,0,width,.071,.176,paint,'glow')
     box(0,.206,.137,width,.132,.069,graphite)
     for(let i=0;i<slots;i++){
       const u=-width/2+(i+.5)*step
@@ -421,8 +416,17 @@ function fieldBuild(layout,group){
   }
   border(0,-D,0,2*W,-1)
   border(0,D,Math.PI,2*W,1)
-  border(-W,0,Math.PI/2,2*D,0)
-  border(W,0,-Math.PI/2,2*D,0)
+  for(const side of [-1,1]){
+    const x=W*side
+    const spans=[-D,D]
+    for(const b of layout.ridges)if(x>=b.x0&&x<=b.x1)spans.push(b.z0,b.z0+b.ramp,b.z1-b.ramp,b.z1)
+    spans.sort((a,b)=>a-b)
+    for(let i=1;i<spans.length;i++){
+      const from=spans[i-1],to=spans[i],length=to-from
+      const low=layout.elevation(x,from),high=layout.elevation(x,to)
+      border(x,(from+to)/2,-side*Math.PI/2,length,0,(low+high)/2,side*(high-low)/length)
+    }
+  }
   function panel(block,index){
     const {x,z,h,w,d,style,y0}=block
     if(style==='tree'||style==='bench')return
@@ -669,12 +673,14 @@ function pad(letter,x,z){
 export function field(layout){
   const group=new T.Group()
   const [x,y,z,angle,local]=layout.origin
+  const scale=layout.scale??1
   group.position.copy(local?rotate(x,z,angle,y):v(x,y,z))
   group.rotation.y=angle
+  group.scale.setScalar(scale)
   fieldBuild(layout,group)
   const pads=layout.goals.map(([x,z],i)=>pad('AB'[i],x,z))
   for(const p of pads)group.add(p.rig)
-  return {group,angle,update(game){
+  return {group,angle,scale,update(game){
     for(let i=0;i<2;i++){
       const active=game.linked===i
       pads[i].rig.visible=game.mode==='relay'&&(game.linked<0||active)

@@ -53,8 +53,14 @@ export function daylight(scene,renderer,compact){
   ground.renderOrder=290
   ground.rotation.x=-Math.PI/2;ground.position.y=-2.85;scene.add(ground)
   scene.add(sun.target)
-  return target=>{
-    sun.position.set(110,199,70).add(target)
+  return (target,large=false)=>{
+    const range=large?308:63
+    Object.assign(sun.shadow.camera,{left:-range,right:range,top:range,bottom:-range,far:large?935:520})
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias=large?.128:.059
+    scene.fog.near=large?127:225
+    scene.fog.far=large?494:829
+    sun.position.set(110,199,70).multiplyScalar(large?1.9:1).add(target)
     sun.target.position.copy(target)
     sun.target.updateMatrixWorld()
     renderer.shadowMap.needsUpdate=true

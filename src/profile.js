@@ -3,10 +3,12 @@ import {Battle,checkChoice,createGame,modes,normalMatch,rules} from './battle.js
 import {arenas,getArena,radius} from './arena.js'
 import {gear,loadout,mains} from './ordnance.js'
 import {levels} from './squad.js'
+import {captureRoyale,validRoyale,restoreRoyale} from './royale-save.js'
+import {freshLocker,validLocker,lockLocker,reward,equip} from './wardrobe.js'
 
 const key='bayfront-strike.profile.v1'
 const maxSize=262144
-const actions=new Set('KeyW KeyS KeyA KeyD Space ShiftLeft ControlLeft AltLeft KeyE KeyR KeyB KeyQ Digit1 Digit2 KeyH KeyF F3'.split(' '))
+const actions=new Set('KeyW KeyS KeyA KeyD Space ShiftLeft ControlLeft AltLeft KeyE KeyR KeyB KeyQ Digit1 Digit2 KeyH KeyF F3 KeyM KeyV'.split(' '))
 const target=/^(Key[A-Z]|Digit\d|F[1-9]|F10|Numpad\d|Arrow(Left|Right|Up|Down)|Space|ShiftLeft|ControlLeft|AltLeft|AltRight|Enter|BracketLeft|BracketRight|Slash|Backslash|Period|Comma|Quote|Semicolon|Backquote|Minus|Equal)$/
 const plain=o=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype
 const bool=v=>typeof v==='boolean'
@@ -48,7 +50,7 @@ const validRecord=schema(Object.fromEntries(counters.map(k=>[k,total])))
 const recordsValid=schema(Object.fromEntries(modes.map(mode=>[mode,validRecord])))
 function totals(byMode,rangeBest){
   const stats=emptyRecord()
-  for(const mode of ['relay','clash']){
+  for(const mode of ['relay','clash','royale']){
     const record=byMode[mode]
     for(const k of counters)stats[k]=k==='best'?Math.max(stats[k],record[k]):stats[k]+record[k]
   }
@@ -69,6 +71,7 @@ function validStats(stats){
 function result(stats,game){
   const {mode,hero}=game
   if(!modes.includes(mode)||!flag(game.winner)||!int(1,mode==='relay'?7:1)(game.round))return null
+  if(mode==='royale'&&!int(1,rules.royale.players)(game.placement))return null
   const next={...stats.byMode[mode]}
   next.matches++
   next.rounds+=game.round
@@ -86,6 +89,7 @@ function result(stats,game){
 function initial(){
   return {
     version:1,serial:0,
+    locker:freshLocker(),
     options:{lang:'en',bindings:{},volume:.65,sensitivity:1,fov:72,quality:'auto',...normalMatch},
     stats:totals(Object.fromEntries(modes.map(m=>[m,emptyRecord()])),0),
     match:null
@@ -164,6 +168,7 @@ const gameFields={
 }
 const matchShape=schema({...gameFields,actors:list=>array(list,10)})
 function validMatch(m){
+  if(m?.mode==='royale')return validRoyale(m)
   if(!matchShape(m)||!checkChoice(m.options)||m.options.mode!==m.mode||m.options.level!==m.level)return false
   if(Math.abs(m.time-m.ticks/120)>1e-8||m.events.some(event=>event.t>m.time+1e-8))return false
   const between=m.phase==='between'
@@ -185,6 +190,7 @@ function validMatch(m){
 
 const fields=Object.keys(gameFields)
 function capture(game){
+  if(game.mode==='royale')return captureRoyale(game)
   const state={}
   for(const k of fields)state[k]=game[k]
   state.actors=game.actors.map(({name,...actor})=>actor)
@@ -192,6 +198,7 @@ function capture(game){
   return validMatch(snapshot)?snapshot:null
 }
 function restore(snapshot){
+  if(snapshot.mode==='royale')return restoreRoyale(snapshot)
   const copy=JSON.parse(JSON.stringify(snapshot))
   const game=createGame(copy.options,copy.seed)
   for(const k of fields)game[k]=copy[k]
@@ -206,15 +213,44 @@ function restore(snapshot){
   }
   return game
 }
-const format=schema({version:v=>v===1,serial:total,options:validSettings,stats:validStats,match:m=>m===null||validMatch(m)})
+const format=schema({version:v=>v===1,serial:total,options:validSettings,stats:validStats,locker:validLocker,match:m=>m===null||validMatch(m)})
+function migrate(data){
+  const list=data?.stats?.byMode
+  if(data?.version!==1||!plain(list)||Object.hasOwn(list,'royale'))return
+  if(!['relay','clash','range'].every(mode=>validRecord(list[mode]))||data.options?.mode==='royale')return
+  const match=data.match
+  if(match){
+    if(!matchShape(match)||match.mode==='royale'||!match.actors.every(actorShape))return
+    for(const actor of match.actors){
+      const b=actor.bot
+      if(b.route.some(n=>!int(0,10000)(n)))return
+      b.route=[];b.goal=-1;b.active=0
+    }
+  }
+  list.royale=emptyRecord()
+  if(!Object.hasOwn(data,'locker')){
+    data.locker=freshLocker()
+    const keys=data.options?.bindings
+    if(!plain(keys))return
+    const taken=new Set([...actions].slice(0,-2).map(k=>keys[k]??k))
+    for(const k of ['KeyM','KeyV']){
+      if(taken.has(k)&&!Object.hasOwn(keys,k)){
+        keys[k]=[...actions,'KeyP','KeyN','KeyO'].find(x=>!taken.has(x)&&x!=='KeyM'&&x!=='KeyV')
+        taken.add(keys[k])
+      }
+    }
+  }
+}
 function decode(text){
   if(typeof text!=='string'||!text.length||text.length>maxSize)return null
   try{
     const data=JSON.parse(text)
+    migrate(data)
     return format(data)&&(!data.match||data.serial>0)?data:null
   }catch{return null}
 }
 function protect(data){
+  lockLocker(data.locker)
   Object.freeze(data.options.bindings)
   Object.freeze(data.options)
   for(const record of Object.values(data.stats.byMode))Object.freeze(record)
@@ -229,11 +265,16 @@ export function createProfile(){
   const slots=new WeakMap()
   let store=null,previous=null,data=protect(initial()),epoch=0
   let status=offline?'memory':'web'
-  function persist(){
-    if(!store)return
+  function persist(importing=false){
+    if(!store||status==='invalid'&&!importing)return
     const text=JSON.stringify(data)
     if(text===previous)return
     try{
+      if(store.getItem(key)!==previous){
+        store=null
+        status='memory'
+        return
+      }
       store.setItem(key,text)
       previous=text
       status='saved'
@@ -268,7 +309,7 @@ export function createProfile(){
     }
     data.options=options
     protect(data)
-    if(status!=='invalid')persist()
+    persist()
   }
   function hasMatch(){
     return data.match!==null
@@ -304,7 +345,7 @@ export function createProfile(){
     const serial=serialOf(game)
     if(!serial||game.phase!=='end')return false
     const stats=result(data.stats,game)
-    if(!stats)return false
+    if(!stats||!credit(game))return false
     completed.add(game)
     data.stats=stats
     data.serial=serial
@@ -312,6 +353,38 @@ export function createProfile(){
     protect(data)
     persist()
     return true
+  }
+  function replaceLocker(value){
+    data.locker=lockLocker(value)
+    persist()
+  }
+  function dress(look){
+    const next=equip(data.locker,look)
+    if(!next)return false
+    replaceLocker(next)
+    return true
+  }
+  function viewpoint(third){
+    if(typeof third==='boolean')replaceLocker({...data.locker,third})
+  }
+  function lineup(seed){
+    if(int(0,4294967295)(seed))data.locker=lockLocker({...data.locker,roll:seed})
+  }
+  function credit(game){
+    const locker=data.locker
+    const amount=reward(game)
+    if(!total(amount))return false
+    const balance=Math.min(9999999,locker.balance+amount)
+    data.locker=lockLocker({...locker,balance})
+    return true
+  }
+  function settle(game){
+    const before=data.locker.balance
+    if(offline)finish(game)
+    else if(game instanceof Battle&&game.phase==='end'&&!completed.has(game)&&result(data.stats,game)&&credit(game)){
+      completed.add(game)
+    }
+    return data.locker.balance-before
   }
   function discard(){
     if(!hasMatch())return
@@ -327,10 +400,12 @@ export function createProfile(){
     if(!parsed)return false
     epoch++
     data=protect(parsed)
-    persist()
+    persist(true)
     return true
   }
-  return {offline,get durable(){return !!store},get status(){return status},
+  return {offline,get durable(){return !!store&&status!=='invalid'},get status(){return status},
     get options(){return data.options},get stats(){return data.stats},
+    get locker(){return data.locker},dress,viewpoint,lineup,settle,
+    get savedOptions(){return data.match?{...data.match.options}:null},
     hasMatch,resume,save,finish,discard,configure,exportText,importText}
 }

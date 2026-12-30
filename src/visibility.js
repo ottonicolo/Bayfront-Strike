@@ -138,7 +138,7 @@ export function visibility(scene,camera){
     }
   }
   let screen=null
-  reset.setArena=layout=>{screen=layout?arenaScreen(layout,basis,scene):null}
+  reset.setArena=(layout,scale)=>{screen=layout?arenaScreen(layout,basis,scene,scale):null}
   let n=0,inside=false,door=false
   const lo=new Vector3(),hi=new Vector3()
   const visible=b=>clipped(b,frustum,lo,hi)&&(!inside||throughDoor(lo,hi,position,door))&&!covered(lo,hi,planes,n)&&!screen?.hides(lo,hi)

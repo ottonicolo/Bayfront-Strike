@@ -76,6 +76,8 @@ test('All nine rigs cast in one lightweight pass through a dedicated depth map',
   assert.equal(proxy.material.colorWrite,false)
   assert.ok(proxy.count>=9*14&&proxy.count*proxy.geometry.index.count/3<20000)
   assert.equal(proxy.castShadow,false)
+  assert.deepEqual(proxy.instanceMatrix.updateRanges,[{start:0,count:proxy.count*16}])
+  assert.deepEqual(proxy.geometry.attributes.pose.updateRanges,[{start:0,count:proxy.count*4}])
   assert.ok(proxy.instanceMatrix.array.every(Number.isFinite))
   const shapes=proxy.material.uniforms.frameHulls.value.image
   assert.equal(shapes.width,proxy.geometry.attributes.position.count)

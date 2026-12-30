@@ -217,7 +217,7 @@ function advance(game,a,dt,rate){
   if(!listen)a.yaw+=clamp(angular(heading-a.yaw),-dt*4.67,dt*4.67)
   a.pitch=lerp(a.pitch,0,ease(dt,6.3))
 }
-function approach(game,a,dt,target,opts){
+export function approach(game,a,dt,target,opts){
   const b=a.bot,at=a.position,t=target.position
   const distance=Math.max(.01,near(at,t))
   const yaw=Math.atan2(at.x-t.x,at.z-t.z)

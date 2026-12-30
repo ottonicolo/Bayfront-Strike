@@ -167,21 +167,27 @@ export function specimens(scene,solid,touch,wood,trace){
   }
   tree(-14.72,55.18,16.18,9.31,.434)
   tree(5.06,54.78,12.10,6.94,.515,true)
-  for(const [x,z] of [[11.77,63.1],[11.77,82.54],[-23.98,95.77],[-23.96,78.72]]){
+  if(trace)return
+  const branches=new T.Group()
+  branches.name='Veteran trees · crown'
+  twigs.add(branches,'Veteran trees · branches and roots')
+  canopy.add(branches)
+  scene.add(branches)
+  if(wood)solid.add(wood)
+  else hardwood.add(solid,'Veteran trees · trunks')
+  const shoots=branching(),flowers=crowns(),size=.55
+  for(const [x,z] of [[12.18,63.1],[12.18,82.54],[-24.72,95.77],[-24.72,78.72]]){
     const root=v(x,meadow,z)
     for(let j=0;j<4;j++){
-      const mid=root.clone().add(polar(j*1.57,.17,.84))
-      const tip=root.clone().add(polar(j*1.57,.35,1.76+rnd()*.63))
-      twigs.limb([root,mid,tip],.025,.006,5,5,false)
+      const mid=root.clone().addScaledVector(polar(j*1.57,.17,.84),size)
+      const tip=root.clone().addScaledVector(polar(j*1.57,.35,1.76+rnd()*.63),size)
+      shoots.limb([root,mid,tip],.025*size,.006*size,5,5,false)
       for(let k=0;k<26;k++){
         const axis=polar(k*2.4,.39,rnd()*.77).normalize()
-        canopy.spray(k%7===0?2:0,tip.clone().add(offset(.94)),axis,.55+rnd()*.42,new T.Color(.74,.9,.67),tau*rnd())
+        flowers.spray(k%7===0?2:0,tip.clone().add(offset(.94*size)),axis,(.55+rnd()*.42)*size,new T.Color(.74,.9,.67),tau*rnd())
       }
     }
   }
-  if(trace)return
-  if(wood)solid.add(wood)
-  else hardwood.add(solid,'Veteran trees · trunks')
-  twigs.add(scene,'Veteran trees · branches and roots')
-  canopy.add(scene)
+  shoots.add(scene,'Perimeter · stems')
+  flowers.add(scene)
 }

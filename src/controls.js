@@ -1,7 +1,7 @@
 import {t} from './language.js'
 import {clamp} from './arena.js'
 import {gear} from './ordnance.js'
-const codes='KeyW KeyS KeyA KeyD Space ShiftLeft ControlLeft AltLeft KeyE KeyR KeyB KeyQ Digit1 Digit2 KeyH KeyF F3'.split(' ')
+const codes='KeyW KeyS KeyA KeyD Space ShiftLeft ControlLeft AltLeft KeyE KeyR KeyB KeyQ Digit1 Digit2 KeyM KeyV KeyH KeyF F3'.split(' ')
 const aliases={ShiftRight:'ShiftLeft',ControlRight:'ControlLeft'}
 const labels={
   Space:'Space',ShiftLeft:'Shift',ControlLeft:'Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',
@@ -36,18 +36,142 @@ export function keyMap(saved){
   }
   return {resolve,reset,bind,get:action=>keys.get(action),snapshot:()=>Object.fromEntries(keys)}
 }
+export function mouseCapture(canvas,turn,release){
+  const doc=canvas.ownerDocument,win=doc.defaultView
+  const owns=()=>doc.pointerLockElement===canvas||doc.webkitPointerLockElement===canvas
+  const interval=300
+  let active=false,locked=false,exiting=0,pending=0,retry=0,queue=0,lastX,lastY
+  let nextClick=false,edge=0,elapsed=0
+  function display(mode){
+    if(active)doc.body.dataset.look=mode
+    else delete doc.body.dataset.look
+  }
+  function cancel(){
+    nextClick=false
+    win.clearTimeout(pending);pending=0
+    win.clearTimeout(retry);retry=0
+  }
+  function fallback(){
+    if(!active||owns())return
+    const follow=nextClick
+    cancel()
+    display('relative')
+    if(follow)request()
+  }
+  function request(click=false){
+    if(!active||retry||exiting||doc.hidden)return
+    if(pending){
+      if(click===true)nextClick=true
+      return
+    }
+    if(owns()){changed();return}
+    const ask=canvas.requestPointerLock||canvas.webkitRequestPointerLock
+    if(!ask){fallback();return}
+    const now=win.performance.now(),delay=queue-now-2*interval
+    if(delay>0){
+      retry=win.setTimeout(()=>{retry=0;request()},Math.ceil(delay))
+      return
+    }
+    queue=Math.max(queue,now)+interval
+    const fail=()=>{
+      if(pending!==token)return
+      if(owns())changed()
+      else fallback()
+    }
+    const token=pending=win.setTimeout(fail,650)
+    try{ask.call(canvas)?.then?.(()=>{if(owns())changed()},fail)}
+    catch{fail()}
+  }
+  function enter(){
+    active=true
+    display('pending')
+    request()
+  }
+  function leave(){
+    active=false
+    edge=0
+    cancel()
+    display()
+    if(exiting||!owns())return
+    const exit=doc.exitPointerLock||doc.webkitExitPointerLock
+    if(!exit)return
+    exiting=win.setTimeout(()=>{
+      exiting=0
+      if(owns()){if(active)changed();return}
+      locked=false
+      request()
+    },400)
+    try{exit.call(doc)}catch{win.clearTimeout(exiting);exiting=0}
+  }
+  function changed(){
+    const was=locked
+    locked=owns()
+    if(!locked&&!exiting&&!was)return
+    edge=0
+    cancel()
+    if(locked){
+      if(!active)leave()
+      else display('locked')
+    }else if(exiting){
+      win.clearTimeout(exiting);exiting=0
+      request()
+    }else if(was&&active)release()
+  }
+  function anchor(e){lastX=e.clientX;lastY=e.clientY}
+  function clear(){edge=0;lastX=lastY=null}
+  function border(x,y,dx){
+    const width=win.innerWidth,strip=clamp(width*.025,12,42)
+    const side=x<strip?-1:x>width-strip?1:0
+    if(!side||x<0||x>=width||y<32||y>win.innerHeight-32||dx*side<0){
+      edge=0
+      return
+    }
+    if(dx*side>0){
+      if(!edge||edge*side<0)elapsed=0
+      const depth=Math.min(x,width-x)/strip
+      edge=side*(1-.68*depth)
+    }
+  }
+  function steer(){
+    if(!edge||!active||owns())return
+    elapsed+=1/120
+    if(elapsed>.12)turn(edge*9*clamp((elapsed-.12)/.18,0,1),0)
+  }
+  doc.addEventListener('pointerlockchange',changed)
+  doc.addEventListener('pointerlockerror',fallback)
+  doc.addEventListener('webkitpointerlockchange',changed)
+  doc.addEventListener('webkitpointerlockerror',fallback)
+  doc.addEventListener('pointerdown',anchor,true)
+  doc.addEventListener('mouseleave',clear)
+  doc.addEventListener('mouseout',e=>{if(e.target===canvas)clear()})
+  win.addEventListener('resize',clear)
+  win.addEventListener('focus',request)
+  win.addEventListener('mousemove',e=>{
+    if(owns()){
+      if(active)turn(e.movementX??e.webkitMovementX,e.movementY??e.webkitMovementY)
+      return
+    }
+    if(lastX===null){anchor(e);return}
+    const fresh=lastX===undefined
+    const dx=fresh?e.movementX:e.clientX-lastX
+    const dy=fresh?e.movementY:e.clientY-lastY
+    anchor(e)
+    if(!active||e.target!==canvas)return
+    if(!fresh&&doc.body.dataset.look==='relative')border(e.clientX,e.clientY,dx)
+    turn(dx,dy)
+  })
+  return {enter,leave,request,owns,steer,get relative(){return active&&doc.body.dataset.look==='relative'}}
+}
 const $=id=>document.getElementById(id)
 export function controls(profile,ui){
   const canvas=$('world'),touchArea=$('touch'),stick=$('stick')
-  let map=keyMap(profile.options.bindings),waiting='',locked=false,free=false,pending=false,unlocking=false
-  const lockInterval=300
-  let lockTimer=0,lockQueue=0
-  let touch=matchMedia('(pointer:coarse)').matches,drag=false,lookId=-1,moveId=-1
+  const mouse=mouseCapture(canvas,look,ui.release)
+  let map=keyMap(profile.options.bindings),waiting='',free=false
+  let touch=matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches,lookId=-1,moveId=-1
   let previousX=0,previousY=0,moveX=0,moveZ=0,baseX=0,baseY=0,limit=1
   const pressed=new Set(),down=new Set(),pads=new Map()
   const sample={}
   const playing=()=>ui.state()==='playing'
-  const wantsLock=()=>!touch&&!free&&(playing()||ui.state()==='starting')
   const apple=/Mac|iPhone|iPad/.test(navigator.platform)
   function label(action){
     const code=map.get(action)||action
@@ -57,20 +181,21 @@ export function controls(profile,ui){
   }
   function keys(){
     $('keys').replaceChildren()
-    for(const id of [...codes,'fire','aim','score','pause']){
+    for(const id of [...codes,'fire','aim','mark','unmark','score','pause']){
       const line=document.createElement('div')
       const modify=codes.includes(id)
       const el=document.createElement(modify?'button':'kbd')
       line.textContent=t(id)
       if(modify){
         el.textContent=waiting===id?'…':label(id)
+        el.setAttribute('data-binding',id)
         el.setAttribute('aria-pressed',waiting===id)
         el.setAttribute('aria-label',t(id)+' · '+el.textContent)
         el.onclick=()=>{waiting=waiting===id?'':id;keys()}
-      }else el.textContent=({fire:t('leftClick'),aim:t('rightClick'),score:'Tab',pause:'Esc'})[id]
+      }else el.textContent=({fire:t('leftClick'),aim:t('rightClick'),mark:t('middle'),unmark:'Delete',score:'Tab',pause:'Esc'})[id]
       line.append(el);$('keys').append(line)
     }
-    $('keyStatus').textContent=t(touch?'touch':waiting?'waiting':'shortcuts')
+    $('keyStatus').textContent=t(waiting?'waiting':touch?'touch':'shortcuts')
   }
   function quit(){waiting=''}
   function reset(){
@@ -81,54 +206,19 @@ export function controls(profile,ui){
     for(const el of touchArea.querySelectorAll('.on'))el.classList.remove('on')
     $('board').hidden=true
   }
-  function tryLock(){
-    if(!wantsLock()||locked||pending||unlocking||lockTimer)return
-    if(!canvas.requestPointerLock){drag=true;return}
-    const now=performance.now(),delay=lockQueue-now-2*lockInterval
-    if(delay>0){
-      lockTimer=setTimeout(()=>{lockTimer=0;tryLock()},Math.ceil(delay))
-      return
-    }
-    lockQueue=Math.max(lockQueue,now)+lockInterval
-    try{
-      pending=true
-      const onFail=()=>{pending=false;drag=true}
-      canvas.requestPointerLock()?.catch(onFail)
-    }catch{pending=false;drag=true}
-  }
-  function unlock(){
-    clearTimeout(lockTimer);lockTimer=0
-    if(unlocking||document.pointerLockElement!==canvas||!document.exitPointerLock)return
-    unlocking=true
-    try{document.exitPointerLock()}catch{unlocking=false}
-  }
   function enter(){
     reset()
     free=false
-    drag=false
     touchArea.hidden=!touch
     canvas.focus({preventScroll:true})
-    tryLock()
+    if(!touch)mouse.enter()
   }
   function leave(){
     reset()
     free=false
     touchArea.hidden=true
-    unlock()
+    mouse.leave()
   }
-  document.addEventListener('pointerlockchange',()=>{
-    const was=locked
-    locked=document.pointerLockElement===canvas
-    pending=false
-    if(locked){
-      drag=false;lookId=-1
-      if(!wantsLock())unlock()
-    }else if(unlocking){
-      unlocking=false
-      tryLock()
-    }else if(was&&!free)ui.release()
-  })
-  document.addEventListener('pointerlockerror',()=>{pending=false;drag=true})
   function look(dx,dy){
     const game=ui.game()
     if(!playing()||!game?.hero.alive||free||game.phase==='between')return
@@ -141,12 +231,14 @@ export function controls(profile,ui){
   function press(code){
     if(!playing()||free)return
     if(code==='AltLeft'){
-      free=true;reset();unlock();ui.hold(true)
+      free=true;reset();mouse.leave();ui.hold(true)
       return
     }
     const game=ui.game()
     const a=game.hero
     if(code==='KeyB'){ui.shop();return}
+    if(code==='KeyM'){ui.map();return}
+    if(code==='KeyV'){ui.viewpoint();return}
     if(code==='KeyH'){ui.options();return}
     if(code==='KeyF'){ui.full();return}
     if(code==='F3'){$('fps').hidden=!$('fps').hidden;return}
@@ -161,12 +253,13 @@ export function controls(profile,ui){
   }
   function release(code){
     if(code==='AltLeft'&&free){
-      free=false;ui.hold(false);tryLock()
+      free=false;ui.hold(false);if(!touch)mouse.enter()
     }
     if(code==='Tab')$('board').hidden=true
     down.delete(code)
   }
   function read(){
+    mouse.steer()
     sample.x=moveX+Number(down.has('KeyD'))-Number(down.has('KeyA'))
     sample.z=moveZ+Number(down.has('KeyS'))-Number(down.has('KeyW'))
     sample.boost=down.has('ShiftLeft')||Math.hypot(moveX,moveZ)>.975
@@ -180,6 +273,7 @@ export function controls(profile,ui){
     return sample
   }
   addEventListener('keydown',e=>{
+    if(e.metaKey)return
     if(waiting&&ui.state()==='options'){
       e.preventDefault()
       if(e.repeat)return
@@ -193,29 +287,53 @@ export function controls(profile,ui){
       return
     }
     if(!playing()){
-      if(ui.state()==='shop'&&code==='KeyB'&&!e.repeat){e.preventDefault();ui.resume()}
+      if(e.repeat&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();return}
+      if(ui.state()==='shop'&&code==='KeyB'||ui.state()==='tactical'&&code==='KeyM'){
+        e.preventDefault()
+        if(!e.repeat)ui.resume()
+      }
       return
     }
-    if(!code||e.metaKey)return
+    if(!free&&(e.code==='Delete'||e.code==='Backspace')){
+      e.preventDefault()
+      if(!e.repeat)ui.clear()
+      return
+    }
+    if(!code)return
     e.preventDefault()
     if(!e.repeat)press(code)
   })
   addEventListener('keyup',e=>{
     const code=e.code==='Tab'?'Tab':map.resolve(e.code)
-    if(playing()&&code)e.preventDefault()
+    if(playing()&&code&&!e.metaKey)e.preventDefault()
+    const key=canonical(e.code)
+    if(key==='ShiftLeft'&&e.shiftKey||key==='ControlLeft'&&e.ctrlKey)return
     release(code)
   })
-  addEventListener('blur',()=>{quit();ui.release()})
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)ui.release()})
-  addEventListener('mousemove',e=>{if(locked)look(e.movementX,e.movementY)})
+  function loseFocus(){
+    if(waiting){quit();if(ui.state()==='options')keys()}
+    ui.release()
+  }
+  addEventListener('blur',loseFocus)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()})
+  document.addEventListener('pointerdown',e=>{
+    if(!e.pointerType||free||ui.state()==='starting')return
+    const finger=e.pointerType==='touch'||e.pointerType==='pen'
+    if(touch===finger)return
+    if(!playing()){touch=finger;return}
+    if(e.target!==canvas)return
+    reset()
+    touch=finger
+    touchArea.hidden=!touch
+    if(touch)mouse.leave()
+    else mouse.enter()
+  },true)
   addEventListener('mousedown',e=>{
-    if(!playing()||touch||free||e.button===1)return
-    if(!locked&&e.target!==canvas)return
+    if(!playing()||touch||free||e.button>2)return
+    if(!mouse.owns()&&e.target!==canvas)return
     e.preventDefault()
-    if(!locked){
-      tryLock()
-      if(!drag)return
-    }
+    if(!mouse.owns())mouse.request(true)
+    if(e.button===1){ui.mark();return}
     press(e.button===2?'aim':'fire')
   })
   addEventListener('mouseup',e=>{
@@ -229,16 +347,13 @@ export function controls(profile,ui){
   },{passive:false})
   document.addEventListener('contextmenu',e=>{if(playing())e.preventDefault()})
   canvas.addEventListener('pointerdown',e=>{
-    if(!playing()||free||locked||lookId>=0)return
-    if(e.pointerType==='touch'){
-      touch=true;touchArea.hidden=false
-      if(!ui.game().hero.alive)ui.game().spectate()
-    }else if(!drag)return
+    if(!playing()||free||!touch||lookId>=0)return
+    if(!ui.game().hero.alive)ui.game().spectate()
     previousX=e.clientX;previousY=e.clientY;lookId=e.pointerId
     canvas.setPointerCapture(e.pointerId)
   })
   canvas.addEventListener('pointermove',e=>{
-    if(e.pointerId!==lookId||locked)return
+    if(e.pointerId!==lookId||!touch)return
     look(e.clientX-previousX,e.clientY-previousY)
     previousX=e.clientX;previousY=e.clientY
   })
@@ -249,7 +364,7 @@ export function controls(profile,ui){
     stick.firstElementChild.style.transform='translate('+moveX*limit+'px,'+moveZ*limit+'px)'
   }
   stick.addEventListener('pointerdown',e=>{
-    if(moveId>=0)return
+    if(!playing()||!touch||free||moveId>=0)return
     moveId=e.pointerId;stick.setPointerCapture(moveId)
     const r=stick.getBoundingClientRect()
     limit=r.width*.34;baseX=r.x+r.width*.5;baseY=r.y+r.height*.5
@@ -260,6 +375,7 @@ export function controls(profile,ui){
     const code=button.dataset.pad
     button.addEventListener('pointerdown',e=>{
       e.preventDefault()
+      if(!playing()||!touch||free)return
       button.setPointerCapture(e.pointerId)
       if(code==='aim'||code==='ControlLeft'){
         down.has(code)?release(code):press(code)
@@ -277,7 +393,9 @@ export function controls(profile,ui){
     if(e.pointerId===lookId)lookId=-1
     const button=pads.get(e.pointerId)
     if(button){
-      pads.delete(e.pointerId);button.classList.remove('on')
+      pads.delete(e.pointerId)
+      for(const held of pads.values())if(held===button)return
+      button.classList.remove('on')
       release(button.dataset.pad)
     }
   }
@@ -286,5 +404,5 @@ export function controls(profile,ui){
   addEventListener('lostpointercapture',up)
   $('pauseTouch').onclick=ui.release
   $('reset').onclick=()=>{map.reset();profile.configure({bindings:map.snapshot()});quit();keys()}
-  return {read,label,keys,enter,leave,quit,refresh(){map=keyMap(profile.options.bindings)},get free(){return free},get drag(){return drag},get touch(){return touch}}
+  return {read,label,keys,enter,leave,quit,refresh(){map=keyMap(profile.options.bindings)},get free(){return free},get drag(){return mouse.relative},get touch(){return touch}}
 }

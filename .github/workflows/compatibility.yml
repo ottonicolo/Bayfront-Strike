@@ -23,6 +23,34 @@ on:
 permissions:
   contents: read
 jobs:
+  gameplay:
+    name: Game rules, web edition and controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Validate source, materials, browser files and packaging
+        run: |
+          npm ci
+          python -m pip install 'playwright>=1.50,<2' 'Pillow>=11,<14'
+          sha256sum --quiet --check docs/SHA256SUMS
+          npm test
+          npm run verify
+          python tools/audit.py
+          python tools/qa.py --pack-only
+      - name: Test a campus match, the store, the tactical map and delayed downloads
+        run: |
+          python -u tests/editions.py --web local --swiftshader
+          python -u tests/streaming.py
+          python -u tests/field-review.py input
   verify:
     name: Chrome on ${{ matrix.os }}
     strategy:
@@ -62,3 +90,9 @@ jobs:
           ARCHIVE: ${{ inputs.archive || 'target/archive/Bayfront-Strike.zip' }}
           PYTHONUTF8: '1'
         run: python tests/portable.py --archive "$ARCHIVE" --browser chrome --swiftshader --timeout 300 --sha256 "$EXPECTED"
+      - name: Restore a customized outfit and a 100-player match
+        env:
+          EXPECTED: ${{ inputs.sha256 }}
+          ARCHIVE: ${{ inputs.archive || 'target/archive/Bayfront-Strike.zip' }}
+          PYTHONUTF8: '1'
+        run: python tests/editions.py --archive "$ARCHIVE" --browser chrome --swiftshader --timeout 300 --sha256 "$EXPECTED"

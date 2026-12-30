@@ -180,6 +180,23 @@ test('automatic and semi-automatic triggers, empty magazines and range ammo diff
   }
 })
 
+test('A held trigger fires once after drawing a semi-automatic while a released tap stays cancelled',()=>{
+  for(const mode of ['relay','clash','range','royale']){
+    for(const held of [true,false]){
+      const g=match(mode),a=g.hero
+      if(mode==='relay')g.ready()
+      assert.ok(g.select('pistol'))
+      step(g,8,{fire:true})
+      assert.equal(a.fired,0)
+      step(g,85,{fire:held})
+      assert.equal(a.fired,held?1:0,mode)
+      step(g,50)
+      g.step({fire:true,trigger:true})
+      assert.equal(a.fired,held?2:1,mode)
+    }
+  }
+})
+
 test('a relay interaction is exclusive, ground-bound and canceled on release',()=>{
   const g=match(),a=g.hero
   g.ready();goal(g,a,0)

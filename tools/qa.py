@@ -119,7 +119,11 @@ def main():
     run(npm,'run','verify')
     run(*py,'tools/audit.py')
     with serving(web) as url:
-        run(*py,'tests/browser.py','--url',url,'--browsers',*args.browsers,*(('--photos',) if args.photos else ()))
+        run(*py,'tests/browser.py','--url',url,'--browsers',*args.browsers,*(('--photos',) if args.photos else ()),
+            *(('--swiftshader',) if args.swiftshader else ()))
+    run(*py,'tests/streaming.py')
+    run(*py,'tests/editions.py','--web','local',*(('--swiftshader',) if args.swiftshader else ()))
+    run(*py,'tests/editions.py','--archive',archive,*(('--swiftshader',) if args.swiftshader else ()))
     run(*py,'tests/horizon.py','--browsers',*args.browsers)
     run(*py,'tests/player.py')
     run(*py,'tests/touch.py','--site',web,'--strict')

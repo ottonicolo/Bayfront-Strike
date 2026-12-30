@@ -86,7 +86,7 @@ function silhouette(bodies,cast){
     let count=0
     for(const {source,row,moving,dy,dz} of parts){
       if(!source.visible||!source.count)continue
-      proxy.instanceMatrix.array.set(source.instanceMatrix.array,count*16)
+      proxy.instanceMatrix.array.set(source.instanceMatrix.array.subarray(0,source.count*16),count*16)
       const state=source.geometry.attributes.pulse
       for(let i=0;i<source.count;i++){
         const f=moving&&state.getW(i)
@@ -96,7 +96,13 @@ function silhouette(bodies,cast){
       }
     }
     proxy.count=count
-    proxy.instanceMatrix.needsUpdate=pose.needsUpdate=true
+    if(count){
+      proxy.instanceMatrix.clearUpdateRanges()
+      proxy.instanceMatrix.addUpdateRange(0,count*16)
+      pose.clearUpdateRanges()
+      pose.addUpdateRange(0,count*4)
+      proxy.instanceMatrix.needsUpdate=pose.needsUpdate=true
+    }
     return count
   }
   function dispose(){

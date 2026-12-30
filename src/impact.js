@@ -245,10 +245,12 @@ export function createImpact(){
     const actor=game.actors[e.id],observer=game.view
     const first=e.id===observer.id,received=e.target===observer.id
     const power=e.weapon==='marksman'?1.31:e.weapon==='pistol'?.84:e.weapon==='smg'?.87:1
-    const traceColor=actor?.team===1?teams[1]:teams[0]
+    const traceColor=actor?.team?teams[1]:teams[0]
     const ads=first?clamp(observer.ads||0):0
     muzzle.copy(e.start)
-    if(first){
+    const actual=(!first||shoulder)&&frames?.muzzle?.(e.id>0?e.id-1:99,site)
+    if(valid(actual)&&muzzle.distanceToSquared(actual)<5)muzzle.copy(actual)
+    else if(first){
       const yaw=observer.yaw||0
       const advance=Math.min(distance*.52,.83)
       right.set(Math.cos(yaw),0,-Math.sin(yaw))
@@ -256,9 +258,6 @@ export function createImpact(){
       muzzle.addScaledVector(dir,advance)
       muzzle.addScaledVector(right,advance*.167*(1-.93*ads))
       muzzle.addScaledVector(vertical,-advance*.158*(1-.72*ads))
-    }else if(e.id>0&&frames?.muzzle){
-      const actual=frames.muzzle(e.id-1,site)
-      if(valid(actual)&&muzzle.distanceToSquared(actual)<5)muzzle.copy(actual)
     }
     if(distance>.65){
       const opacity=(first?.86:received?.91:.83)*(1-ads*.69)
@@ -287,7 +286,7 @@ export function createImpact(){
   function shatter(game,e,age){
     const target=game.actors[e.target]
     if(!target||game.view.id===target.id)return
-    const base=target.position,hue=teams[target.team]
+    const base=target.position,hue=teams[target.team?1:0]
     const training=game.mode==='range'
     outline(target,hue,age,e.head,true)
     site.copy(base)
@@ -331,13 +330,20 @@ export function createImpact(){
     }
   }
   function consume(game,e,frames){
+    if(game.mode==='royale'&&e.id!==0&&e.target!==0){
+      const p=game.view.position,q=game.actors[e.id]?.position
+      if(q&&p.distanceToSquared(q)>10000){
+        const end=e.point||game.actors[e.target]?.position
+        if(!end||p.distanceToSquared(end)>10000)return
+      }
+    }
     const age=Math.min(.024,Math.max(0,(game.time-e.t)||0))
     switch(e.kind){
       case 'prepare':case 'start':reset();break
       case 'shot':shoot(game,e,frames,age);break
       case 'hit':{
         const target=game.actors[e.target]
-        if(target?.alive&&target!==game.view)outline(target,teams[target.team],age,e.head,false)
+        if(target?.alive&&target!==game.view)outline(target,teams[target.team?1:0],age,e.head,false)
         break
       }
       case 'kill':shatter(game,e,age);break
@@ -347,7 +353,7 @@ export function createImpact(){
         site.copy(actor.position)
         site.y+=.035
         const land=e.kind==='land'
-        emit(wave,site,teams[actor.team],land?.53:.81,land?.38:.59,land?.24:.42,age).v.copy(up)
+        emit(wave,site,teams[actor.team?1:0],land?.53:.81,land?.38:.59,land?.24:.42,age).v.copy(up)
         if(land)radiate(site,up,ice,4,.43,age,true)
         break
       }
@@ -362,7 +368,9 @@ export function createImpact(){
     geo.instanceCount=0
   }
   const range={start:0,count:0}
-  function update(game,events,dt,frames){
+  let shoulder=false
+  function update(game,events,dt,frames,third=false){
+    shoulder=third
     const elapsed=Math.max(0,dt||0)
     for(let i=used-1;i>=0;i--){
       const e=slots[i]

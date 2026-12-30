@@ -1,7 +1,8 @@
 import * as T from 'three'
+import {handFinish,handVertex,handFragment,triggerHand,supportHand} from './weapon-hands.js'
 
 const graphite=0x272f37,blue=0x364550,slate=0x485660,edge=0x70808a,alloy=0x9ba6a8
-const dark=0x151c23,black=0x080e14,carbon=0x24303a,leather=0x19232c,mesh=0x33444b
+const dark=0x151c23,black=0x080e14,carbon=0x24303a
 const pearl=0xdddcd1,sand=0xb3b7b3,teal=0x1d887e,mint=0x4fead0,gold=0xf7ae48
 const cos=Math.cos,sin=Math.sin
 const clamp=v=>Math.max(0,Math.min(1,v))
@@ -19,33 +20,37 @@ const profiles={
     hipDepth:391,aimDepth:288,side:123,drop:112,grip:75,rear:73}
 }
 
-const alloys=new Set([slate,edge,alloy,graphite,blue]),weaves=new Set([mesh,leather,carbon])
+const alloys=new Set([slate,edge,alloy,graphite,blue])
 const palette=new Map()
 function pigment(id){
   if(!palette.has(id)){
     const color=new T.Color(id)
-    const steel=alloys.has(id),cloth=weaves.has(id),glow=id===mint||id===gold
+    const steel=alloys.has(id),cloth=id===carbon,glow=id===mint||id===gold
     const rough=cloth?.86:steel?(id===edge?.36:.486):glow?.31:id===dark?.58:.39
     const metal=steel?.53:cloth?.016:id===dark?.24:.13
     palette.set(id,[color.r,color.g,color.b,rough,metal,glow?1.14:0,cloth?1:0])
   }
   return palette.get(id)
 }
-function surface(){
+function surface(hands){
   const m=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true})
   m.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,hands.uniforms)
     const header='varying vec4 inlay; varying vec3 pointMm; varying vec4 edges;\n'
-    shader.vertexShader='attribute vec4 finish; attribute vec4 wear; '+header+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n inlay=finish; pointMm=position; edges=wear;')
+    shader.vertexShader='attribute vec4 finish; attribute vec4 wear; '+header+handVertex+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n inlay=finish; pointMm=position; edges=wear; if(finish.w>1.5)gripPose(transformed,vColor.rgb);')
     shader.fragmentShader=header+`
       float grainAt(vec3 q){
         q=fract(q*vec3(.1031,.103,.0973));
         q+=dot(q,q.yxz+31.21);
         return fract((q.x+q.z)*q.y);
       }
-      `+shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+      `+handFragment+shader.fragmentShader.replace('#include <normal_fragment_begin>',`
       roughnessFactor=inlay.x;
       metalnessFactor=inlay.y;
       #include <normal_fragment_begin>
+      if(inlay.w>1.5){
+        gloveSurface(diffuseColor.rgb,normal,roughnessFactor,totalEmissiveRadiance,normalize(vViewPosition));
+      }else{
       vec3 p=pointMm;
       float g=grainAt(floor(p*2.85))-.5;
       vec2 dir=vec2(p.z+p.x*.81,p.y-p.x*.63);
@@ -66,7 +71,8 @@ function surface(){
       float wear=(1.-smoothstep(.0,.52+min(1.,.57*fwidth(border)),border))*(.71+.33*g)*(1.-inlay.w);
       diffuseColor.rgb+=vec3(.053,.066,.068)*wear;
       roughnessFactor-=min(.102,wear*.23);
-      totalEmissiveRadiance+=inlay.z*diffuseColor.rgb;`)
+      totalEmissiveRadiance+=inlay.z*diffuseColor.rgb;
+      }`)
     .replace('#include <opaque_fragment>',`
       vec3 V=normalize(vViewPosition);
       vec3 spec=reflect(-V,normal);
@@ -74,7 +80,7 @@ function surface(){
       float band=smoothstep(.67,.94,spec.y)+.65*smoothstep(.8,.99,dot(spec,normalize(vec3(-.9,.22,.47))));
       float sweep=pow(max(0.,dot(spec,normalize(vec3(.73,.3,-.63)))),18.);
       outgoingLight+=mix(vec3(.59,.81,.90),vec3(1.,.91,.76),smoothstep(.02,.86,spec.x))*
-        (.023+.15*inlay.y)*(.51*band+.40*rim+1.63*sweep+.21*max(0.,spec.y))*(1.-.86*inlay.w);
+        (.023+.15*inlay.y)*(.51*band+.40*rim+1.63*sweep+.21*max(0.,spec.y))*(1.-.86*min(1.,inlay.w));
       #include <opaque_fragment>`)
   }
   m.customProgramCacheKey=()=>'bayfront-gear'
@@ -199,37 +205,6 @@ class Batch{
     const points=(shape,t)=>shape.map(([u,v])=>[x+u,y+v,z+t*d/2])
     const a=points(outer,-1),b=points(outer,1),c=points(inner,-1),e=points(inner,1)
     this.join(a,b,id);this.join(e,c,id);this.join(b,e,id);this.join(c,a,id)
-  }
-  basis(a,b,fn){
-    const first=this.xyz.length
-    const f=new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()
-    const u=new T.Vector3(0,1,0).cross(f).normalize(),v=f.clone().cross(u)
-    const p=new T.Vector3()
-    fn()
-    for(let i=first;i<this.xyz.length;i+=3){
-      p.set(...a).addScaledVector(u,this.xyz[i]).addScaledVector(v,this.xyz[i+1]).addScaledVector(f,this.xyz[i+2])
-      p.toArray(this.xyz,i)
-    }
-  }
-  pad(x,y,z,w,h,d,id){
-    const start=this.xyz.length/3,n=12
-    for(let j=-3;j<=3;j++){
-      const s=j*Math.PI/6,k=Math.pow(Math.max(.0001,cos(s)),.68)
-      const t=z+d*Math.sign(s)*Math.pow(Math.abs(sin(s)),.68)*.5
-      for(let i=0;i<n;i++){
-        const a=i*Math.PI*2/n
-        const a1=cos(a),a2=sin(a)
-        this.xyz.push(x+w*.5*k*Math.sign(a1)*Math.pow(Math.abs(a1),.71),y+h*.5*k*Math.sign(a2)*Math.pow(Math.abs(a2),.71),t)
-        const [r,g,b,m,s,e,c]=pigment(id)
-        this.rgb.push(r,g,b)
-        this.finish.push(m,s,e,c)
-        this.wear.push(100,100,100,100)
-        if(j!==-3){
-          const p=start+(j+2)*n+i,q=start+(j+2)*n+(i+1)%n
-          this.indices.push(p,q,q+n,p,q+n,p+n)
-        }
-      }
-    }
   }
   screw(x,y,z,r=3){
     const s=x<0?-1:1
@@ -497,110 +472,6 @@ function optic(group,body,key,spec){
   }
   return t=>{uniforms.focus.value=t}
 }
-function digit(b,points,r){
-  for(let i=1;i<points.length;i++){
-    const a=points[i-1],p=points[i],f=i===1?1:i===2?.95:.824
-    b.tube(a,p,r*f,i===1?carbon:leather,10,r*f*.932)
-    const start=a.map((v,k)=>mix(v,p[k],.12)),end=a.map((v,k)=>mix(v,p[k],i===points.length-1?.79:.82))
-    b.tube(start,end,r*f*1.053,i===1?mesh:carbon,10,r*f)
-    if(i===1||i===points.length-1)b.pad(...p,r*f*1.96,r*f*1.96,r*f*1.96,leather)
-  }
-}
-function forearm(b,a,m,end,dir){
-  const point=t=>a.map((v,k)=>mix(v,m[k],t))
-  b.tube(a,m,64,carbon,16,46)
-  b.tube(m,end,46,leather,16,36)
-  b.pad(...m,95,93,93,leather)
-  b.tube(point(.535),point(.913),55,mesh,16,50)
-  for(const t of [.51,.86,.925])b.tube(point(t),point(t+.034),t===.51?56:52,dark,16)
-  const p=t=>m.map((v,k)=>mix(v,end[k],t))
-  b.tube(p(.07),p(.36),49,graphite,16,47)
-  b.tube(p(.124),p(.175),49.8,teal,16)
-  b.tube(p(.386),p(.414),44.7,edge,16)
-  b.tube(p(.779),p(.845),40,dark,16)
-  b.basis(p(.219),m,()=>{
-    b.shell(blue,[-29,36,38,11],[-17,40,54,19],[16,40,54,20],[22,38,42,17])
-    b.box(0,47,-2,41,12,38,slate,3)
-    b.box(0,52,-2,35,6,31,dark,2)
-    b.box(0,55,-2,27,1.7,23,black)
-    for(let k=-1;k<=1;k++)b.box(k*8,56,-2,4.7,1.2,16-4*k,k===1?gold:mint)
-    for(const d of [-1,1]){
-      b.box(d*24,42,1,6,8,25,pearl,1.9)
-      b.box(d*24,46,2,3,1.1,10,graphite)
-    }
-    b.shell(graphite,[-86,32,22,9],[-76,35,42,11],[-61,36,44,13],[-37,34,46,16])
-    b.box(0,40,-60,19,6,36,blue,2)
-    for(let i=0;i<3;i++)b.box(0,43.1,-67+7*i,11,1.2,2.2,i===1?teal:alloy)
-  })
-  b.basis(point(.704),a,()=>{
-    b.shell(blue,[-66,41,42,16],[-41,44,63,20],[34,47,64,20],[50,46,54,18])
-    b.shell(slate,[-47,50,35,12],[1,52,53,13],[40,53,56,16])
-    b.box(0,57,13,35,6,39,dark,2)
-    for(let i=0;i<4;i++)b.box(0,60,-1+9*i,24,3,4,blue,1)
-    b.box(dir*15,60,7,2,1.4,22,teal)
-    for(const k of [-1,1]){
-      b.box(k*30,42,-3,8,12,64,graphite,3)
-      b.box(k*29,49,4,3,3,48,teal)
-      for(let i=0;i<7;i++)b.box(k*36,39,55+i*6,2.6,2,3.2,sand)
-    }
-  })
-}
-function rightHand(b,short){
-  const u=short?0:4
-  forearm(b,[236,-211,207],[83,-129,127],[30,-85,65],1)
-  b.pad(28,-65,36,53,66,89,leather)
-  b.pad(20,-64,7,49,77,50,carbon)
-  for(let i=0;i<3;i++){
-    const y=-59-16*i,z=-13+i*5+u
-    digit(b,[[27,y,z+18],[19,y-3,z-6],[-6,y-3,z-9],[-21,y,z+3],[-19,y,z+19]],10.2-.62*i)
-  }
-  digit(b,[[34,-39,21],[36,-31,-12],[24,-33,-44],[4,-37,-49],[-5,-39,-40]],10.6)
-  digit(b,[[25,-48,63],[-3,-47,40],[-22,-48,25],[-25,-45,-3]],13)
-  b.pad(43,-40,23,25,19,59,graphite)
-}
-
-function leftHand(hand,compact,pistol){
-  if(pistol){
-    forearm(hand,[-279,-208,275],[-139,-93,113],[-49,-36,53],-1)
-    hand.pad(-44,-17,35,56,60,77,carbon)
-    for(let i=0;i<3;i++){
-      const y=-12-i*15
-      digit(hand,[[-48,y,13],[-42,y,-11],[-18,y-1,-18],[10,y-1,-20],[27,y,-5]],9.6-.43*i)
-    }
-    digit(hand,[[-54,1,49],[-49,23,24],[-35,26,1],[-30,24,-24]],12.7)
-    hand.pad(-52,5,26,27,30,51,mesh)
-    hand.box(-49,29,23,16,11,23,graphite,3.7)
-    hand.box(-49,34,23,10,3,17,blue,1)
-    hand.box(-49,36,23,8,1.3,2,mint)
-    hand.pad(-54,-9,41,46,51,57,mesh)
-    hand.box(-47,10,48,33,11,28,graphite,4.4)
-    hand.box(-47,15,48,23,5,20,blue,2.5)
-    for(let i=0;i<3;i++)hand.box(-55+i*8,18,48,4,1,13,i===1?teal:slate)
-    for(let i=0;i<4;i++)hand.tube([-45-5*i,4,54],[-38-6*i,7,74],1.12,carbon,5)
-    return
-  }
-  forearm(hand,[-412,-211,313],[-162,-96,146],[-63,-44,58],-1)
-  hand.tube([-87,-57,82],[-34,-23,15],36,carbon,15,31)
-  hand.pad(-41,-27,22,48,65,92,leather)
-  hand.pad(-14,-53,2,72,29,78,carbon)
-  for(let i=0;i<4;i++){
-    const z=-31+19*i,r=10.7-.46*Math.abs(1-i)
-    const k=compact?3:0
-    digit(hand,[[-39,-30,z+4],[-18,-51,z],[18,-51+k,z-3],[37,-32+k,z-4],[36,-11+k,z-7]],r)
-    hand.pad(-46,-24,z,16,23,16,mesh)
-  }
-  digit(hand,[[-57,-31,46],[-55,-5,23],[-45,5,-4],[-40,8,-38],[-33,6,-57]],13.6)
-  hand.pad(-55,-8,25,25,32,43,carbon)
-  hand.pad(-45,14,-21,15,9,33,mesh)
-  hand.box(-46,17,-19,14,7,24,slate,2)
-  hand.box(-46,20,-19,8,2,17,blue)
-  for(let i=0;i<3;i++)hand.box(-46,21,-26+5*i,5,1.2,2,dark)
-  hand.pad(-40,13,-47,15,10,18,leather)
-  hand.box(-60,4,22,23,9,25,slate,3)
-  hand.box(-61,8,22,13,3,15,graphite,1)
-  hand.box(-61,9.8,22,8,1.1,2,mint)
-  for(let i=0;i<3;i++)hand.tube([-59,-36+i*4.3,19],[-52,-31+i*4.3,-28],1.16,blue,5)
-}
 function receiver(b,bolt,key,spec){
   const rear=spec.rear,fast=key==='smg',long=key==='marksman'
   b.shell(graphite,[-217,0,51,51,8],[-199,0,64,65,9],[-149,1,70,73,11],[rear-21,1,70,73,11],[rear-7,0,63,65,9],[rear,0,60,62,9])
@@ -829,8 +700,8 @@ function buildArm(root,key,metal,ink){
     receiver(body,action,key,spec)
     assembly(body,key,spec)
   }
-  rightHand(body,pistol)
-  leftHand(glove,key==='smg',pistol)
+  triggerHand(body,pistol)
+  supportHand(glove,key==='smg',pistol)
   cassette(clip,key)
   const lens=optic(group,pistol?action:body,key,spec)
   body.mount(group,'Frame',metal)
@@ -842,10 +713,10 @@ function buildArm(root,key,metal,ink){
   const grip=new T.Vector3(pistol?14:0,pistol?-49:0,pistol?-20:-spec.grip)
   const socket=new T.Vector3(0,pistol?-38:key==='smg'?-74:key==='marksman'?-35:-52,0)
   const target=new T.Vector3()
-  function pose({ammo,maxAmmo=spec.capacity,reload,ads,kick}){
+  function pose({ammo,maxAmmo=spec.capacity,reload,ads,kick,reach=0}){
     digits(ammo,maxAmmo)
     lens(ads)
-    const unload=curve(reload,.235,.448,.514,.726),reach=curve(reload,.035,.236,.75,.958)
+    const unload=curve(reload,.235,.448,.514,.726)
     const snap=curve(reload,.707,.729,.752,.855)
     const sweep=curve(reload,.306,.521,.581,.69)
     const arc=curve(reload,.314,.427,.469,.582)
@@ -873,7 +744,7 @@ export function createArsenal(){
     lamp.position.set(x,y,z)
     scene.add(lamp)
   }
-  const metal=surface(),ink=insignia(),models={}
+  const hands=handFinish(),metal=surface(hands),ink=insignia(),models={}
   for(const key of Object.keys(profiles))models[key]=buildArm(rig,key,metal,ink)
   const flash=flashEffect(),light=new T.PointLight(0xffb765,0,488,2)
   rig.add(flash,light)
@@ -882,7 +753,7 @@ export function createArsenal(){
   let current=null,stride=0,walking=0,run=0,air=0,crouching=0,landing=0,ground=true
   function update(state){
     const {dt=1/60,time=0,weapon='rifle',speed=0,sprint=false,crouch=false,grounded=true,
-      fire=10,reload=0,draw=1}=state
+      fire=10,reload=0,draw=1,suit}=state
     const ratio=state.aspect??state.width/state.height
     const aspect=Number.isFinite(ratio)&&ratio>0?ratio:16/9
     const model=models[weapon]||models.rifle
@@ -924,7 +795,9 @@ export function createArsenal(){
       hip*(.166-narrow*.106+.007*sin(time*1.64)+bob*walking*.021+.58*run+.186*load-.24*raise)+.008*recoil,
       hip*(-.046-.017*bob*walking+.21*run+.471*load-.423*raise)+recoil*.008,'YXZ')
     const ammo=state.ammo??spec.capacity
-    model.pose({ammo,maxAmmo:state.maxAmmo,reload,ads,kick:Math.max(0,kick)})
+    const reach=curve(reload,.035,.236,.75,.958)
+    hands.update(suit,time,Math.max(0,kick),reach,weapon==='pistol')
+    model.pose({ammo,maxAmmo:state.maxAmmo,reload,ads,kick:Math.max(0,kick),reach})
     firing=shot<.082
     flash.visible=warming>0||firing
     light.intensity=firing?65500*Math.exp(-shot*37):0
