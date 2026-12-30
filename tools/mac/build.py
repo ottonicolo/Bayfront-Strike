@@ -3,6 +3,7 @@ import plistlib
 import subprocess
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -63,6 +64,16 @@ def build(tmp):
     return app
 
 
+def matches_entry(url, entry):
+    if not entry.is_file():
+        return url == OFFICIAL
+    parts = urlsplit(url)
+    if parts.scheme != 'file' or parts.netloc or parts.query or parts.fragment:
+        return False
+    path = Path(unquote(parts.path))
+    return path.is_absolute() and path.is_file() and path.samefile(entry)
+
+
 def verify(app):
     binary = app / 'Contents' / 'MacOS' / EXECUTABLE
     found = subprocess.check_output(['lipo', '-archs', binary], text=True).split()
@@ -72,10 +83,9 @@ def verify(app):
     if b'/Users/' in binary.read_bytes():
         raise ValueError('Unexpected build path in executable')
     entry = app.parent / 'release' / TITLE / 'Start.html'
-    expected = entry.as_uri() if entry.is_file() else OFFICIAL
     for flag in ('--check-only', '--check-entry'):
         result = subprocess.check_output([binary, flag], text=True, cwd=ROOT).strip()
-        if result != expected:
+        if not matches_entry(result, entry):
             raise RuntimeError(f'{flag} returned an unexpected entry')
 
 
@@ -87,7 +97,7 @@ def main():
         current = plistlib.loads((target / 'Contents' / 'Info.plist').read_bytes())
         if current.get('CFBundleIdentifier') != BUNDLE:
             raise FileExistsError(target.name)
-    with tempfile.TemporaryDirectory(prefix='.launcher-', dir=ROOT) as work:
+    with tempfile.TemporaryDirectory(prefix='.launcher-@ # ', dir=ROOT) as work:
         tmp = Path(work)
         app = build(tmp)
         verify(app)
