@@ -1,3 +1,5 @@
+import {concourse} from './concourse.js'
+import {hhb} from './hhb.js'
 import {northernFronts} from './northern-fronts.js'
 import {terraces} from './terraces.js'
 import {rooftops} from './rooftops.js'
@@ -69,6 +71,8 @@ export async function assemble(scene,campus,maps,touch=false,progress=()=>{},int
   const eastProbe=eastern(scene,campus,maps)
   const zProbe=blockZ(scene,campus,maps)
   const outskirts=perimeter(scene,campus,maps)
+  concourse(scene,campus,maps)
+  hhb(scene,campus,maps)
   const yProbe=blockY(scene,campus,maps)
   progress(74)
   if(interactive)campus.traverse(o=>{

@@ -59,6 +59,7 @@ def watch(browser,label,mobile=False):
     page.on('requestfailed',lambda r:log['errors'].append([r.failure,urlsplit(r.url).path]) if r.url.startswith(('http:','https:')) else None)
     page.on('console',lambda m:log['errors'].append(m.text[:500]) if m.type=='error' else None)
     start=time.monotonic()
+    page.add_init_script("localStorage.setItem('openpolyu.lang','zh-Hans')")
     page.goto(url,wait_until='domcontentloaded')
     ready(page,log)
     elapsed=round(time.monotonic()-start,2)

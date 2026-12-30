@@ -1,3 +1,4 @@
+import {languages,t} from './language.js'
 import {controls} from './controls.js'
 import {polishedRooms} from './polished.js'
 import {visibility} from './visibility.js'
@@ -165,8 +166,8 @@ function orient(){
   }
   if(running&&!aerial&&!free)camera.position.lerp(beforeStep,1-acc/step)
   const a=((Math.round(-yaw*180/Math.PI)%360)+360)%360
-  const heading=['北','东北','东','东南','南','西南','西','西北'][Math.round(a/45)%8]+'  '+a+'°'
-  const mode=aerial?'俯瞰':player.flying?'飞行':player.grounded?'步行':'腾空'
+  const heading=t('compass')[Math.round(a/45)%8]+'  '+a+'°'
+  const mode=t(aerial?'overview':player.flying?'flight':player.grounded?'walk':'air')
   if($('heading').textContent!==heading)$('heading').textContent=heading
   if($('mode').textContent!==mode)$('mode').textContent=mode
 }
@@ -237,7 +238,8 @@ function resume(){
   running=true;previous=statsTime=performance.now();frames=0;acc=0
   document.body.classList.remove('free')
   document.body.classList.add('playing')
-  $('enter').firstChild.nodeValue='继续 '
+  entered=true
+  $('enter').firstChild.nodeValue=t('resume')+' '
   keys.hint(wasFree?'stop':aerial?'overview':'enter')
 }
 function enter(){
@@ -328,7 +330,7 @@ function bind(){
     }
   }
   addEventListener('keydown',e=>{
-    if(dialog.open||e.defaultPrevented||e.metaKey)return
+    if(dialog.open||e.defaultPrevented||e.metaKey||e.target===$('language'))return
     if(running&&!free&&e.code==='Space'){
       e.preventDefault()
       e.stopPropagation()
@@ -409,12 +411,25 @@ function bind(){
   }
   stick.onlostpointercapture=()=>move(0,0)
 }
+let entered=false,loadState='loading'
+function showProgress(state){
+  loadState=state
+  const value=$('load').querySelector('progress').value
+  $('message').textContent=t(state)+(state==='loading'&&value?'  '+Math.floor(value)+'%':'')
+}
+languages(()=>{
+  $('enter').firstChild.nodeValue=t(entered?'resume':'enter')+' '
+  showProgress(loadState)
+  keys?.translate()
+  if(free)keys.hint(held?'free':'stop')
+  dirty=true
+})
 function progress(value){
   if(!$('retry').hidden)return
   const bar=$('load').querySelector('progress')
   if(value<=bar.value)return
   bar.value=value
-  $('message').textContent=value>=95?'准备中':'载入中  '+Math.floor(value)+'%'
+  showProgress(value>=95?'preparing':'loading')
 }
 async function main(){
   renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
@@ -430,7 +445,7 @@ async function main(){
     pause()
     $('panel').hidden=true
     $('load').hidden=false
-    $('message').textContent='恢复中'
+    showProgress('recovering')
     return world?[feet.x,feet.y,feet.z,aerial?.yaw??yaw,aerial?.pitch??pitch,Number(player.flying)]:null
   })
   progress(49)
@@ -442,7 +457,11 @@ async function main(){
     if(o.name.startsWith('Skyline ')||o.name==='District embankments')o.renderOrder=231
   })
   lightSurfaces(scene,volume)
-  const state=restore()
+  const starts=new Map([
+    ['station',[173.43,9.86,70.63,-Math.PI*.03,-.028,0]],
+    ['hhb',[534,4.70,14,-2.63,.095,0]]
+  ])
+  const state=restore()??starts.get(new URLSearchParams(location.search).get('start'))
   if(state)feet.fromArray(state)
   else feet.set(-39,12,90)
   await decoded
@@ -481,7 +500,7 @@ async function main(){
 main().catch(e=>{
   console.error(e)
   $('load').querySelector('progress').hidden=true
-  $('message').textContent='载入失败。请检查连接和 WebGL 设置。'
+  showProgress('failed')
   $('retry').onclick=()=>location.reload()
   $('retry').hidden=false
 })

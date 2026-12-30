@@ -1,3 +1,13 @@
+# From A1 to Hung Hom Bay
+
+[Start at Hung Hom Station](https://ottonicolo.github.io/OpenPolyU-3D/?start=station) · [Start at the campus steps](https://ottonicolo.github.io/OpenPolyU-3D/?start=hhb)
+
+From the main campus footbridge, turn left at A1. At the A3 stairs turn right, pass A2 and B2, then follow B1 around the bends. The public route stays outside the fare gates. Beyond B1, follow the HHB signs across the covered bridge, along the pavement and up the stairs to the campus entrance. Press **R** to return to University Square.
+
+The [MTR station layout](https://www.mtr.com.hk/archive/en/services/layouts/huh.pdf) identifies the public passage and its connections to the concourse and bus terminus. The [MTR street map](https://www.mtr.com.hk/archive/en/services/maps/huh.pdf) locates the exits in relation to the footbridges. The [PolyU HKCC campus map](https://www.hkcc-polyu.edu.hk/tc/admission/hhb-map/index.html) identifies B1 as the exit for Hung Hom Bay Campus. See [street and building geometry](hhb.md) for the exterior.
+
+The model follows these connections. Passage widths, bends, slopes, stair counts, lighting and finishes are approximations. The bilingual wayfinding panels and wall art were drawn for the tour. The three side stairs end at upper landings. The ticket halls, paid areas, platforms and rooms at Hung Hom Bay are outside this version. Follow local signs for travel.
+
 # 红磡站交汇处与北侧高架
 
 从 P 座跨过康庄道，向北可见红磡站巴士总站。上层交汇处标高约 13.60 米，站北露天铁路沿较低的地势铺设。两处视野相连，高程及碰撞分开处理。

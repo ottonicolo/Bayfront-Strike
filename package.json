@@ -1,7 +1,7 @@
 {
   "name": "openpolyu-3d",
   "private": true,
-  "version": "0.2.4",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "build": "esbuild src/app.js --bundle --minify --format=esm --outfile=site/app.js --legal-comments=external",

@@ -226,6 +226,7 @@ def test(browser,key):
     page.on('pageerror',lambda error:run['errors'].append(str(error)[:250]))
     page.on('request',lambda r:run['late'].append(urlsplit(r.url).path) if armed and r.url.startswith(('http:','https:')) else None)
     try:
+        page.add_init_script("localStorage.setItem('openpolyu.lang','zh-Hans')")
         page.goto(base,wait_until='domcontentloaded')
         if fail:
             page.locator('#retry').wait_for(state='visible',timeout=30000)

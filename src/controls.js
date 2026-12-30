@@ -1,19 +1,18 @@
+import {t} from './language.js'
 const groups=[
-  ['移动',[
-    ['KeyW','前进','连按两次疾跑'],['KeyS','后退'],['KeyA','向左'],['KeyD','向右'],
-    ['Space','跳跃 / 上升','连按两次切换飞行'],['ShiftLeft','潜行 / 下降','按住'],['ControlLeft','疾跑','按住']
+  ['movement',[
+    ['KeyW','doubleSprint'],['KeyS'],['KeyA'],['KeyD'],
+    ['Space','doubleFly'],['ShiftLeft','hold'],['ControlLeft','hold']
   ]],
-  ['视角与界面',[
-    ['AltLeft','释放鼠标','按住'],['KeyM','俯瞰 / 返回'],['KeyR','回到广场'],['KeyH','键位'],['KeyF','全屏'],['F3','显示帧率']
+  ['interface',[
+    ['AltLeft','hold'],['KeyM'],['KeyR'],['KeyH'],['KeyF'],['F3']
   ]]
 ]
-const actions=groups.flatMap(([,rows])=>rows)
-const names=Object.fromEntries(actions)
-const codes=Object.keys(names)
+const codes=groups.flatMap(([,rows])=>rows.map(([code])=>code))
 const storeKey='openpolyu.keys.v1'
 const aliases={ShiftRight:'ShiftLeft',ControlRight:'ControlLeft'}
 const labels={
-  Space:'空格',ShiftLeft:'Shift',ControlLeft:'Ctrl',AltLeft:'左 Alt',AltRight:'右 Alt',
+  Space:'Space',ShiftLeft:'Shift',ControlLeft:'Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',
   ArrowLeft:'←',ArrowRight:'→',ArrowDown:'↓',ArrowUp:'↑',Enter:'Enter',Escape:'Esc',
   BracketLeft:'[',BracketRight:']',Slash:'/',Backslash:'\\',Period:'.',Comma:',',Quote:"'",Semicolon:';',Backquote:'`',Minus:'-',Equal:'='
 }
@@ -59,7 +58,8 @@ export function controls(){
   const seen=new Set()
   function label(action){
     const code=bindings.get(action)||action
-    if(apple&&code.startsWith('Alt'))return code==='AltLeft'?'左 Option':'右 Option'
+    if(code==='Space')return t('spaceKey')
+    if(code.startsWith('Alt'))return t(code==='AltLeft'?'left':'right')+(apple?'Option':'Alt')
     return labels[code]||code.replace(/^Key|^Digit/,'').replace('Numpad','Num ')
   }
   function render(){
@@ -67,62 +67,68 @@ export function controls(){
       const active=code===selected
       button.textContent=active?'…':label(code)
       button.setAttribute('aria-pressed',String(active))
-      button.setAttribute('aria-label',names[code]+'，'+(active?'等待按键':label(code)))
+      button.setAttribute('aria-label',t('readKey',t(code),active?t('waiting'):label(code)))
     }
     for(const [id,code] of [['help','KeyH'],['overview','KeyM'],['home','KeyR'],['full','KeyF']]){
-      $(id).title=(touch&&id==='help'?'操作':names[code])+(touch?'':'  '+label(code))
+      $(id).title=t(touch&&id==='help'?'controls':code)+(touch?'':'  '+label(code))
     }
-    if(touch)$('help').setAttribute('aria-label','操作说明')
+    if(touch)$('help').setAttribute('aria-label',t('controls'))
   }
   function select(code='',message=''){
     selected=code
-    status.textContent=message||(code?'按下新键，Esc 取消':'点击键帽更改按键')
+    status.textContent=message||t(code?'choose':'keyHint')
     status.toggleAttribute('data-active',!!code)
     render()
   }
   const cancel=()=>select()
   function save(message){
     try{localStorage.setItem(storeKey,JSON.stringify(bindings.snapshot()))}
-    catch{message+='，仅本次生效'}
+    catch{message+=t('temporary')}
     select('',message)
     seen.clear()
   }
-  for(const [name,rows] of groups){
-    const group=document.createElement('section')
-    const heading=document.createElement('h3')
-    heading.textContent=name
-    group.append(heading)
-    for(const [code,action,note] of rows){
-      const row=document.createElement('div')
-      row.className='keyRow'
-      const title=document.createElement('span')
-      title.textContent=action
-      if(note){
-        const small=document.createElement('small')
-        small.textContent=note
-        title.append(small)
+  function translate(){
+    $('bindings').replaceChildren()
+    buttons.clear()
+    for(const [name,rows] of groups){
+      const group=document.createElement('section')
+      const heading=document.createElement('h3')
+      heading.textContent=t(name)
+      group.append(heading)
+      for(const [code,note] of rows){
+        const row=document.createElement('div')
+        row.className='keyRow'
+        const title=document.createElement('span')
+        title.textContent=t(code)
+        if(note){
+          const small=document.createElement('small')
+          small.textContent=t(note)
+          title.append(small)
+        }
+        const key=document.createElement('button')
+        key.type='button'
+        key.dataset.action=code
+        key.onclick=()=>select(selected===code?'':code)
+        buttons.set(code,key)
+        row.append(title,key)
+        group.append(row)
       }
-      const key=document.createElement('button')
-      key.type='button'
-      key.dataset.action=code
-      key.onclick=()=>select(selected===code?'':code)
-      buttons.set(code,key)
-      row.append(title,key)
-      group.append(row)
+      if(rows.some(([code])=>code==='AltLeft')){
+        const row=document.createElement('div')
+        row.className='keyRow'
+        const key=document.createElement('kbd')
+        key.textContent='Esc'
+        row.append(t('paused'),key)
+        group.append(row)
+      }
+      $('bindings').append(group)
     }
-    if(rows.some(([code])=>code==='AltLeft')){
-      const row=document.createElement('div')
-      row.className='keyRow'
-      const key=document.createElement('kbd')
-      key.textContent='Esc'
-      row.append('暂停并释放鼠标',key)
-      group.append(row)
-    }
-    $('bindings').append(group)
+    select()
   }
+  translate()
   $('resetKeys').onclick=()=>{
     bindings.reset()
-    save('已恢复默认键位')
+    save(t('resetDone'))
   }
   addEventListener('keydown',e=>{
     if(!selected||!dialog.open||$('instructions').hidden)return
@@ -130,10 +136,10 @@ export function controls(){
     e.stopImmediatePropagation()
     if(e.repeat)return
     if(e.code==='Escape'||e.code==='Tab')return cancel()
-    if(e.isComposing||e.metaKey||((e.ctrlKey||e.altKey||e.shiftKey)&&!e.code.match(/^(Shift|Alt|Control)/)))return select(selected,'请按一个键，Esc 取消')
+    if(e.isComposing||e.metaKey||((e.ctrlKey||e.altKey||e.shiftKey)&&!e.code.match(/^(Shift|Alt|Control)/)))return select(selected,t('onlyOne'))
     const other=bindings.bind(selected,e.code)
-    if(other===null)return select(selected,'请换一个键，Esc 取消')
-    save(other?'已交换「'+names[selected]+'」和「'+names[other]+'」':names[selected]+'已设为 '+label(selected))
+    if(other===null)return select(selected,t('another'))
+    save(other?t('swapped',t(selected),t(other)):t('changed',t(selected),label(selected)))
   },true)
   dialog.addEventListener('close',cancel)
   dialog.addEventListener('cancel',e=>{
@@ -162,27 +168,31 @@ export function controls(){
     }
     hide()
     const prompts=touch?{
-      enter:['左侧移动','|','右侧转向'],walk:['轻点 ↑ 跳跃'],jump:['双击 ↑ 飞行'],fly:['按住 ↑ 上升','|','按住 ↓ 下降']
+      enter:[['stick'],['swipe']],walk:[['tapJump']],jump:[['tapFly']],fly:[['tapUp'],['tapDown']]
     }:{
-      enter:['KeyW','KeyA','KeyS','KeyD','移动','|','鼠标转向'],
-      walk:['Space','跳跃','|','按住','ControlLeft','疾跑'],
-      jump:['双击','Space','飞行'],
-      fly:['Space','上升','|','ShiftLeft','下降','|','双击','Space','取消飞行'],
-      cursor:['按住','AltLeft','释放鼠标','|','Escape','暂停'],
-      overview:['KeyM','返回'],free:['松开','AltLeft','恢复视角']
+      enter:[['KeyW','KeyA','KeyS','KeyD','move'],['look']],
+      walk:[['Space','jump'],['hold','ControlLeft','sprintHint']],
+      jump:[['double','Space','fly']],
+      fly:[['Space','rise'],['ShiftLeft','descend'],['double','Space','land']],
+      cursor:[['hold','AltLeft','releaseHint'],['Escape','pause']],
+      overview:[['KeyM','back']],free:[['release','AltLeft','restore']]
     }
     if(!prompts[event])return
-    for(const part of prompts[event]){
-      if(part==='|')guide.append(document.createElement('i'))
-      else if(Object.hasOwn(names,part)||part==='Escape'){
-        const kbd=document.createElement('kbd')
-        kbd.textContent=label(part)
-        guide.append(kbd)
-      }else guide.append(part)
+    for(const parts of prompts[event]){
+      if(guide.childElementCount)guide.append(document.createElement('i'))
+      const step=document.createElement('span')
+      step.className='step'
+      for(const part of parts){
+        if(codes.includes(part)||part==='Escape'){
+          const kbd=document.createElement('kbd')
+          kbd.textContent=label(part)
+          step.append(kbd)
+        }else step.append(t(part))
+      }
+      guide.append(step)
     }
     guide.hidden=false
     if(event!=='free')timer=setTimeout(hide,3800)
   }
-  render()
-  return {resolve:bindings.resolve,label,hint,editing:()=>!!selected,cancel}
+  return {resolve:bindings.resolve,label,hint,translate,editing:()=>!!selected,cancel}
 }

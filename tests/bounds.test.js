@@ -92,5 +92,6 @@ test('all public route anchors and stair corners remain inside the movement peri
   const c=Math.cos(.27053),s=Math.sin(.27053)
   for(const list of Object.values(routes))for(const [x,z,h=11.31] of list)assert.ok(withinBounds(c*x-s*z,h,s*x+c*z))
   for(const [id,,h,,...v] of flights)for(let j=0;j<8;j+=2)assert.ok(withinBounds(v[j],h,v[j+1]),'stairs '+id)
-  for(const invalid of [[0,215,0],[200,20,-260],[320,0,0],[NaN,0,0],[0,0,Infinity]])assert.ok(!withinBounds(...invalid))
+  for(const [x,z] of [[320,0],[354.5,-.8],[463.5,-162],[660,-35],[560,110]])assert.ok(withinBounds(x,11,z))
+  for(const invalid of [[0,215,0],[200,20,-260],[720,0,0],[NaN,0,0],[0,0,Infinity]])assert.ok(!withinBounds(...invalid))
 })

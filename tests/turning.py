@@ -38,6 +38,7 @@ def open_page(browser,native=False):
     },true)
     """)
     with p.expect_response(lambda r:r.url.endswith('/app.js')) as response:
+        p.add_init_script("localStorage.setItem('openpolyu.lang','zh-Hans')")
         p.goto(args.url)
     out['version']=hashlib.sha256(response.value.body()).hexdigest()
     p.locator('#enter').wait_for(timeout=90000)

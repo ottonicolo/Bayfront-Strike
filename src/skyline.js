@@ -155,6 +155,7 @@ export async function skyline(scene,campus,maps){
       paths.push(points)
     }
     if(total!==size||!rings)throw Error('Skyline ring size')
+    if([31.8,90.6,15.5].some(y=>Math.abs(y-top)<.03)&&paths[0].every(p=>p.x>489&&p.x<559&&p.y>26&&p.y<122))continue
     groups[flags&15].building(paths,bottom,top,floors,tone,flags&16)
   }
   const material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
@@ -164,6 +165,7 @@ export async function skyline(scene,campus,maps){
   edge.setAttribute('position',new T.BufferAttribute(line,3))
   const rgb=new Uint8Array(line.length)
   for(let i=0;i<line.length;i+=3){
+    if(line[i]>=468&&line[i]<=648&&line[i+2]>=-180&&line[i+2]<=72)line[i+1]=Math.min(line[i+1],4.19)
     const x=Math.min(2047,Math.max(0,Math.floor(line[i]*2048/2736+1024)))
     const z=Math.min(2047,Math.max(0,Math.floor(line[i+2]*2048/2736+1024)))
     const code=values?.[z*2048+x]??(line[i+2]>360&&line[i+1]<1.53?255:115)

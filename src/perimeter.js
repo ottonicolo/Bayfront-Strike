@@ -239,7 +239,7 @@ function station(scene,campus,maps,probe,active){
   pier(210.9,11.57,118.33,57.72,3.65,151.11,0x475c65)
   pier(178.37,9.5,118.33,7.72,.72,151.2,0xebdaca)
   pier(178.45,13.24,118.33,7.72,.5,151.2,0xb6b9b7)
-  for(const v of [43.02,193.57])pier(178.4,11.37,v,7.66,3.25,.56,0x9c9c90)
+  for(const v of [193.57])pier(178.4,11.37,v,7.66,3.25,.56,0x9c9c90)
   for(let j=0;j<19;j++){
     const v=43.95+j*8.26
     if(Math.abs(v-54)>4.25){

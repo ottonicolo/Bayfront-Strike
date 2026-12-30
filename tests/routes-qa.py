@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix='openpolyu-routes-') as directory:
             print(json.dumps({k:v for k,v in result.items() if k!="passed"},ensure_ascii=False))
             if (result['failed'] or result['columnReleases']!=12 or result['facadeApproaches']!=10 or result['stationApproaches']!=132
                     or result['sideRays']<60000 or result['visualFaces']<1000 or result['landings']<250
-                    or result['panes']!=24 or result['roundTrips']<68 or result['barriers']!=4 or result['meters']<28000):
+                    or result['panes']!=24 or result['roundTrips']<76 or result['barriers']!=4 or result['meters']<38000):
                 raise AssertionError('Campus route checks failed')
     finally:
         server.terminate()

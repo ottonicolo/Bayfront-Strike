@@ -39,6 +39,7 @@ def run(browser,url):
     def bind(action,key):
         p.locator('[data-action="'+action+'"]').click()
         p.keyboard.press(key)
+    p.add_init_script("localStorage.setItem('openpolyu.lang','zh-Hans')")
     p.goto(url)
     ready()
     check(not p.locator('#panel kbd').count(),'no permanent key overlay')

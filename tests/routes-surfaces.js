@@ -11,7 +11,7 @@ export function routeSurfaces(scene,campus){
     group.traverseVisible(o=>{
       if(!o.isMesh||o.material.visible===false||o.material.alphaTest>0)return
       const name=[group===o?null:group.name,o.name,o.material.name].filter(Boolean).join(' / ')
-      if(/leaves|trees|ferns|foliage|planting|grass|skyline/i.test(name))return
+      if(/leaves|trees|ferns|foliage|planting|grass/i.test(name))return
       const minArea=name.includes('Hung Hom')?0:.08
       const g=o.geometry,pos=g.attributes.position,index=g.index?.array
       for(let i=0;i<(o.isInstancedMesh?o.count:1);i++){
@@ -23,6 +23,7 @@ export function routeSurfaces(scene,campus){
           face.c.fromBufferAttribute(pos,index?index[j+2]:j+2).applyMatrix4(m)
           const {a,b,c}=face
           if(Math.min(a.y,b.y,c.y)>30||Math.max(a.y,b.y,c.y)<4||face.getArea()<minArea)continue
+          if(name.includes('Skyline')&&(Math.max(a.x,b.x,c.x)<350||Math.min(a.x,b.x,c.x)>650||Math.min(a.z,b.z,c.z)>126||Math.max(a.z,b.z,c.z)<-200))continue
           vertices.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z)
           names.push(name)
         }

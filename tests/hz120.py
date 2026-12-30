@@ -36,6 +36,7 @@ with sync_playwright() as p:
             page.on('console',lambda m:errors.append(m.text[:220]) if m.type=='error' else None)
             page.add_init_script(path=here/'hz120.js')
             with page.expect_response(lambda r:urlparse(r.url).path.endswith('/app.js')) as script:
+                page.add_init_script("localStorage.setItem('openpolyu.lang','zh-Hans')")
                 page.goto(args.url,timeout=40000)
             version=hashlib.sha256(script.value.body()).hexdigest()
             page.wait_for_selector('#enter',timeout=90000)

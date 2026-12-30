@@ -135,3 +135,58 @@ dialog:has(#instructions:not([hidden])){padding:18px 20px}
 }
 
 @media(pointer:fine){dialog:has(#instructions:not([hidden])){scroll-padding-top:92px}}
+
+.language{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;height:42px;width:91px;margin-left:7px;border-radius:12px;font-size:13px;font-weight:600}
+.language:before{content:"";position:absolute;left:-4px;width:1px;height:18px;background:#c7c3ba}
+.language svg{stroke-width:1.65}
+.language span{min-width:19px;text-align:center}
+.language svg:last-of-type{width:11px;height:8px}
+.language select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.language:hover{background:#9c503515}
+.language:has(:focus-visible){outline:2px solid #b33b2f;outline-offset:2px}
+body:has(#load:not([hidden])) header{z-index:4;justify-content:flex-end}
+body:has(#load:not([hidden])) :is(.brand,nav button,.language:before){display:none}
+body:has(#load:not([hidden])) .language{margin-left:0}
+body:has(#load:not([hidden])) nav{background:transparent;box-shadow:none}
+#message{line-height:1.6}
+#guide{flex-wrap:wrap;white-space:normal;width:max-content}
+#guide .step{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:inherit}
+.keyRow{gap:8px}
+.keyRow button{flex-shrink:0}
+#keyStatus{padding-right:16px}
+#instructions h2,#credits h2{padding-right:44px}
+@media(min-width:541px) and (pointer:fine){
+  dialog:has(#instructions:not([hidden])):lang(en){width:652px}
+}
+@media(max-width:720px),(pointer:coarse){
+  .language{width:70px;gap:4px;height:34px;margin-left:4px;font-size:12px}
+  .language svg:first-of-type{width:18px;height:18px}
+  .language:before{left:-2px}
+  #guide{max-width:96vw}
+}
+@media(max-width:405px){
+  .language{width:47px}
+  .language svg:first-of-type{display:none}
+  .brand{padding:5px 8px}
+  .brand b{font-size:15px}
+  footer{font-size:10px}
+}
+@media(max-width:371px){
+  .brand img{display:none}
+  .brand{height:39px;padding-inline:10px}
+}
+@media(max-width:320px){
+  .brand{padding:5px}
+  nav button,#help{width:29px}
+  .language{width:42px}
+}
+@media(max-width:300px){
+  .brand img{display:block}
+  .brand b{display:none}
+}
+@media(max-width:460px){
+  footer{text-align:center}
+  #guide i{display:none}
+  #guide{gap:4px 12px}
+  #guide .step{gap:5px}
+}

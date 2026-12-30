@@ -1,3 +1,6 @@
+import {subwayRoute} from '../src/concourse.js'
+import {hhbRoute} from '../src/hhb.js'
+
 const hall=[[-19.8,104.6],[-19.8,112],[-21.5,113.5],[-36,113.5],[-55.4,113.5],[-57.45,113.5]]
 const square=[...hall,[-57.5,120,11.22]]
 const west=[[-14.5,89],[-14.5,82],[-26.25,70.25]]
@@ -79,4 +82,15 @@ export const routes={
   Zupper:[...blockZ,[-91.8,-271.6,22.916],[-92.6,-275,22.916],[-95.5,-275,22.916],[-98.59,-275,24.64],
     [-100.19,-275.07,24.64],[-103.7,-275.11,26.32],[-105,-275.11,26.32]],
   Z:[...blockZ,[-92,-269.5,22.59]]
+}
+
+const c=Math.cos(.27053),s=Math.sin(.27053)
+const local=([x,h,z])=>[c*x+s*z,c*z-s*x,h]
+routes.hungHomBay=[...routes.stationViaP,...subwayRoute.map(local),...hhbRoute.slice(1).map(local)]
+
+for(const [name,x,v,y] of [['A2',192,28.83,13.6],['A3',178.4,3.17,13.6],['B2',255,28.83,13.79]]){
+  const k=.03*Math.PI
+  const d=v>16?1:-1,bottom=16+3*d
+  const at=(z,h=9.86)=>local([x*Math.cos(k)-z*Math.sin(k),h,x*Math.sin(k)+z*Math.cos(k)])
+  routes[name]=[...routes.stationViaP,...subwayRoute.slice(0,3).map(local),...(name==='A3'?[]:[at(16)]),at(bottom+.89*d),at(bottom+5.17*d,(9.86+y)/2),at(v,y)]
 }
