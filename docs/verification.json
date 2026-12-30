@@ -1,5 +1,5 @@
 {
-  "version": "0.2.3",
+  "version": "0.2.4",
   "modelFiles": [
     {
       "file": "UniversitySquare.glb",
@@ -773,6 +773,8 @@
       "Left edge completes a full turn",
       "Temporary release stops turning",
       "Releasing Alt clears previous edge speed",
+      "Looking down continues 85 pixels above the bottom edge",
+      "Moving up immediately stops the downward tilt",
       "Escape stops turning",
       "Native capture requested once",
       "Relative input turns while space is held",
@@ -780,7 +782,7 @@
       "Native capture restored and released on pause",
       "No page errors"
     ],
-    "version": "cded79bae263a7f891446921dc7020536e12fbf9cc8dd4f4920a0c2d0cfc40b7",
+    "version": "509c98dd3a1b8826afd8250b67be6353549435dbdff4ba044301684acd52fdbc",
     "right": 807,
     "keys": [
       36,
