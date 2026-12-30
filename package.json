@@ -1,0 +1,29 @@
+{
+  "name": "openpolyu-3d",
+  "private": true,
+  "version": "0.2.4",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/app.js --bundle --minify --format=esm --outfile=site/app.js --legal-comments=external",
+    "start": "python3 tools/serve.py",
+    "test": "node --test tests/*.test.js",
+    "assets": "node tools/pack.cjs sources",
+    "verify": "node tools/verify.cjs site/models",
+    "qa": "python3 tools/qa.py",
+    "assemble": "node tools/assemble.cjs",
+    "bake": "python3 tools/bake.py",
+    "reflections": "python3 tools/reflections.py"
+  },
+  "dependencies": {
+    "three": "0.188.0",
+    "three-mesh-bvh": "0.10.1"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "esbuild": "0.28.2",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "sharp": "0.35.6"
+  }
+}
