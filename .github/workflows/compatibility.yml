@@ -2,6 +2,14 @@ name: Offline compatibility
 on:
   workflow_dispatch:
     inputs:
+      macos:
+        description: Mac processor family to pair with the Windows test
+        type: choice
+        options:
+          - Apple Silicon
+          - Intel
+        default: Apple Silicon
+        required: true
       archive:
         description: Optional HTTPS release ZIP URL in this repository. Leave empty to build from this revision.
         type: string
@@ -20,7 +28,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os:
+          - windows-latest
+          - ${{ inputs.macos == 'Intel' && 'macos-26-intel' || 'macos-latest' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     defaults:
@@ -46,7 +56,7 @@ jobs:
           npm run build
           python tools/publish.py --out target/offline
           python tools/release.py target/archive --site target/offline
-      - name: Launch both local entry points in Chrome
+      - name: Test both launchers and restore the match after restarting Chrome
         env:
           EXPECTED: ${{ inputs.sha256 }}
           ARCHIVE: ${{ inputs.archive || 'target/archive/Bayfront-Strike.zip' }}

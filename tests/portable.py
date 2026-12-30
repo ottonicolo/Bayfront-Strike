@@ -7,6 +7,7 @@ import re
 import subprocess
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
@@ -110,27 +111,30 @@ def snapshot(page):
                 round=game['round'], shots=hero['fired'], score=game['score'])
 
 
+def loaded(page, folder):
+    page.wait_for_url((folder / 'Start.html').as_uri())
+    page.locator('body[data-loaded="true"]').wait_for(state='attached')
+    require(page.evaluate('location.protocol==="file:" && globalThis.BAYFRONT_RELEASE===true && !navigator.onLine'),
+            'Expected a local release build with networking disabled')
+
+
+def playing(page):
+    page.locator('body[data-state="playing"]').wait_for(state='attached')
+    page.locator('#world').wait_for(state='visible')
+
+
+def pause(page):
+    page.keyboard.press('Escape')
+    page.locator('#resume').wait_for(state='visible')
+    return snapshot(page)
+
+
 def exercise(page, folder):
-    def loaded():
-        page.wait_for_url((folder / 'Start.html').as_uri())
-        page.locator('body[data-loaded="true"]').wait_for(state='attached')
-        require(page.evaluate('location.protocol==="file:" && globalThis.BAYFRONT_RELEASE===true'),
-                'Expected a local release build')
-
-    def playing():
-        page.locator('body[data-state="playing"]').wait_for(state='attached')
-        page.locator('#world').wait_for(state='visible')
-
-    def pause():
-        page.keyboard.press('Escape')
-        page.locator('#resume').wait_for(state='visible')
-        return snapshot(page)
-
     start = time.monotonic()
     page.goto((folder / '开始.html').as_uri())
-    loaded()
+    loaded(page, folder)
     page.locator('#play').click()
-    playing()
+    playing(page)
     print(f'Chinese entry to Relay in {time.monotonic()-start:.2f}s', flush=True)
     graphics = page.locator('#world').evaluate("""canvas=>{
         const gl=canvas.getContext('webgl2')
@@ -149,22 +153,26 @@ def exercise(page, folder):
         page.wait_for_function("n=>parseInt(document.querySelector('#ammo').textContent,10)<n", arg=initial)
     finally:
         page.mouse.up()
-    saved = pause()
+    saved = pause(page)
     print('Paused', json.dumps(saved), flush=True)
     page.reload()
-    loaded()
+    loaded(page, folder)
     page.locator('#continue').wait_for(state='visible')
     require(snapshot(page) == saved, 'Reload changed the paused match')
+    return saved
+
+
+def restore(page, folder, saved):
     page.goto((folder / 'Start.html').as_uri())
-    loaded()
-    require(snapshot(page) == saved, 'Entry points do not share a profile')
+    loaded(page, folder)
+    require(snapshot(page) == saved, 'Restarting through the second launcher changed the saved match')
     page.locator('#continue').click()
-    playing()
+    playing(page)
     page.wait_for_function("""()=>new Promise(resolve=>requestAnimationFrame(start=>{
         const next=now=>now-start>=80?resolve(true):requestAnimationFrame(next)
         requestAnimationFrame(next)
     }))""")
-    resumed = pause()
+    resumed = pause(page)
     require(resumed['serial'] == saved['serial'] and resumed['arena'] == saved['arena'] and
             resumed['ticks'] > saved['ticks'] and resumed['shots'] >= saved['shots'], 'Resume started a different match')
     print('Resumed', json.dumps(resumed), flush=True)
@@ -173,34 +181,43 @@ def exercise(page, folder):
     require(snapshot(page)['serial'] == saved['serial'], 'Profile lost after leaving')
 
 
+@contextmanager
+def offline_session(playwright, args, profile):
+    opts = {'headless': True, 'args': ['--mute-audio', '--disable-background-networking']}
+    if args.browser != 'chromium':
+        opts['channel'] = args.browser
+    if args.swiftshader:
+        opts['args'] += ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+    context = playwright.chromium.launch_persistent_context(
+        profile, viewport={'width': 1024, 'height': 640}, offline=True, service_workers='block', **opts)
+    failures = []
+    try:
+        page = context.pages[0] if context.pages else context.new_page()
+        version = context.browser.version if context.browser else page.evaluate('navigator.userAgent')
+        print(f'{args.browser} {version}  SwiftShader requested {args.swiftshader}', flush=True)
+        page.set_default_timeout(args.timeout * 1000)
+        page.on('request', lambda r: failures.append('Unexpected request ' + urlsplit(r.url).scheme)
+                if not r.url.startswith(('file:', 'blob:', 'data:')) else None)
+        page.on('requestfailed', lambda r: failures.append('Failed request ' + r.url.split('/')[-1][:60]))
+        page.on('dialog', lambda d: (failures.append('Unexpected dialog ' + d.type), d.dismiss()))
+        page.on('pageerror', lambda e: failures.append(str(e)[:280]))
+        page.on('console', lambda m: failures.append(m.text[:280]) if m.type == 'error' else None)
+        yield page
+        require(not failures, 'Unexpected console or request failures')
+    finally:
+        if failures:
+            print(failures[:6], flush=True)
+        context.close()
+
+
 def verify(args, folder):
-    with sync_playwright() as playwright:
-        opts = {'headless': True, 'args': ['--mute-audio', '--disable-background-networking']}
-        if args.browser != 'chromium':
-            opts['channel'] = args.browser
-        if args.swiftshader:
-            opts['args'] += ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
-        browser = playwright.chromium.launch(**opts)
-        failures = []
-        try:
-            print(f'{args.browser} {browser.version}  SwiftShader requested {args.swiftshader}', flush=True)
-            context = browser.new_context(viewport={'width': 1024, 'height': 640}, offline=True,
-                                          service_workers='block')
-            page = context.new_page()
-            page.set_default_timeout(args.timeout * 1000)
-            page.on('request', lambda r: failures.append('Unexpected request ' + urlsplit(r.url).scheme)
-                    if not r.url.startswith(('file:', 'blob:', 'data:')) else None)
-            page.on('requestfailed', lambda r: failures.append('Failed request ' + r.url.split('/')[-1][:60]))
-            page.on('dialog', lambda d: (failures.append('Unexpected dialog ' + d.type), d.dismiss()))
-            page.on('pageerror', lambda e: failures.append(str(e)[:280]))
-            page.on('console', lambda m: failures.append(m.text[:280]) if m.type == 'error' else None)
-            exercise(page, folder)
-            require(not failures, 'Unexpected console or request failures')
-            print('PASS  file launch, shot, pause, reload, shared profile, resume, leave, zero network', flush=True)
-        finally:
-            if failures:
-                print(failures[:6], flush=True)
-            browser.close()
+    with sync_playwright() as playwright, tempfile.TemporaryDirectory(prefix='bayfront-profile-') as profile:
+        with offline_session(playwright, args, profile) as page:
+            saved = exercise(page, folder)
+        with offline_session(playwright, args, profile) as page:
+            restore(page, folder, saved)
+        print('PASS  file launch, shot, pause, reload, browser restart, shared profile, resume, leave, zero network',
+              flush=True)
 
 
 def main():
