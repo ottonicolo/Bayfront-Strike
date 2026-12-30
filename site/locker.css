@@ -39,9 +39,9 @@ body[data-state=outfitter] #overlay{padding:0;background:#081522;backdrop-filter
 .merchTile:focus-visible{outline-offset:-3px}
 .merchTile[aria-pressed=true]{outline:2px solid var(--mint);outline-offset:-2px;background:#173f45}
 .merchTile[aria-pressed=true]::after{content:"✓";position:absolute;right:0;top:0;display:grid;place-items:center;padding:2px 3px 7px 11px;background:var(--mint);color:#071d22;font:900 15px/1 system-ui;clip-path:polygon(0 0,100% 0,100% 100%,33% 88%)}
-.merchTile b,.merchTile span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 8px;line-height:1.1}
-.merchTile b{font:700 clamp(14px,1.12vw,22px) var(--bold);letter-spacing:.03em;text-transform:uppercase}
-.merchTile span{font:600 clamp(12px,.91vw,17px) var(--font);color:#ffd285}
+.merchTile b,.merchTile span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 8px}
+.merchTile b{font:700 clamp(14px,1.12vw,22px)/1.2 var(--bold);letter-spacing:.03em;text-transform:uppercase}
+.merchTile span{font:600 clamp(12px,.91vw,17px)/1.2 var(--font);color:#ffd285}
 .merchTile span.paid{color:var(--mint)}
 .merchTile em{position:absolute;left:5px;top:7px;background:#091525da;padding:2px 5px;font:700 clamp(12px,.96vw,18px)/1.14 var(--bold);letter-spacing:.08em;border-left:3px solid var(--dye)}
 .tileArt{display:block;margin:4px auto;width:calc(100% - 8px);aspect-ratio:1/1;background-size:400% 200%;background-repeat:no-repeat}

@@ -2,7 +2,7 @@
 
 [Play](https://ottonicolo.github.io/Bayfront-Strike/) · [Build](development.md) · [Compatibility runs](https://github.com/ottonicolo/Bayfront-Strike/actions/workflows/compatibility.yml)
 
-## Version 1.1.0
+## Version 1.1.1
 
 The release checks use a fixed simulation step of 1/120 second. Match counts below come from reproducible simulation runs. Browser tests cover rendering, input and persistence separately.
 

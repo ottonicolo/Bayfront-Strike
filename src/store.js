@@ -30,8 +30,37 @@ function art(key,i){
   return card
 }
 
+export function followTile(grid){
+  let item=null
+  function reveal(){
+    if(!item||!grid.clientHeight)return
+    const tile=item.getBoundingClientRect(),box=grid.getBoundingClientRect()
+    if(tile.top<box.top-.5||tile.bottom>box.bottom+.5){
+      grid.scrollTop+=(tile.top+tile.bottom-box.top-box.bottom)*.5
+    }
+  }
+  const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(reveal):null
+  function stop(){
+    observer?.disconnect()
+    item=null
+  }
+  function track(){
+    stop()
+    const next=grid.querySelector('[aria-pressed=true]')
+    if(!next)return
+    item=next
+    reveal()
+    observer?.observe(grid)
+    observer?.observe(next)
+    grid.ownerDocument?.fonts?.ready?.then(()=>{if(item===next)reveal()})
+  }
+  for(const event of ['wheel','pointerdown','keydown'])grid.addEventListener(event,stop,{passive:true})
+  return {track,stop}
+}
+
 export function store(profile,changed){
   const grid=$('merch'),tabs=$('sections'),traits=$('traits')
+  const follow=followTile(grid)
   const action=$('unlock'),reset=$('undoLook'),filter=$('inventory')
   const finish=$('finishFilter')
   let active=false,owned=false,category='sets',preview,loading,draft,entries=[]
@@ -53,6 +82,7 @@ export function store(profile,changed){
     if(key==='sets')draft={...looks[index]}
     else draft[key]=index
     draw()
+    follow.track()
   }
   function draw(refocus=false){
     const locker=profile.locker,due=quote(locker,draft),current=same(draft,locker.worn)
@@ -118,6 +148,7 @@ export function store(profile,changed){
     grid.append(el)
   }
   function populate(reveal=true){
+    follow.stop()
     const top=grid.scrollTop
     const prev=grid.querySelector(':focus')?.dataset.choice
     entries=[]
@@ -129,10 +160,7 @@ export function store(profile,changed){
     if(!reveal)grid.scrollTop=top
     else{
       grid.scrollTop=0
-      const selection=grid.querySelector('[aria-pressed=true]')
-      if(selection&&selection.offsetTop+selection.offsetHeight>grid.clientHeight){
-        grid.scrollTop=selection.offsetTop-(grid.clientHeight-selection.offsetHeight)/2
-      }
+      follow.track()
     }
     if(prev!==undefined)grid.querySelector('[data-choice="'+prev+'"]')?.focus({preventScroll:true})
   }
@@ -172,6 +200,7 @@ export function store(profile,changed){
   }
   function close(){
     active=false
+    follow.stop()
     preview?.stop()
     grid.replaceChildren()
     entries=[]

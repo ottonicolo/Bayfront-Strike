@@ -32,7 +32,9 @@ MEASURE = """selector=>{
     if(document.body.dataset.state==='outfitter'){
         const grid=document.getElementById('merch').getBoundingClientRect()
         const chosen=document.querySelector('.merchTile[aria-pressed=true]').getBoundingClientRect()
-        if(chosen.height>grid.height+1)issues.push(['tile height',chosen.height,grid.height])
+        if(chosen.top<grid.top-1||chosen.bottom>grid.bottom+1){
+            issues.push(['selected outfit',chosen.top-grid.top,chosen.bottom-grid.bottom])
+        }
         const clipped=new Set()
         for(const label of document.querySelectorAll('.merchTile b,.merchTile span')){
             if(label.scrollWidth>label.clientWidth+1)clipped.add(label.textContent)
@@ -68,12 +70,11 @@ def review(page, host, lang, directory):
         print(name, lang, len(SIZES), 'layouts', errors[:5], flush=True)
 
     try:
-        page.goto(host+'?mode=royale&view=third&lang='+lang, wait_until='domcontentloaded')
-        page.locator('body[data-loaded=true][data-menu-mode=royale]').wait_for(state='attached')
-        tap('#store')
+        page.goto(host+'?outfit=128&mode=royale&view=third&lang='+lang, wait_until='domcontentloaded')
+        page.locator('body[data-state=outfitter][data-menu-mode=royale]').wait_for(state='attached')
         page.locator('#mirror').wait_for()
         page.locator('#suitLoading').wait_for(state='hidden')
-        tap('.merchTile[data-choice="2"]')
+        check(page.locator('.merchTile[aria-pressed=true]').get_attribute('data-choice') == '127', 'Wrong preview')
         check(page.locator('#sections button').count() == 8, 'Missing category')
         check(page.locator('#traits button').count() == 7, 'Missing part')
         rotate('store')
