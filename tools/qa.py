@@ -11,7 +11,8 @@ import sys
 import tempfile
 import threading
 from PIL import Image
-from install import install,digest
+from install import install
+from distribution import CHECKSUMS,checksum,digest,replace_files
 from publish import publish,SITE
 
 root=Path(__file__).resolve().parents[1]
@@ -78,6 +79,8 @@ def package_check(tmp):
     for dest in (archive.parent,tmp):
         run(*py,'tools/release.py',dest,'--site',offline,'--force')
     require(digest(archive)==digest(tmp/archive.name),'Non-reproducible archive')
+    for area in (archive.parent,tmp):
+        require((area/CHECKSUMS).read_bytes()==checksum(area/archive.name),'Stale release checksum')
     print('ZIP SHA256',digest(archive),flush=True)
     place=tmp/'本地 # folder'
     install(archive,place)
@@ -85,6 +88,16 @@ def package_check(tmp):
     extra.write_bytes(b'{}')
     install(archive,place)
     require(extra.read_bytes()==b'{}','Installer overwrote local files')
+    require(digest(place/'release'/archive.name)==digest(archive),'Installed ZIP mismatch')
+    require((place/'release'/CHECKSUMS).read_bytes()==checksum(archive),'Installed checksum mismatch')
+    pending=tmp/'update'
+    pending.write_bytes(b'new')
+    try:
+        with replace_files([(pending,extra),(tmp/'missing',place/'release'/CHECKSUMS)],tmp):
+            raise AssertionError('Missing update succeeded')
+    except FileNotFoundError:
+        require(extra.read_bytes()==b'{}' and pending.read_bytes()==b'new','Rollback failed')
+        require((place/'release'/CHECKSUMS).read_bytes()==checksum(archive),'Rollback lost checksum')
     for name in ['开始.html','Start.html']:
         require((place/name).is_file(),name)
 
@@ -107,6 +120,7 @@ def main():
     run(*py,'tools/audit.py')
     with serving(web) as url:
         run(*py,'tests/browser.py','--url',url,'--browsers',*args.browsers,*(('--photos',) if args.photos else ()))
+    run(*py,'tests/horizon.py','--browsers',*args.browsers)
     run(*py,'tests/player.py')
     run(*py,'tests/touch.py','--site',web,'--strict')
     run(*py,'tests/offline.py',archive,'--site',offline,'--browsers',*args.browsers)

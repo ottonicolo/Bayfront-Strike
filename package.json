@@ -1,7 +1,7 @@
 {
   "name": "bayfront-strike",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "scripts": {
     "build": "esbuild src/app.js --bundle --minify --format=esm --outfile=site/app.js --legal-comments=external",

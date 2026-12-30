@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Batch} from './fabric.js'
+import {payload} from './payload.js'
 
 const bindings=new WeakMap()
 export function shoreMap(campus){
@@ -181,10 +182,8 @@ function elevated(scene,paths){
   if(part){part.castShadow=false;part.receiveShadow=false}
 }
 
-export async function shoreline(scene,campus){
-  const response=await fetch('shore.bin')
-  if(!response.ok)throw Error('Shore '+response.status)
-  const data=await response.arrayBuffer(),view=new DataView(data)
+export async function shoreline(scene,campus,bytes){
+  const data=bytes??await payload('shore'),view=new DataView(data)
   if(view.getUint32(0)!==0x4f505332)throw Error('Shore version')
   const size=view.getUint32(4,true),count=view.getUint32(8,true)
   if(size!==2048||count>16)throw Error('Shore size')

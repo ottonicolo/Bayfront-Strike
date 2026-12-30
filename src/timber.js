@@ -2,10 +2,8 @@ import * as T from 'three'
 import {payload} from './payload.js'
 import {maps} from './maps.js'
 
-export async function timber(){
-  const response=await fetch('timber.bin')
-  if(!response.ok)throw Error('Missing timber')
-  const bytes=await payload(response)
+export async function timber(bytes){
+  bytes??=await payload('timber')
   const [count,size]=new Uint32Array(bytes,0,2)
   if(8+count*44+size*4!==bytes.byteLength)throw Error('Invalid timber data')
   const attributes=new Float32Array(bytes,8,count*11)

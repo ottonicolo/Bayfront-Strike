@@ -21,7 +21,7 @@ Open [localhost](http://127.0.0.1:47836/). Run `npm run build` after editing a c
 | `npm run textures` | Refresh web texture variants after editing their full-size sources |
 | `npm run web` | A static deployment in `target/web` |
 | `npm run release` | Both editions and `target/archive/Bayfront-Strike.zip` |
-| `npm run local` | Install the ZIP in `release/Bayfront Strike` and add both HTML launchers at the project root |
+| `npm run local` | Install the game in `release/Bayfront Strike`, refresh the ZIP and SHA-256 file together, and add both HTML launchers at the project root |
 | `python3 tools/mac/build.py` | Optional universal macOS launcher using the Xcode command line tools |
 
 The launcher looks for the installed game alongside the application and falls back to the public website. The portable ZIP has no native executable. Keep the extracted `data` directory beside the HTML pages. To distribute a release, upload `Bayfront-Strike.zip` with that spelling. The lobby and the three READMEs use the latest-release URL.
@@ -38,7 +38,7 @@ The launcher looks for the installed game alongside the application and falls ba
 
 The geometric source layers use metres, a horizontal origin of 836560 E, 818350 N in EPSG:2326 and elevations in Hong Kong Principal Datum. East is +X and north is −Z. Gameplay uses a separate local coordinate frame for each fictional arena. See [data and third-party notices](../site/NOTICE.txt), [the Noto font licence](../site/FONT.txt) and [the Barlow font licence](../site/BARLOW.txt).
 
-`npm run level` repacks the checked-in model files and ambient field as `city.bin` and `bounce.bin`. This step uses NumPy. Use `python3 -m pip install -r requirements.txt` for the wider scenery toolchain. Rebuilding the source surveys uses local authoring material in `sources/`. These raw survey files and the large intermediate GLB exports stay outside the game distributions.
+`npm run level` repacks the checked-in model files and ambient field as `city.bin` and `bounce.bin`. This step uses NumPy. The [city loader](../src/city.js) requests those files alongside the [four surrounding layers](../src/payload.js) and material textures. The scene builder yields between groups so the lobby can respond to input and display progress. Use `python3 -m pip install -r requirements.txt` for the wider scenery toolchain. Rebuilding the source surveys uses local authoring material in `sources/`. These raw survey files and the large intermediate GLB exports stay outside the game distributions.
 
 [Publish](../tools/publish.py) copies the resources needed by the game. For the web edition, [optimization](../tools/optimize.cjs) selects 11 checked-in distant textures and losslessly compresses three scene buffers. The [texture index](../site/distant/index.json) pairs each source with its web version so different build machines serve identical images. [Release packaging](../tools/release.py) uses full-size textures and wraps local data so opening the HTML from disk works without a server. [Installation](../tools/install.py) checks the archive and preserves player files on upgrade.
 

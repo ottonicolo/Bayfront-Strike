@@ -2,7 +2,6 @@ import argparse
 import base64
 import gzip
 import json
-import os
 from pathlib import Path
 import re
 import struct
@@ -10,6 +9,7 @@ import subprocess
 import tempfile
 from urllib.parse import unquote,urlsplit
 from zipfile import ZipFile,ZipInfo,ZIP_DEFLATED
+from distribution import ARCHIVE,CHECKSUMS,checksum,replace_files,stage_pair
 
 ROOT=Path(__file__).resolve().parents[1]
 TITLE='Bayfront Strike'
@@ -185,9 +185,9 @@ def main():
     if out.is_relative_to(site):
         parser.error('Choose an output directory outside site')
     out.mkdir(parents=True,exist_ok=True)
-    target=out/'Bayfront-Strike.zip'
-    if target.exists() and not args.force:
-        parser.error('Archive already exists. Pass --force to replace it.')
+    target=out/ARCHIVE
+    if (target.exists() or (out/CHECKSUMS).exists()) and not args.force:
+        parser.error('Release files exist. Pass --force to replace them.')
     with tempfile.TemporaryDirectory(prefix='.release-',dir=out) as scratch:
         temp=Path(scratch)/target.name
         with ZipFile(temp,'w') as archive:
@@ -196,7 +196,9 @@ def main():
             bad=archive.testzip()
             if bad:
                 raise ValueError('Bad ZIP entry '+bad)
-        os.replace(temp,target)
+        updates=stage_pair(temp,Path(scratch),out,building=True)
+        with replace_files(updates,Path(scratch)):
+            if checksum(target)!=(out/CHECKSUMS).read_bytes():raise ValueError('Release checksum mismatch')
     print(f'{target.name}   {target.stat().st_size/2**20:.1f} MiB   {count} assets')
 
 if __name__=='__main__':

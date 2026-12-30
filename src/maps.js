@@ -38,6 +38,10 @@ uniform sampler2D skyMap;
 vec3 cloudLight(vec3 d){
   float a=atan(d.z,d.x)*.15915494+.5;
   float b=asin(clamp(d.y,-1.,1.))*.381972+.4;
-  return texture2D(skyMap,vec2(a,b)).rgb;
+  vec2 uv=vec2(a,b);
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  dx.x-=floor(dx.x+.5);
+  dy.x-=floor(dy.x+.5);
+  return textureGrad(skyMap,uv,dx,dy).rgb;
 }
 `

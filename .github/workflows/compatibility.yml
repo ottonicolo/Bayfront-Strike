@@ -61,4 +61,4 @@ jobs:
           EXPECTED: ${{ inputs.sha256 }}
           ARCHIVE: ${{ inputs.archive || 'target/archive/Bayfront-Strike.zip' }}
           PYTHONUTF8: '1'
-        run: python tests/portable.py --archive "$ARCHIVE" --browser chrome --swiftshader --sha256 "$EXPECTED"
+        run: python tests/portable.py --archive "$ARCHIVE" --browser chrome --swiftshader --timeout 300 --sha256 "$EXPECTED"

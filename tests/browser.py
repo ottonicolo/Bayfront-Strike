@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sys
 import time
+from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 root=Path(__file__).resolve().parents[1]
@@ -73,6 +74,9 @@ def run(driver,args,engine):
         state('paused')
     try:
         report['launchSeconds']=start(args.url)
+        layers=[urlsplit(url).path.rsplit('/',1)[-1] for url in requests if urlsplit(url).path.endswith('.bin')]
+        check(sorted(layers)==['bounce.bin','city.bin','district.bin','shore.bin','skyline.bin','timber.bin'],
+              'Expected one request per layer, got '+str(layers))
         check(page.title()=='Bayfront Strike','title')
         check(page.evaluate('document.documentElement.lang')=='en','initial language')
         check(not visible('continue') and visible('web') and not visible('career'),'web mode')

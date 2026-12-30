@@ -212,10 +212,8 @@ function district(data,campus,maps){
   return new Int16Array(data,offset)
 }
 
-export async function streets(scene,campus,maps){
-  const r=await fetch('district.bin')
-  if(!r.ok)throw Error('District '+r.status)
-  const heights=district(await payload(r),campus,maps)
+export async function streets(scene,campus,maps,bytes){
+  const heights=district(bytes??await payload('district'),campus,maps)
   streetscape(scene,campus,maps,heights)
 }
 

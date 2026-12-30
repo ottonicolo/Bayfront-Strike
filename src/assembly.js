@@ -30,7 +30,7 @@ import * as T from 'three'
 import {streets} from './streets.js'
 import {blockZ} from './block-z.js'
 
-export async function assemble(scene,campus,maps,touch=false,progress=()=>{},interactive=false,source,interiors){
+export async function assemble(scene,campus,maps,touch=false,progress=()=>{},interactive=false,source,{interiors,layers={}}={}){
   for(const model of await source){
     model.traverse(o=>{
       if(!o.isMesh)return
@@ -44,13 +44,15 @@ export async function assemble(scene,campus,maps,touch=false,progress=()=>{},int
   campus.updateMatrixWorld(true)
   const towerProbe=innovation(scene,campus,maps)
   const northProbe=north(scene,campus,maps)
-  const [wood]=await Promise.all([timber(),streets(scene,campus,maps),skyline(scene,campus,maps)])
+  const [wood]=await Promise.all([
+    timber(layers.timber),streets(scene,campus,maps,layers.district),skyline(scene,campus,maps,layers)
+  ])
   const eastProbe=eastern(scene,campus,maps)
   const zProbe=blockZ(scene,campus,maps)
   const outskirts=perimeter(scene,campus,maps)
   interiors?.(scene,campus,maps)
   const yProbe=blockY(scene,campus,maps)
-  progress(74)
+  await progress(74)
   if(interactive)campus.traverse(o=>{
     if(!o.isMesh||!/^T[A-Z0-9]+_001/.test(o.material.userData.detail||''))return
     const plane=new T.PlaneGeometry(750,600)
@@ -69,7 +71,7 @@ export async function assemble(scene,campus,maps,touch=false,progress=()=>{},int
   const passageProbe=passages(scene,campus,maps)
   gate(scene,campus,maps)
   grounds(scene,campus,maps,touch)
-  progress(84)
+  await progress(84)
   const updatePool=pool(scene,campus,maps)
   const square=landscape(scene,campus,touch,wood)
   const animate=t=>{square(t);updatePool(t)}

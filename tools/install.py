@@ -1,17 +1,13 @@
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import shutil
 import tempfile
 from zipfile import ZipFile
+from distribution import ARCHIVE,CHECKSUMS,checksum,digest,replace_files,stage_pair
 
 TITLE='Bayfront Strike'
 HOME=Path(__file__).resolve().parents[1]
-
-def digest(file):
-    with file.open('rb') as ref:
-        return hashlib.file_digest(ref,'sha256').hexdigest()
 
 def entry(target):
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
@@ -21,6 +17,7 @@ def entry(target):
 def install(archive,dest):
     dest.mkdir(exist_ok=True,parents=True)
     area=dest/'release'
+    if area.is_symlink():raise ValueError('Unexpected link in output')
     area.mkdir(exist_ok=True)
     game=area/TITLE
     record=area/'.installation.json'
@@ -60,19 +57,17 @@ def install(archive,dest):
                     target.parent.mkdir(parents=True,exist_ok=True)
                     shutil.copy2(file,target)
         (tmp/'next.json').write_text(json.dumps(hashes,indent=2,sort_keys=True)+'\n',encoding='utf-8')
-        old=tmp/'previous'
-        if game.exists():game.rename(old)
-        try:
-            stage.rename(game)
+        updates=stage_pair(archive,tmp,area)
+        updates.extend([(stage,game),(tmp/'next.json',record)])
+        for page in starts:
+            if not page.exists():
+                staged=tmp/page.name
+                staged.write_bytes(html)
+                updates.append((staged,page))
+        with replace_files(updates,tmp):
             for name in paths:
                 if digest(game/name)!=hashes[name.as_posix()]:raise ValueError('Installation verification failed')
-            for page in starts:
-                if not page.exists():page.write_bytes(html)
-            (tmp/'next.json').replace(record)
-        except BaseException:
-            if game.exists():game.rename(stage)
-            if old.exists():old.rename(game)
-            raise
+            if checksum(area/ARCHIVE)!=(area/CHECKSUMS).read_bytes():raise ValueError('Installation checksum mismatch')
     print('Checked',len(hashes),'installed files')
 
 if __name__=='__main__':

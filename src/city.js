@@ -7,6 +7,7 @@ import {bayBuilder} from './bay-materials.js'
 import {bayExterior} from './bay-exterior.js'
 import {wingPoint,towerPoint} from './bay-plan.js'
 import {visibility} from './visibility.js'
+import {cityLayers} from './payload.js'
 
 async function unpack(file){
   const response=await fetch(file+'.bin')
@@ -78,17 +79,22 @@ export async function city(scene,camera,renderer,compact,progress){
   const active=['brick','bark','lawn','stone','leaf','sky','wood','concrete','aggregate','banyan','gate','asphalt','hibiscus','roof','cirrus','glass','steel','fern','diner','ficus','mulch','runoff','limestone','sprig','zoysia','pendant']
   let loaded=4
   const add=n=>progress(loaded+=n)
-  const [models,field,cube]=await Promise.all([
-    unpack('city').then(data=>{add(11);return cityMeshes(data)}),
+  const [models,field,cube,layers]=await Promise.all([
+    unpack('city').then(data=>{add(8);return cityMeshes(data)}),
     unpack('bounce').then(bytes=>{
-      add(3)
+      add(2)
       return illumination(bytes,renderer.capabilities.max3DTextureSize||renderer.getContext().getParameter(renderer.getContext().MAX_3D_TEXTURE_SIZE))
     }),
     readCube(0,compact).then(cube=>{add(2);return cube}),
+    cityLayers(()=>add(1)),
     prepareMaps(null,active,()=>add(1))
   ])
-  progress(46)
-  const venue=await assemble(scene,district,maps,compact,progress,true,models)
+  const checkpoint=n=>{
+    progress(n)
+    return globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0))
+  }
+  await checkpoint(46)
+  const venue=await assemble(scene,district,maps,compact,checkpoint,true,models,{layers})
   const skyline=bayBuilder(scene,district,maps)
   bayExterior(skyline,skyline.row(wingPoint,88.5),skyline.row(towerPoint,35.7))
   skyline.finish()

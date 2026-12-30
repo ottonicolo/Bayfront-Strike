@@ -30,5 +30,5 @@ function interiors(scene,district,maps){
   bayCampus(scene,district,maps)
 }
 export function assemble(scene,district,maps,touch=false,progress=()=>{},interactive=false){
-  return build(scene,district,maps,touch,progress,interactive,loadModels(progress),interiors)
+  return build(scene,district,maps,touch,progress,interactive,loadModels(progress),{interiors})
 }

@@ -130,10 +130,8 @@ function sector(){
   return {building,add}
 }
 
-export async function skyline(scene,campus,maps){
-  const [r,values]=await Promise.all([fetch('skyline.bin'),shoreline(scene,campus)])
-  if(!r.ok)throw Error('Skyline '+r.status)
-  const data=await payload(r)
+export async function skyline(scene,campus,maps,layers={}){
+  const [data,values]=await Promise.all([layers.skyline??payload('skyline'),shoreline(scene,campus,layers.shore)])
   const view=new DataView(data)
   if(view.getUint32(0)!==0x4f505331)throw Error('Skyline version')
   const groups=Array.from({length:16},sector)
