@@ -13,6 +13,7 @@
     "assemble": "node tools/assemble.cjs",
     "bake": "python3 tools/bake.py",
     "reflections": "python3 tools/reflections.py",
+    "textures": "node tools/optimize.cjs --textures",
     "web": "npm run build && python3 tools/publish.py --web-optimized",
     "release": "npm run web && python3 tools/publish.py --out target/offline && python3 tools/release.py target/archive --site target/offline --force",
     "local": "npm run release && python3 tools/install.py",

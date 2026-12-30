@@ -18,6 +18,7 @@ Open [localhost](http://127.0.0.1:47836/). Run `npm run build` after editing a c
 | --- | --- |
 | `npm test` | Rules, equipment, navigation, movement, geometry, input and local profile checks |
 | `npm run verify` | Validate all 97 source models and their material references |
+| `npm run textures` | Refresh web texture variants after editing their full-size sources |
 | `npm run web` | A static deployment in `target/web` |
 | `npm run release` | Both editions and `target/archive/Bayfront-Strike.zip` |
 | `npm run local` | Install the ZIP in `release/Bayfront Strike` and add both HTML launchers at the project root |
@@ -39,7 +40,7 @@ The geometric source layers use metres, a horizontal origin of 836560 E, 818350 
 
 `npm run level` repacks the checked-in model files and ambient field as `city.bin` and `bounce.bin`. This step uses NumPy. Use `python3 -m pip install -r requirements.txt` for the wider scenery toolchain. Rebuilding the source surveys uses local authoring material in `sources/`. These raw survey files and the large intermediate GLB exports stay outside the game distributions.
 
-[Publish](../tools/publish.py) copies the resources needed by the game. For the web edition, [optimization](../tools/optimize.cjs) scales 11 distant textures and losslessly compresses three scene buffers. [Release packaging](../tools/release.py) uses full-size textures and wraps local data so opening the HTML from disk works without a server. [Installation](../tools/install.py) checks the archive and preserves player files on upgrade.
+[Publish](../tools/publish.py) copies the resources needed by the game. For the web edition, [optimization](../tools/optimize.cjs) selects 11 checked-in distant textures and losslessly compresses three scene buffers. The [texture index](../site/distant/index.json) pairs each source with its web version so different build machines serve identical images. [Release packaging](../tools/release.py) uses full-size textures and wraps local data so opening the HTML from disk works without a server. [Installation](../tools/install.py) checks the archive and preserves player files on upgrade.
 
 ## Share a setup
 
