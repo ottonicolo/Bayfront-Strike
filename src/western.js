@@ -152,7 +152,7 @@ function amenities(d){
     if(j===1){
       upper.title('VA',1.347,16.913,.227,1.81,1.34)
       upper.title('香 港 理 工 大 學 學 生 會',3.789,20.59,.213,5.55,.427)
-      upper.title('THE HONG KONG POLYTECHNIC UNIVERSITY STUDENTS’ UNION',8.323,20.102,.215,14.873,.37)
+      upper.title('BAYFRONT STRIKE   TIDAL TRAINING CENTRE',8.323,20.102,.215,14.873,.37)
     }
     screens(lower,11.29,16.065,{size:4.075,doors:j<2,closed:j>=2,depth:.154})
     lower.box('frame',lower.length/2,15.906,.106,lower.length,.331,.51,0x423b37)

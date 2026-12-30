@@ -13,18 +13,19 @@ def run(directory):
     stage('capture')
     for name in ('lightfield','contact','relief','foyer','tower','counter'):
         stage('foyer' if name=='tower' else name,str(args.jobs),*(['--tower'] if name=='tower' else []))
+    subprocess.run([sys.executable,'-B',root/'tools'/'bay_light.py',str(args.jobs)],cwd=root,check=True)
     if args.export:
         target=directory/'models'
         subprocess.run(['node','tools/assemble.cjs','--source',directory,'--out',target],cwd=root,check=True)
         subprocess.run([sys.executable,'tests/models.py','--assets',target],cwd=root,check=True)
-        if (target/'HungHom.glb').stat().st_size>=100*1024**2:raise ValueError('Preview exceeds 100 MiB')
+        if (target/'Bayfront-Strike-City.glb').stat().st_size>=100*1024**2:raise ValueError('Preview exceeds 100 MiB')
         (root/'assets').mkdir(exist_ok=True)
         import shutil
-        for f in ['UniversitySquare.glb','HungHom.glb','HungHom-HD.glb']:
+        for f in ['Bayfront-Strike-Canopy.glb','Bayfront-Strike-City.glb','Bayfront-Strike-City-HD.glb']:
             pending=root/'assets'/(f+'.part')
             shutil.copyfile(target/f,pending)
             pending.replace(root/'assets'/f)
 if args.work:
     run(args.work.resolve())
 else:
-    with tempfile.TemporaryDirectory(prefix='openpolyu-') as temp:run(Path(temp))
+    with tempfile.TemporaryDirectory(prefix='bayfront-strike-') as temp:run(Path(temp))

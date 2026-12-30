@@ -16,7 +16,7 @@ function resource(t){
 }
 export async function lightField(small=false,depth=640,size=4096){
   if(typeof DecompressionStream==='undefined')return null
-  const [data,detail,hall,surfaces,counter,hallway]=await Promise.all([decompress('ambient',480*640*96),small?null:decompress('contact',3840*7680*2),decompress('foyer',256*144*66*4),size<4096?null:decompress('relief'),decompress('counter',176*144*72*4),decompress('tower',256*92*64*4)])
+  const [data,detail,hall,surfaces,counter,hallway,bayCells,bayFloor]=await Promise.all([decompress('ambient',480*640*96),small?null:decompress('contact',3840*7680*2),decompress('foyer',256*144*66*4),size<4096?null:decompress('relief'),decompress('counter',176*144*72*4),decompress('tower',256*92*64*4),decompress('bay',288*432*60),small?null:decompress('bay-floor',1440*4320)])
   if(!data)return null
   let texels=data
   let w=480,h=640
@@ -32,7 +32,17 @@ export async function lightField(small=false,depth=640,size=4096){
   }
   const texture=new Data3DTexture(texels,w,h,96)
   texture.format=RedFormat
-  return {tower:resource(new Data3DTexture(hallway,256,92,64)),counter:resource(new Data3DTexture(counter,176,144,72)),relief:surfaces?readPatina(surfaces):null,volume:resource(texture),foyer:hall?resource(new Data3DTexture(hall,256,144,66)):null,contact:detail?resource(new DataTexture(detail,3840,7680,RGFormat)):null}
+  let voxels=bayCells
+  if(depth<432){
+    voxels=new Uint8Array(144*216*60)
+    for(let z=0,k=0;z<60;z++)for(let i=0;i<432;i+=2)for(let j=0;j<288;j+=2){
+      const a=(z*432+i)*288+j
+      voxels[k++]=(bayCells[a]+bayCells[a+1]+bayCells[a+288]+bayCells[a+289]+2)>>2
+    }
+  }
+  const bay=new Data3DTexture(voxels,depth<432?144:288,depth<432?216:432,60)
+  bay.format=RedFormat
+  return {bay:resource(bay),bayFloor:bayFloor?resource(new DataTexture(bayFloor,1440,4320,RedFormat)):null,tower:resource(new Data3DTexture(hallway,256,92,64)),counter:resource(new Data3DTexture(counter,176,144,72)),relief:surfaces?readPatina(surfaces):null,volume:resource(texture),foyer:hall?resource(new Data3DTexture(hall,256,144,66)):null,contact:detail?resource(new DataTexture(detail,3840,7680,RGFormat)):null}
 }
 
 const contactGLSL=`
@@ -146,6 +156,10 @@ export function lightSurfaces(scene,field){
   scene.traverse(object=>{
     if(!object.isMesh)return
     for(const m of [object.material].flat()){
+      if(m.bayLighting){
+        m.bayLighting.field=field.bay
+        m.bayLighting.floor=field.bayFloor
+      }
       if(lit.has(m)||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial))continue
       lit.add(m)
       const old=m.onBeforeCompile

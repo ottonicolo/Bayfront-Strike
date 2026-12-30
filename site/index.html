@@ -2,71 +2,158 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f6f4ed">
-<title>OpenPolyU 3D · Hung Hom Campus</title>
-<meta name="description" data-content="description" content="Walk or fly through the Hung Hom campus of The Hong Kong Polytechnic University, starting at University Square.">
-<meta property="og:title" data-content="title" content="OpenPolyU 3D · Hung Hom Campus">
-<meta property="og:description" data-content="description" content="Walk or fly through the Hung Hom campus of The Hong Kong Polytechnic University, starting at University Square.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a1721">
+<title>Bayfront Strike</title>
+<meta name="description" content="A first-person robot shooter. Play 5v5 against bots in three waterfront arenas.">
+<meta property="og:title" content="Bayfront Strike">
+<meta property="og:description" content="Three arenas. Two squads. Play in your browser.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://ottonicolo.github.io/OpenPolyU-3D/square.jpg">
-<meta property="og:image:alt" data-content="cover" content="The clock tower and red brick buildings of University Square">
+<meta property="og:image" content="https://ottonicolo.github.io/Bayfront-Strike/strike.webp">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMwYjFjMjYiLz48cGF0aCBkPSJNMTcgMTJoMzVsNCA1LTYgMTItNSAzIDIgNC03IDEzLTYgM0g3bDEwLTE4aDEybC01IDloN2w1LTlIMTlsNS05aDE0bDMtNUgxM3oiIGZpbGw9IiNmZjY5M2UiLz48cGF0aCBkPSJNOSAyNWgxMGwtNSA5SDR6IiBmaWxsPSIjNzRmNGRmIi8+PC9zdmc+Cg==">
+<link rel="preload" as="font" type="font/woff2" href="display.woff2" crossorigin>
+<link rel="preload" as="image" href="strike.webp">
 <link rel="stylesheet" href="style.css">
-<link rel="icon" href="icon.svg">
+<script type="module" src="app.js"></script>
 </head>
-<body>
-<main id="world" data-label="scene"></main>
+<body data-state="menu" data-loaded="false">
+<svg id="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="gear" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h11m4 0h3"/><circle cx="10" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.3" ry="9"/><path d="M3 12h18"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h18M13 4l8 8-8 8"/></symbol>
+<symbol id="closeX" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M4 5l8-3 8 3v7c0 5-6 9-8 10-2-1-8-5-8-10z" /></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M4 19v-5m5 5V9m5 10V5m5 14V2" stroke-width="3.2"/></symbol>
+<symbol id="marker" viewBox="0 0 24 24"><path d="M19 10c0 6-7 12-7 12S5 16 5 10a7 7 0 1 1 14 0z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="frame" viewBox="0 0 24 24"><path d="M3 9V3h6M3 15v6h6M15 3h6v6M15 21h6v-6"/></symbol>
+<symbol id="medal" viewBox="0 0 24 24"><path d="M8 12 4 3h5l3 6 3-6h5l-4 9"/><circle cx="12" cy="16" r="5.5"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M1 12h6m10 0h6M12 1v6m0 10v6"/></symbol>
+<symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8z"/></symbol>
+</svg>
+<canvas id="world" tabindex="-1" aria-label="Bayfront Strike"></canvas>
+<main id="front">
 <header>
-<div class="brand"><img src="icon.svg" width="38" height="38" alt=""><b>OpenPolyU <em>3D</em></b><span class="place" data-text="place"></span></div>
-<nav data-label="tools">
-<button id="overview" data-label="overview"><svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z M9 3v15 M15 6v15"/></svg></button>
-<button id="home" data-label="KeyR"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
-<button id="help" data-label="KeyH" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/></svg><span data-text="KeyH"></span></button>
-<button id="full" data-label="KeyF"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
-<label class="language">
-<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.2" ry="9"/><path d="M3 12h18"/></svg>
-<span data-text="short" aria-hidden="true">EN</span>
-<svg viewBox="0 0 12 8" aria-hidden="true"><path d="m2 2 4 4 4-4"/></svg>
-<select id="language" data-label="language" aria-label="Language">
-<option value="en" lang="en">English</option>
-<option value="zh-Hans" lang="zh-Hans">简体中文</option>
-<option value="zh-Hant" lang="zh-Hant">繁體中文</option>
-</select>
-</label>
+<div class="badge solo"><img src="icon.svg" alt="" width="40" height="40"><i></i><span data-t="solo">Single player</span><span data-t="bots">vs bots</span></div>
+<nav>
+<button id="career" class="tool" data-label="profile" hidden><svg><use href="#medal"/></svg><span data-t="profile"></span></button>
+<label class="tool lang"><svg><use href="#globe"/></svg><span data-t="short">EN</span><svg class="down"><use href="#next"/></svg>
+<select id="language" data-label="language" aria-label="Language"><option value="en">English</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select></label>
+<button id="settings" class="tool" data-label="settings"><svg><use href="#gear"/></svg><span data-t="settings">Settings</span></button>
+<button id="full" class="tool" data-label="fullscreen"><svg><use href="#frame"/></svg></button>
 </nav>
 </header>
-<div id="hud"><span id="mode"></span><span id="heading"></span><span id="fps" hidden></span></div>
-<div id="cross"></div>
-<div id="load"><img src="icon.svg" width="60" height="60" alt=""><strong>OpenPolyU 3D</strong><progress max="100" value="0" data-label="loading"></progress><span id="message" role="status">Loading</span><button id="retry" data-text="retry" hidden></button></div>
-<section id="panel" hidden>
-<button id="enter">Enter <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
-</section>
-<div id="guide" role="status" aria-live="polite" hidden></div>
-<div id="touch"><div id="stick" data-label="move"><i></i></div><button id="down" data-label="touchDown">↓</button><button id="up" data-label="touchUp">↑</button><button id="pause" data-label="pause">Ⅱ</button></div>
-<footer><button id="info" data-text="sources"></button><span data-text="copyright"></span></footer>
-<dialog data-label="help">
-<form method="dialog"><button data-label="close">×</button></form>
-<section id="instructions">
-<div class="desktop">
-<div class="keyTitle"><h2 data-text="KeyH"></h2>
-<p id="keyStatus" role="status"></p></div>
-<div id="bindings"></div>
-<div class="keyFooter">
-<div><span data-text="clickLook"></span><span data-text="escRelease"></span></div>
-<button id="resetKeys" type="button" data-text="reset"></button>
+<section class="lobby">
+<h1>BAYFRONT<br><em>STRIKE</em><i></i><i></i><i></i></h1>
+<div class="selection">
+<div id="modes" data-label="mode" role="group">
+<button data-mode="relay" data-t="relay" aria-pressed="true">Uplink</button>
+<button data-mode="clash" data-t="clash" aria-pressed="false">Team clash</button>
+<button data-mode="range" data-t="range" aria-pressed="false">Range</button>
 </div>
+<p id="details"></p>
+<div id="match">
+<div class="choice">
+<button id="previous" data-label="prev"><svg><use href="#prev"/></svg></button>
+<button id="location" data-label="arena"><svg><use href="#marker"/></svg><span id="arena"></span></button>
+<button id="following" data-label="next"><svg><use href="#next"/></svg></button>
 </div>
-<div class="mobile">
-<h2 data-text="controls"></h2>
-<p data-text="mobileHelp"></p>
-<p data-text="mobilePause"></p>
+<label class="choice difficulty"><svg><use href="#bars"/></svg><span id="difficulty"></span><svg class="down"><use href="#next"/></svg>
+<select id="level" data-label="level"><option value="easy" data-t="easy"></option><option value="normal" data-t="normal"></option><option value="expert" data-t="expert"></option></select></label>
+</div>
+<div class="actions">
+<button id="play" class="primary" type="button"><span id="action">Play</span><svg><use href="#arrow"/></svg></button>
+<button id="continue" class="primary" hidden><span data-t="saved"></span><svg><use href="#arrow"/></svg></button>
+</div>
+<div id="progress" role="status"><span data-t="loading">Loading</span><i><b></b></i><span id="percent">0%</span></div>
+<p id="storageNote" hidden></p>
 </div>
 </section>
-<section id="credits" hidden><h2 data-text="sources"></h2>
-<p data-text="preview"></p>
-<p><span data-text="supplier"></span><a href="https://portal.csdi.gov.hk/csdi-webpage/metadata/landsd_rcd_1671676915450_88604/html" target="_blank" rel="noopener" data-text="csdi"></a><span data-text="and"></span><a href="https://3d.map.gov.hk/mapviewer/app/download-api/" target="_blank" rel="noopener">Open3Dhk</a><span data-text="rights"></span><a href="https://portal.csdi.gov.hk/csdi-webpage/doc/TNC" target="_blank" rel="noopener" data-text="terms"></a><span data-text="end"></span></p>
-<p><a href="NOTICE.txt" target="_blank" rel="noopener" data-text="notices"></a></p>
+<footer>
+<div id="web">
+<a class="lineLink" href="https://github.com/ottonicolo/Bayfront-Strike/releases/latest/download/Bayfront-Strike.zip" download="Bayfront-Strike.zip"><svg><use href="#download"/></svg><span data-t="download">Offline edition</span></a>
+<span class="linkNote">Windows / macOS · <span data-t="saves">Local saves</span></span>
+</div>
+<div id="portable" hidden><svg><use href="#medal"/></svg><span data-t="saves"></span></div>
+<div id="build" class="badge"><span id="nosave" data-t="noSave">Web · No saves</span><i></i>V1.0.0</div>
+</footer>
+</main>
+<div id="hud" hidden>
+<div id="hurt"></div><div id="angle" hidden></div>
+<div class="top"><div class="scores"><b id="blue">0</b><span id="time">01:15</span><b id="red">0</b></div><div id="targetLine"></div><p id="task"></p></div>
+<div id="map"><canvas id="radar" width="270" height="368"></canvas><span class="badge" id="place"></span></div>
+<div id="news"></div><div id="markers"></div>
+<div id="reticle"><i></i><i></i><i></i><i></i><b></b></div>
+<div id="hit" hidden><i></i><i></i><i></i><i></i></div>
+<div id="label" hidden></div><div id="confirm" hidden></div>
+<div id="prompt" hidden><span id="hint"></span><div id="meter"><i></i></div></div>
+<div id="banner" hidden><div id="reason" class="badge"></div><strong id="resultText"></strong></div>
+<div class="vitals">
+<div class="hp"><i>+</i><b id="hp"></b><span id="bar"></span></div>
+<div class="armor"><svg><use href="#shield"/></svg><b id="armor"></b></div>
+</div>
+<div class="rounds"><span id="gun"></span><b id="ammo"></b><small id="supply"></small></div>
+<div id="spectating" hidden></div>
+<div id="tips"></div>
+<div id="fps" hidden></div>
+</div>
+<div id="touch" hidden>
+<button id="pauseTouch" data-label="pause">Ⅱ</button>
+<button data-pad="Tab" id="showScore" data-label="score"><svg><use href="#bars"/></svg></button>
+<div id="stick" role="button" data-label="move"><i></i></div>
+<button data-pad="KeyQ" id="swapTouch" data-label="KeyQ">⇄</button>
+<button data-pad="aim" id="aimTouch" data-label="aim"><svg><use href="#target"/></svg></button>
+<button data-pad="fire" id="fireTouch" data-t="fire"></button>
+<button data-pad="Space" id="jumpTouch" data-t="jump"></button>
+<button data-pad="KeyR" id="reloadTouch" data-t="KeyR"></button>
+<button data-pad="KeyE" id="useTouch" data-t="interact"></button>
+<button data-pad="ControlLeft" id="crouchTouch" data-t="ControlLeft"></button>
+<button data-pad="KeyB" id="buyTouch" data-t="KeyB"></button>
+</div>
+<section id="board" hidden></section>
+<section id="overlay" hidden>
+<div id="paused" class="panel compact" hidden>
+<p id="resumeNote" class="kicker"></p><h2 data-t="paused"></h2>
+<button id="resume" class="primary"><span data-t="resume"></span><svg><use href="#arrow"/></svg></button>
+<button id="adjust" class="alt" data-t="settings"></button>
+<button id="leave" class="alt" data-t="menu"></button>
+</div>
+<div id="options" class="panel" hidden>
+<div class="panelhead"><h2 data-t="settings"></h2><button class="close" data-label="close"><svg><use href="#closeX"/></svg></button></div>
+<div class="prefs">
+<label><span data-t="audio"></span><input type="range" id="volume" step=".01" min="0" max="1"><output id="vol"></output></label>
+<label><span data-t="sens"></span><input type="range" id="sensitivity" min=".25" max="2.5" step=".05"><output id="sense"></output></label>
+<label><span data-t="fov"></span><input type="range" id="fov" min="58" max="94" step="1"><output id="view"></output></label>
+<label><span data-t="quality"></span><select id="quality"><option value="auto" data-t="auto"></option><option value="ultra" data-t="ultra"></option><option value="performance" data-t="performance"></option></select></label>
+</div>
+<div class="panelhead"><h3 data-t="controls"></h3><button id="reset" class="small" data-t="reset"></button></div>
+<div id="keys"></div>
+<div id="keyStatus" role="status"></div>
+</div>
+<div id="shop" class="panel" hidden>
+<div class="panelhead"><h2 data-t="armory"></h2><button class="close" data-label="close"><svg><use href="#closeX"/></svg></button></div>
+<p id="balance" class="kicker"></p><div id="kit"></div><p id="trade"></p>
+<button class="primary" id="equip"><span data-t="resume"></span><svg><use href="#arrow"/></svg></button>
+</div>
+<div id="summary" class="panel" hidden>
+<p class="kicker" id="summaryMode"></p><h2 id="winner"></h2>
+<div id="finalScore"></div>
+<div class="data" id="records"></div>
+<div class="foot"><button id="again" class="primary" data-t="again"></button><button id="home" class="alt" data-t="menu"></button></div>
+</div>
+<div id="record" class="panel" hidden>
+<div class="panelhead"><h2 data-t="profile"></h2><button class="close" data-label="close"><svg><use href="#closeX"/></svg></button></div>
+<div class="data" id="careerGrid"></div>
+<p id="localNote"></p><div id="transfer" role="status"></div>
+<div class="foot"><button class="alt" id="export" data-t="export"></button><button class="alt" id="import" data-t="import"></button><input id="saveFile" type="file" accept=".json,application/json" hidden></div>
+</div>
+<div id="ask" class="panel compact" hidden>
+<h3 id="question"></h3><p id="explain"></p>
+<button id="yes" class="primary"></button><button id="no" class="alt" data-t="cancel"></button>
+</div>
+<div id="error" class="panel compact" hidden><h2>Bayfront Strike</h2><p id="problem"></p><button class="primary" id="reload" data-t="retry">Retry</button></div>
 </section>
-</dialog>
-<script type="module" src="app.js"></script>
-</body></html>
+</body>
+</html>

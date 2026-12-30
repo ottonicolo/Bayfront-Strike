@@ -1,6 +1,6 @@
 import {CubeTexture,LinearMipmapLinearFilter,MathUtils} from 'three'
 
-async function readCube(index,compact){
+export async function readCube(index,compact){
   const response=await fetch('reflections/'+index+'.cube')
   if(!response.ok)throw Error('Reflection '+index+' unavailable')
   const data=await response.arrayBuffer()

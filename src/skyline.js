@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {payload} from './payload.js'
 import {riverfront,shoreMap,shoreline} from './shore.js'
 
 const vertex=`
@@ -132,7 +133,7 @@ function sector(){
 export async function skyline(scene,campus,maps){
   const [r,values]=await Promise.all([fetch('skyline.bin'),shoreline(scene,campus)])
   if(!r.ok)throw Error('Skyline '+r.status)
-  const data=await r.arrayBuffer()
+  const data=await payload(r)
   const view=new DataView(data)
   if(view.getUint32(0)!==0x4f505331)throw Error('Skyline version')
   const groups=Array.from({length:16},sector)
@@ -156,7 +157,17 @@ export async function skyline(scene,campus,maps){
     }
     if(total!==size||!rings)throw Error('Skyline ring size')
     if([31.8,90.6,15.5].some(y=>Math.abs(y-top)<.03)&&paths[0].every(p=>p.x>489&&p.x<559&&p.y>26&&p.y<122))continue
-    groups[flags&15].building(paths,bottom,top,floors,tone,flags&16)
+    const start=paths[0][0],x=start.x,z=start.y
+    if(Math.abs(top-13.1)<.03&&Math.abs(x-445.15)<.025){
+      for(const p of paths[0])if(p.y< -107)p.y=p.x<470?-106.9:-106.95
+    }
+    const halls=x>540&&x<660&&z>-25&&z<69
+    const podium=x>436&&x<606&&z>-158&&z< -30
+    if(halls&&Math.abs(top-15.2)<.03)continue
+    if(podium&&Math.abs(top-12.3)<.03&&x<485)continue
+    const height=halls&&Math.abs(top-74.6)<.03?15.2:
+      podium&&top>130&&x>=475?14.6:0
+    groups[flags&15].building(paths,height||bottom,top,floors,tone,height||flags&16)
   }
   const material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
   groups.forEach((g,i)=>g.add(scene,material,i))
@@ -165,7 +176,7 @@ export async function skyline(scene,campus,maps){
   edge.setAttribute('position',new T.BufferAttribute(line,3))
   const rgb=new Uint8Array(line.length)
   for(let i=0;i<line.length;i+=3){
-    if(line[i]>=468&&line[i]<=648&&line[i+2]>=-180&&line[i+2]<=72)line[i+1]=Math.min(line[i+1],4.19)
+    if(line[i]>=432&&line[i]<=684&&line[i+2]>=-180&&line[i+2]<=144)line[i+1]=Math.min(line[i+1],3.68)
     const x=Math.min(2047,Math.max(0,Math.floor(line[i]*2048/2736+1024)))
     const z=Math.min(2047,Math.max(0,Math.floor(line[i+2]*2048/2736+1024)))
     const code=values?.[z*2048+x]??(line[i+2]>360&&line[i+1]<1.53?255:115)

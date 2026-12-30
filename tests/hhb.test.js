@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {hhb,hhbRoute} from '../src/hhb.js'
+import {hhb,hhbRoute,hhbStreetRoute} from '../src/hhb.js'
 import {World} from '../src/physics.js'
 
 const scene=new T.Scene(),root=new T.Group()
@@ -17,7 +17,7 @@ test('Hung Hom Bay bridge and campus use bounded geometry batches',t=>{
     triangles+=o.geometry.index.count/3
     draws++
   })
-  assert.ok(triangles>15000&&triangles<=52000&&draws<=15)
+  assert.ok(triangles>25000&&triangles<=57400&&draws<=14)
   t.diagnostic(JSON.stringify({triangles,draws}))
 })
 
@@ -34,29 +34,43 @@ function walk(line,speed){
       world.move(p,m,1/120)
       d=Math.hypot(p.x-x,p.z-z)
     }
-    assert.ok(d<.066&&Math.abs(p.y-y)<.29,[i,x,y,z,p.toArray()])
+    assert.ok(d<.066&&Math.abs(p.y-y)<.36,[i,x,y,z,p.toArray()])
   }
 }
 
-test('B1 to the HHB entrance on foot and back',()=>{
-  assert.deepEqual(hhbRoute[0],[354.5,11.64,-.8])
-  assert.deepEqual(hhbRoute.at(-1),[519.3,10.11,51.3])
-  walk(hhbRoute,4)
-  walk([...hhbRoute].reverse(),5.5)
+test('B1, Royal Peninsula, 1/F of the Student Halls and Hung Lok Road on foot',()=>{
+  assert.deepEqual(hhbRoute[0],[355.069,9.713,-1.574])
+  assert.deepEqual(hhbRoute[3],[436.586,10.668,-124.141])
+  const junction=hhbRoute.findIndex(([x])=>x===635.64)
+  assert.deepEqual(hhbRoute[junction],[635.64,10.668,-16.859])
+  assert.deepEqual(hhbRoute.slice(0,junction+1),hhbStreetRoute.slice(0,junction+1))
+  assert.deepEqual(hhbRoute.at(-1),[523.65,10.11,50.175])
+  assert.ok(hhbRoute.every(([,y])=>y>=9.33))
+  assert.deepEqual(hhbStreetRoute.at(-1),[517.505,4.1,35.471])
+  for(const line of [hhbRoute,hhbStreetRoute]){
+    walk(line,4)
+    walk([...line].reverse(),5.5)
+  }
 })
 
-test('Hung Lok Road has two real flights of steps with a level landing',()=>{
-  const a=new T.Vector3(...hhbRoute.at(-4)),b=new T.Vector3(...hhbRoute.at(-3))
-  const step=(b.y-a.y)/32
-  const dir=b.clone().sub(a).setY(0)
-  const run=(dir.length()-2.65)/32
-  dir.normalize()
-  const elevation=(u,h)=>world.floor(a.clone().addScaledVector(dir,u).setY(a.y+h+.5),1)
-  for(let i=0;i<32;i++){
-    const u=run*(i+.5)+(i>=16?1.2:0),h=(i+1)*step
-    assert.ok(Math.abs(elevation(u,h)-a.y-h)<.005,i)
+test('Stair flights and intermediate landing support each tread',()=>{
+  for(const [lower,upper,count,landing] of [
+    [[636.94,4.139,-10.814],[649.128,10.668,-1.565],40,1.5],
+    [[631.4,9.76,-11.407],[632.08,10.368,-12.28],4,0],
+    [[627.85,9.33,-6.82],[628.4,9.76,-7.54],3,0]
+  ]){
+    const a=new T.Vector3(...lower),b=new T.Vector3(...upper)
+    const rise=(b.y-a.y)/count
+    const dir=b.clone().sub(a).setY(0)
+    const run=(dir.length()-landing)/count
+    dir.normalize()
+    const elevation=(u,h)=>world.floor(a.clone().addScaledVector(dir,u).setY(a.y+h+.5),1)
+    for(let i=0;i<count;i++){
+      const u=run*(i+.5)+(i>=count/2?landing:0),h=(i+1)*rise
+      assert.ok(Math.abs(elevation(u,h)-a.y-h)<.005,i)
+    }
+    if(landing)for(const u of [.12,.75,1.38])assert.ok(Math.abs(elevation(20*run+u,20*rise)-a.y-20*rise)<.005)
   }
-  for(const u of [.12,.6,1.08])assert.ok(Math.abs(elevation(16*run+u,16*step)-a.y-16*step)<.005)
 })
 
 test('Bridge rails contain sideways movement',()=>{
@@ -72,22 +86,20 @@ test('Bridge rails contain sideways movement',()=>{
       world.move(p,m,1/120)
     }
     const d=p.distanceTo(center)
-    assert.ok(d>1.6&&d<2.2&&Math.abs(p.y-center.y)<.23,p.toArray())
+    assert.ok(d>2.1&&d<2.44&&Math.abs(p.y-center.y)<.23,p.toArray())
   }
 })
 
-test('Lamp columns and entrance glazing block lateral approaches',()=>{
-  for(const [x,y,z,endX,endZ] of [
-    [550.153,5.209,-117.24,550.153,-115.2],
-    [599.863,5.183,-82.48,602.347,-78.177],
-    [519.3,10.11,51.3,516,50.82],
-    [519.3,10.11,51.3,516.31,53.06]
+test('Hung Lai Road lamp columns and side glazing at the halls stop lateral approaches',()=>{
+  for(const [start,end,u,distance] of [
+    [[619.381,4.157,-21.947],[607.484,3.924,-31.388],7.59,1.82],
+    [[589.528,3.92,-16.261],[575.77,4.194,-9.845],7.59,1.82],
+    [[617.609,9.33,-9.88],[609.689,9.33,-4.606],1.49,1.12]
   ]){
-    const from=new T.Vector3(x,y+1.61,z)
-    const delta=new T.Vector3(endX-x,0,endZ-z)
-    const len=delta.length()
-    const ray=new T.Ray(from,delta.normalize())
-    const hit=world.bvh.raycastFirst(ray,T.DoubleSide,0,len+.12)
-    assert.ok(hit&&hit.distance<=len+.12,[x,y,z,hit?.distance])
+    const a=new T.Vector3(...start),b=new T.Vector3(...end)
+    const dir=b.clone().sub(a).setY(0).normalize()
+    const origin=a.clone().addScaledVector(dir,u).setY(a.y+1.61)
+    const hit=world.bvh.raycastFirst(new T.Ray(origin,new T.Vector3(-dir.z,0,dir.x)),T.DoubleSide,0,distance+.12)
+    assert.ok(hit&&Math.abs(hit.distance-distance)<.12,[start,hit?.distance])
   }
 })

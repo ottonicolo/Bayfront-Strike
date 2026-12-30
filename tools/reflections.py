@@ -27,9 +27,20 @@ capture="""
 """
 with tempfile.TemporaryDirectory() as tmp:
     tmp=Path(tmp)
-    src=(root/'src/app.js').read_text()
-    src=src.replace('const prepare=touch?null:reflections(renderer)','const prepare=null')
-    src=src[:src.index('  progress(96)')]+'''  renderer.shadowMap.autoUpdate=false
+    src='''import * as T from 'three'
+import {assemble} from '../tools/scenery.js'
+import {maps,prepareMaps} from './maps.js'
+import {lightField,lightSurfaces} from './lighting.js'
+import {daylight} from './daylight.js'
+async function main(){
+  const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+  const scene=new T.Scene(),district=new T.Group(),gl=renderer.getContext()
+  scene.add(district)
+  const [volume]=await Promise.all([lightField(false,gl.getParameter(gl.MAX_3D_TEXTURE_SIZE),renderer.capabilities.maxTextureSize),prepareMaps()])
+  const campusDetails=await assemble(scene,district,maps,false,undefined,true)
+  lightSurfaces(scene,volume)
+  daylight(scene,renderer,false)(new T.Vector3(-20,18,65))
+  renderer.shadowMap.autoUpdate=false
 '''+capture+'}\nmain().catch(console.error)'
     script=tmp/'capture.js'
     subprocess.run([root/'node_modules/.bin/esbuild','--bundle','--format=esm','--outfile='+str(script)],cwd=root/'src',check=True,input=src,text=True)
@@ -37,7 +48,7 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         url=server.stdout.readline().strip()
         with sync_playwright() as pw:
-            browser=pw.chromium.launch(headless=True,channel='chrome',args=['--use-angle=metal'])
+            browser=pw.chromium.launch(headless=True,channel='chrome',args=['--use-angle=metal'] if sys.platform=='darwin' else [])
             page=browser.new_page()
             page.route('**/app.js',lambda r:r.fulfill(path=script,content_type='text/javascript'))
             page.on('pageerror',lambda err:print(err,flush=True))

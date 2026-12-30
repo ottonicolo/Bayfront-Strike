@@ -1,5 +1,3 @@
-import {concourse} from './concourse.js'
-import {hhb} from './hhb.js'
 import {northernFronts} from './northern-fronts.js'
 import {terraces} from './terraces.js'
 import {rooftops} from './rooftops.js'
@@ -28,32 +26,11 @@ import {blockY} from './block-y.js'
 import {stairs} from './stairs.js'
 import {innovation} from './innovation.js'
 import {detail} from './surface.js'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import * as T from 'three'
 import {streets} from './streets.js'
 import {blockZ} from './block-z.js'
 
-export async function loadModels(progress=()=>{}){
-  const models=[]
-  const loader=new GLTFLoader()
-  const files=await (await fetch('models/index.json')).json()
-  const total=files.reduce((s,f)=>s+f.bytes,0)
-  let bytes=0
-  const jobs=[...files]
-  await Promise.all(Array.from({length:5},async()=>{
-    while(jobs.length){
-      const f=jobs.shift()
-      const result=await loader.loadAsync('models/'+f.id+'.glb')
-      result.scene.name=f.id
-      models.push(result.scene)
-      bytes+=f.bytes
-      progress(7+bytes/total*40)
-    }
-  }))
-  return models.sort((a,b)=>a.name.localeCompare(b.name))
-}
-
-export async function assemble(scene,campus,maps,touch=false,progress=()=>{},interactive=false,source=loadModels(progress)){
+export async function assemble(scene,campus,maps,touch=false,progress=()=>{},interactive=false,source,interiors){
   for(const model of await source){
     model.traverse(o=>{
       if(!o.isMesh)return
@@ -71,8 +48,7 @@ export async function assemble(scene,campus,maps,touch=false,progress=()=>{},int
   const eastProbe=eastern(scene,campus,maps)
   const zProbe=blockZ(scene,campus,maps)
   const outskirts=perimeter(scene,campus,maps)
-  concourse(scene,campus,maps)
-  hhb(scene,campus,maps)
+  interiors?.(scene,campus,maps)
   const yProbe=blockY(scene,campus,maps)
   progress(74)
   if(interactive)campus.traverse(o=>{

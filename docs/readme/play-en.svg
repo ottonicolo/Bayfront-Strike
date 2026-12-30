@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="133" height="42" viewBox="0 0 133 42" role="img" aria-label="Play now" xml:lang="en">
+  <rect x=".5" y=".5" width="132" height="41" rx="8" fill="#198442" stroke="#157436"/>
+  <g transform="translate(17 11)"><path fill="#fff" d="M3.5 3a1.2 1.2 0 0 1 1.8-1L18 9a1.1 1.1 0 0 1 0 2L5.3 18a1.2 1.2 0 0 1-1.8-1Z"/></g>
+  <text x="80" y="26.2" text-anchor="middle" fill="#fff" font-family="system-ui,-apple-system,Segoe UI,PingFang HK,Noto Sans CJK SC,sans-serif" font-size="15" font-weight="650">Play now</text>
+</svg>

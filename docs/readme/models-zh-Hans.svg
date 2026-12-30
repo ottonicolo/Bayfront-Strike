@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="132" height="40" viewBox="0 0 132 40" role="img" aria-label="下载模型" xml:lang="zh-Hans">
-  <rect x=".5" y=".5" width="131" height="39" rx="8" fill="#22272e" stroke="#505962"/>
-  <g transform="translate(19 10)"><path d="M10 2v10m-4-4 4 4 4-4M3 13v2.5c0 1 .5 1.5 1.5 1.5h11c1 0 1.5-.5 1.5-1.5V13" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
-  <text x="78" y="25" text-anchor="middle" fill="white" font-family="system-ui,-apple-system,'Segoe UI','PingFang HK','Noto Sans CJK SC',sans-serif" font-size="14" font-weight="600">下载模型</text>
-</svg>

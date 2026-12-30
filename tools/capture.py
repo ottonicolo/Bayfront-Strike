@@ -10,7 +10,7 @@ def capture(output):
     modules=root/'node_modules'
     if not modules.exists():modules=Path(os.environ['NODE_PATH'].split(os.pathsep)[0])
     output.mkdir(exist_ok=True,parents=True)
-    with tempfile.TemporaryDirectory(prefix='openpolyu-capture-') as temp:
+    with tempfile.TemporaryDirectory(prefix='bayfront-strike-capture-') as temp:
         path=Path(temp)/'scene.js'
         subprocess.run([modules/'.bin'/'esbuild',root/'tools/capture.js','--bundle','--format=iife','--outfile='+str(path)],cwd=root,check=True)
         with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:

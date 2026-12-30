@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {surfaceKey} from '../src/patina.js'
-import {assemble} from '../src/assembly.js'
+import {assemble} from '../tools/scenery.js'
 import {maps,prepareMaps} from '../src/maps.js'
 
 async function collect(){

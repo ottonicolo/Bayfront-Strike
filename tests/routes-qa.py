@@ -4,7 +4,7 @@ import json,subprocess,sys,tempfile
 
 root=Path(__file__).resolve().parents[1]
 project=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root
-with tempfile.TemporaryDirectory(prefix='openpolyu-routes-') as directory:
+with tempfile.TemporaryDirectory(prefix='bayfront-strike-routes-') as directory:
     bundle=Path(directory)/'test.js'
     subprocess.run(['node_modules/.bin/esbuild','tests/routes-browser.js','--bundle','--format=esm','--log-level=error','--outfile='+str(bundle)],cwd=project,check=True)
     server=subprocess.Popen([sys.executable,'tools/serve.py','0'],cwd=root,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
@@ -21,8 +21,8 @@ with tempfile.TemporaryDirectory(prefix='openpolyu-routes-') as directory:
             browser.close()
             print(json.dumps({k:v for k,v in result.items() if k!="passed"},ensure_ascii=False))
             if (result['failed'] or result['columnReleases']!=12 or result['facadeApproaches']!=10 or result['stationApproaches']!=132
-                    or result['sideRays']<60000 or result['visualFaces']<1000 or result['landings']<250
-                    or result['panes']!=24 or result['roundTrips']<76 or result['barriers']!=4 or result['meters']<38000):
+                    or result['sideRays']<105000 or result['visualFaces']<1000 or result['landings']<250
+                    or result['panes']!=24 or result['roundTrips']<88 or result['barriers']!=4 or result['meters']<65000):
                 raise AssertionError('Campus route checks failed')
     finally:
         server.terminate()

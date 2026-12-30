@@ -1,5 +1,7 @@
+import {campusWalk} from './scenery-path.js'
 import {subwayRoute} from '../src/concourse.js'
-import {hhbRoute} from '../src/hhb.js'
+import {bayRoutes,bayStairs,studioPoint,towerPoint,studios,ug,roomPoint,suitePoint,hallPoint} from '../src/bay-plan.js'
+import {hhbRoute,hhbStreetRoute} from '../src/hhb.js'
 
 const hall=[[-19.8,104.6],[-19.8,112],[-21.5,113.5],[-36,113.5],[-55.4,113.5],[-57.45,113.5]]
 const square=[...hall,[-57.5,120,11.22]]
@@ -21,7 +23,7 @@ const east=[...clock,[10,23,12.29],[19,24,12.29],[21.87,24.93,12.29],[32,25,12.2
   [40.63,24.71,8.8],[44.2,24.71,8.8],[50.8,21.5,8.8],[51,16,8.8],[55,15,8.8]]
 const coreP=[...east,[58,12,8.8],[60,9,8.8],[66,1.8,8.8],[72.8,1.8,12.2],[74,2,12.2]]
 const station=[[82.25,42.25,10.72],[89,42.5,10.84],[102,42.5,11.54],[112,42,11.54],[126,39,11.3],
-  [136,37,11.12],[145,34.25,10.73],[159.5,28,10.1],[168,27.75,9.85],[187.5,21.5,9.86]]
+  [136,37,11.12],[145,34.25,10.73],[159.5,28,10.1],[165.0,28.05,9.86],[167.5,27.65,9.8]]
 const library=[[-8.25,91.25],[8.5,74.5],[8.5,65.75],[18.25,56],[22,56,11.35]]
 
 const main=[...square,[-57.75,131.75,11.22],[-80.75,154.75,11.22],[-90.5,164.75,5.61],[-92,166.75,4.33],[-92.75,168.5,3.84],[-93.75,171.25,3.85]]
@@ -59,7 +61,7 @@ export const routes={
     [-85.5,-74,9.16],[-85.5,-74.75,9.16],[-84.5,-75.75,9.16],[-83.5,-75.75,9.39],[-79,-74.5,11.02],[-77,-73.5,11.03],
     [-73,-73.5,12.64],[-54.75,-73.75,12.79],[-40.25,-71.25,12.82],[-38.5,-73,12.82],[-38.5,-76,12.8]],
   P:[...coreP,[74.75,-2.75,12.19],[77,-5,12.19]],
-  stationViaP:[...coreP,[74,23.7,12.2],[74,26.5,10.72],[74,34,10.72],...station],
+  stationViaP:campusWalk,
   stationViaY:[...east,[66.8,27,8.8],[69.8,30,10.71],...station],
   Q:[...ridge,[34.75,-72.5,12.09],[39.75,-77.25,12.09],[54.75,-77.25,12.09],[58.5,-73.5,12.09],[60,-73.5,12.16],[65,-69,12.88],[67.5,-68,13.03]],
   R:[...ridge,[15,-67.25,12.09],[15,-66,12.31],[16,-65,12.39],[16,-63.75,12.49],[19.25,-60.5,12.73],[19.25,-59,12.85],[21,-56.5,13.04]],
@@ -86,11 +88,26 @@ export const routes={
 
 const c=Math.cos(.27053),s=Math.sin(.27053)
 const local=([x,h,z])=>[c*x+s*z,c*z-s*x,h]
-routes.hungHomBay=[...routes.stationViaP,...subwayRoute.map(local),...hhbRoute.slice(1).map(local)]
+const interchange=[...routes.stationViaP,...subwayRoute.map(local)]
+routes.hungHomBay=[...interchange,...hhbRoute.slice(1).map(local)]
+for(const [key,waypoints] of Object.entries(bayRoutes))routes[key]=[...routes.hungHomBay,...waypoints.map(local)]
+for(const [i,key,u,v,end] of [[0,'UG12',2.26,7.39,8.18],[1,'UG13',1.89,4.51,4.98]]){
+  for(const [x,z] of [[u,1.36],[u,7.93],[v,7.93],[v,1.36],[end,.64]])routes[key].push(local(studioPoint(i,x,0,z)))
+  routes[key].push(local(towerPoint(10.59,ug,studios[i].z+end)))
+}
+for(const [i,key] of ['HHB106','HHB107','HHB105'].entries()){
+  for(const [x,z] of [[8.8,7.94],[8.8,1.21],[9.13,.34],[9.13,-1.1]])routes[key].push(local(roomPoint(i,x,0,z)))
+}
+for(const [i,key] of ['HHB109','HHB110'].entries()){
+  const path=i===0?[[1.83,1.32],[1.83,7.31],[5.37,7.31],[5.37,2.183],[6.18,2.09],[6.18,.42],[6.18,-1.08]]:[[2,1.32],[2,7.31],[9.5,7.31],[9.5,1.32],[10.48,.42],[10.48,-1.08]]
+  for(const [x,z] of path)routes[key].push(local(suitePoint(i,x,0,z)))
+}
+routes.UG06.push(...[[4.16,-.96,2.37],[4.16,0,13.9],[4.16,0,15.4]].map(p=>local(hallPoint(...p))))
+routes.hungHomBayStreet=[...interchange,...hhbStreetRoute.slice(1).map(local),...bayStairs.map(local),...bayRoutes.UG06.map(local)]
 
-for(const [name,x,v,y] of [['A2',192,28.83,13.6],['A3',178.4,3.17,13.6],['B2',255,28.83,13.79]]){
-  const k=.03*Math.PI
-  const d=v>16?1:-1,bottom=16+3*d
-  const at=(z,h=9.86)=>local([x*Math.cos(k)-z*Math.sin(k),h,x*Math.sin(k)+z*Math.cos(k)])
-  routes[name]=[...routes.stationViaP,...subwayRoute.slice(0,3).map(local),...(name==='A3'?[]:[at(16)]),at(bottom+.89*d),at(bottom+5.17*d,(9.86+y)/2),at(v,y)]
+const stationPoint=(x,z,h=9.8)=>local([x*Math.cos(.03*Math.PI)-z*Math.sin(.03*Math.PI),h,z*Math.cos(.03*Math.PI)+x*Math.sin(.03*Math.PI)])
+for(const [name,x,u,z,y] of [['A2',175.2,182.88,16.84,13.6],['A3',175.03,185.05,-16.43,13.6],['B2',252.91,260.69,37.59,13.79]]){
+  const branch=name==='A3'?[[170.68,15],[170.68,z]]:name==='B2'?[[249.48,z]]:[[173.52,15],[173.52,z]]
+  const points=[...branch,[x-.19,z],[(x+u)/2,z,(9.8+y)/2],[u-.11,z,y],[u+1.31,z,y]]
+  routes[name]=[...routes.stationViaP,...subwayRoute.slice(0,name==='B2'?6:2).map(local),...points.map(a=>stationPoint(...a))]
 }

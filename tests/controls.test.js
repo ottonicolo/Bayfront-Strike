@@ -8,10 +8,10 @@ test('movement controls keep both shift and control keys while binding left opti
   assert.equal(map.resolve('ControlRight'),'ControlLeft')
   assert.equal(map.resolve('AltLeft'),'AltLeft')
   assert.equal(map.resolve('AltRight'),'')
-  map.bind('ShiftLeft','KeyQ')
+  map.bind('ShiftLeft','KeyI')
   assert.equal(map.resolve('ShiftLeft'),'')
   assert.equal(map.resolve('ShiftRight'),'')
-  assert.equal(map.resolve('KeyQ'),'ShiftLeft')
+  assert.equal(map.resolve('KeyI'),'ShiftLeft')
   map.bind('Space','ShiftRight')
   assert.equal(map.resolve('ShiftLeft'),'Space')
   assert.equal(map.resolve('ShiftRight'),'Space')
@@ -36,7 +36,15 @@ test('reserved and unknown keys never displace a binding',()=>{
   }
   assert.deepEqual(map.snapshot(),initial)
   assert.equal(map.resolve('Escape'),'Escape')
-  for(const invalid of [{...initial,Space:'KeyW'},{...initial,Space:'Escape'},{KeyW:'ArrowUp'},null]){
+  for(const invalid of [{...initial,Space:'KeyW'},{...initial,Space:'Escape'},{KeyW:undefined},null]){
     assert.deepEqual(keyMap(invalid).snapshot(),initial)
   }
+})
+test('imported partial bindings preserve unused defaults and reject collisions',()=>{
+  const map=keyMap({KeyW:'ArrowUp',KeyB:'KeyI'})
+  assert.equal(map.resolve('KeyW'),'')
+  assert.equal(map.resolve('ArrowUp'),'KeyW')
+  assert.equal(map.resolve('KeyI'),'KeyB')
+  assert.equal(map.resolve('KeyS'),'KeyS')
+  assert.deepEqual(keyMap({KeyW:'KeyS'}).snapshot(),keyMap().snapshot())
 })

@@ -187,7 +187,14 @@ function shawArcade(d,lane){
   return campusPoint(x,-8.96,9.101+2.209*Math.min(1,Math.max(0,(x+91.68)/4.1)))
 }
 function station(x,side){
-  return pDeck(x,side)
+  if(x<=154.2)return pDeck(x,side)
+  const a=Math.PI*.03
+  const u=x-154.2,r=2.023
+  const theta=Math.min(u/r,Math.PI*.5-a)
+  const along=Math.max(0,u-r*(Math.PI*.5-a))
+  return new Vector3(154.2+(r+side)*Math.sin(theta)+Math.sin(a)*along,9.8,
+    70.78-r+(r+side)*Math.cos(theta)-Math.cos(a)*along)
+
 }
 
 export function checkCampus(world,integrated=false){

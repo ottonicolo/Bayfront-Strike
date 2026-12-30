@@ -56,7 +56,7 @@ function geometry(g,summary,name,check){
 async function inspect(file){
   const errors=[],warnings=[]
   const check=(ok,why)=>{if(!ok&&errors.length<40)errors.push(why)}
-  const square=file==='UniversitySquare.glb'
+  const square=file==='Bayfront-Strike-Canopy.glb'
   const cameras=square?['square','steps','garden']:['square','garden','innovation','tower','campus']
   const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'})
   renderer.setSize(1440,900)

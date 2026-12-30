@@ -8,19 +8,15 @@ const point=(u,v,h)=>new T.Vector3(u,h,-v)
 const pi=Math.PI
 
 export function emblemPath(c){
-  c.moveTo(-.375,.192)
-  c.lineTo(-.117,.452)
-  c.bezierCurveTo(.038,.610,.279,.372,.117,.216)
-  c.lineTo(.063,.163)
-  c.lineTo(.142,.084)
-  c.lineTo(.078,.022)
-  c.lineTo(-.143,.245)
-  c.lineTo(-.08,.309)
-  c.lineTo(0,.230)
-  c.lineTo(.053,.282)
-  c.bezierCurveTo(.125,.355,.019,.460,-.053,.389)
-  c.lineTo(-.26,.181)
-  c.quadraticCurveTo(-.321,.203,-.375,.192)
+  c.moveTo(-.36,.178)
+  c.lineTo(-.045,.493)
+  c.lineTo(.21,.238)
+  c.lineTo(.137,.165)
+  c.lineTo(-.045,.34)
+  c.lineTo(-.211,.178)
+  c.lineTo(-.148,.115)
+  c.lineTo(-.221,.042)
+  c.lineTo(-.36,.178)
   return c
 }
 
@@ -212,7 +208,7 @@ export function gate(scene,solid,maps){
   }
   for(const h of [5.82,8.64])box(3.68,-28.264,h,3.84,.015,.012,0x988875)
   logo(3.65,-28.267,7.83,1.48,0xb80634)
-  sign(['THE HONG KONG','POLYTECHNIC UNIVERSITY','香港理工大學'],3.66,-28.263,6.43,2.27,.64)
+  sign(['BAYFRONT','STRIKE','ARENA'],3.66,-28.263,6.43,2.27,.64)
   for(const v of [-25.16,-13.03])box(4.54,v,6.14,.97,1.39,5.12,0xdac8ae,'red',true)
   box(4.54,-19.15,9.39,.77,13.65,1.58,portal,'red',true)
   for(let i=0;i<6;i++){
@@ -315,7 +311,7 @@ export function gate(scene,solid,maps){
   logo(0,8.2,14.83,5.9,0xbb032f,'down')
   box(-.02,-12.036,10.88,18.45,.23,.96,0x514841,'rail',true)
   logo(-6.57,-12.191,10.87,.65,0xfff9eb)
-  sign(['THE   HONG   KONG   POLYTECHNIC   UNIVERSITY    香港理工大學'],.63,-12.153,10.86,13.18,.81,true)
+  sign(['B A Y F R O N T     S T R I K E     /     A R E N A S'],.63,-12.153,10.86,13.18,.81,true)
   for(const side of [-1,1]){
     box(side*8.21,-12,10.61,2.35,.42,1.7,portal,'red',true)
     for(let k=0;k<3;k++){

@@ -1,77 +1,43 @@
-<h1 align="center">
-  <img src="site/icon.svg" width="34" height="34" alt="" align="absmiddle">&nbsp; OpenPolyU 3D
-</h1>
+<h1 align="center"><img src="site/icon.svg" width="34" height="34" align="absmiddle" alt=""> &nbsp;Bayfront Strike</h1>
+<p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <a href="README.zh-Hans.md">简体中文</a> &nbsp;·&nbsp; <b>繁體中文</b></p>
 
-<p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <a href="README.zh-Hans.md">简体中文</a> &nbsp;·&nbsp; <strong>繁體中文</strong></p>
-
-<p align="center">香港理工大學紅磡校園 · 第一身漫遊</p>
+<p align="center">單人第一人稱射擊遊戲。與四名電腦隊友並肩作戰，在三座濱海場地迎戰五名對手。</p>
+<p align="center"><a href="https://ottonicolo.github.io/Bayfront-Strike/?lang=zh-Hant"><img src="docs/readme/play-zh-Hant.svg" alt="線上玩" height="42"></a> &nbsp; <a href="https://github.com/ottonicolo/Bayfront-Strike/releases/latest/download/Bayfront-Strike.zip"><img src="docs/readme/download-zh-Hant.svg" alt="下載離線版" height="42"></a></p>
 
 <p align="center">
-  <a href="https://ottonicolo.github.io/OpenPolyU-3D/?lang=zh-Hant"><img src="docs/readme/visit-zh-Hant.svg" alt="進入校園" height="40"></a>&nbsp;
-  <a href="https://github.com/ottonicolo/OpenPolyU-3D/releases/tag/v0.2.4"><img src="docs/readme/models-zh-Hant.svg" alt="下載模型" height="40"></a>
+  <a href="https://ottonicolo.github.io/Bayfront-Strike/?lang=zh-Hant"><img width="100%" src="docs/readme/lobby.webp" alt="遊戲主選單"></a>
 </p>
-
 <p align="center">
-  <a href="https://ottonicolo.github.io/OpenPolyU-3D/?lang=zh-Hant"><img src="site/square.jpg" width="100%" alt="大學廣場與鐘樓"></a><br>
-  <a href="docs/readme/courtyard.jpg"><img src="docs/readme/courtyard.jpg" width="32%" alt="玻璃天幕下的庭院"></a>
-  <a href="docs/readme/innovation.jpg"><img src="docs/readme/innovation.jpg" width="32%" alt="賽馬會創新樓入口"></a>
-  <a href="docs/readme/library.jpg"><img src="docs/readme/library.jpg" width="32%" alt="圖書館大堂"></a>
+  <a href="https://ottonicolo.github.io/Bayfront-Strike/?arena=canopy&amp;lang=zh-Hant"><img width="32%" src="docs/readme/canopy.webp" alt="林蔭廣場"></a> <a href="https://ottonicolo.github.io/Bayfront-Strike/?arena=switchyard&amp;lang=zh-Hant"><img width="32%" src="docs/readme/switchyard.webp" alt="轉運站"></a> <a href="https://ottonicolo.github.io/Bayfront-Strike/?arena=highrise&amp;lang=zh-Hant"><img width="32%" src="docs/readme/highrise.webp" alt="雲頂平台"></a>
 </p>
 
-<p align="center"><a href="https://ottonicolo.github.io/OpenPolyU-3D/?start=station&amp;lang=zh-Hant">紅磡站</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/OpenPolyU-3D/?start=hhb&amp;lang=zh-Hant">紅磡灣校園</a></p>
+## 開始
 
-## 開始漫遊
+[開啟遊戲](https://ottonicolo.github.io/Bayfront-Strike/?lang=zh-Hant)，選擇場地和難度，再按**開始**。網頁版只保留這次遊戲的進度，重新整理後從頭開始。使用觸控螢幕時，左手移動，右手滑動轉向。
 
-在支援 WebGL 2 的瀏覽器[開啟校園](https://ottonicolo.github.io/OpenPolyU-3D/?lang=zh-Hant)，按「進入」。從大學廣場鐘樓出發，沿有蓋行人天橋步行，或連按兩次空白鍵飛越紅磚樓群。按 **M** 俯瞰校園與維多利亞港，再按一次返回原位。
+- **[攻防](https://ottonicolo.github.io/Bayfront-Strike/?mode=relay&lang=zh-Hant)** · 進攻方在 A 或 B 按住 **E** 連接終端，守住終端 25 秒以完成上傳。防守方可按住 **E** 中斷連線。每回合交換攻守，先贏 4 回合獲勝。
+- **[團戰](https://ottonicolo.github.io/Bayfront-Strike/?mode=clash&lang=zh-Hant)** · 自動重生，先擊破 30 名對手獲勝。時間結束時如雙方平手，則進入決勝時刻。
+- **[靶場](https://ottonicolo.github.io/Bayfront-Strike/?mode=range&lang=zh-Hant)** · 60 秒內挑戰移動靶，備彈不限。
 
-使用手機或平板電腦時，用左側搖桿移動，在右側滑動轉向。輕觸 **↑** 跳躍，連按兩次切換飛行，按住 **↑** 或 **↓** 調整高度。
+## 離線版
 
-從主校園走到天橋盡頭，在 A1 左轉。沿站內公共通道的 **B1** 指示牌前行，出站後跟着 **HHB** 標誌走到校園入口。[路線依據](docs/station.md)
+[下載 ZIP](https://github.com/ottonicolo/Bayfront-Strike/releases/latest/download/Bayfront-Strike.zip)。Windows 按右鍵選擇**全部解壓縮**，macOS 按兩下解壓。保留同一目錄下的 **data** 資料夾，使用支援 WebGL 2 的 Chrome 或 Edge 開啟 **Start.html** 或 **开始.html**。兩個入口共用存檔。
 
-### 電腦操作
+遊戲進度、戰績和設定會自動儲存在目前的瀏覽器內。移動資料夾、更換瀏覽器或清除瀏覽資料前，請先前往**戰績 → 匯出存檔**。在新位置選擇**匯入存檔**，開啟備份的 JSON 檔案即可繼續。使用私人瀏覽或瀏覽器限制儲存時，請在關閉前匯出。
+
+## 按鍵
 
 | 操作 | 預設按鍵 |
 | --- | --- |
-| 移動及轉向 | `W` `A` `S` `D` 移動，滑鼠轉向 |
-| 疾跑 | 連按兩次 `W`，或在移動時按住 `Ctrl` |
-| 跳躍及潛行 | 按 `空白鍵` 跳躍，按住 `Shift` 潛行 |
-| 開啟或取消飛行 | 連按兩次 `空白鍵` |
-| 上升及下降 | 飛行時按住 `空白鍵` 上升，按住 `Shift` 下降 |
-| 俯瞰及返回廣場 | `M` 切換俯瞰，`R` 返回廣場 |
-| 釋放滑鼠 | 按住左 `Alt` 或 `Option` 暫時釋放，`Esc` 暫停 |
-| 更改按鍵 | `H` 開啟「按鍵」 |
-| 全螢幕及幀率 | `F` 切換全螢幕，`F3` 顯示幀率 |
+| 移動、衝刺、蹲下、跳躍 | **W A S D** · **Shift** · **Ctrl** · **空白鍵** |
+| 轉向、開火、瞄準 | 移動滑鼠 · 左鍵 · 按住右鍵 |
+| 裝備、略過準備、操作終端 | **B** · **空白鍵** · 按住 **E** |
+| 換彈、切換武器、主武器、副武器 | **R** · **Q** 或滾輪 · **1** · **2** |
+| 計分板、暫停、暫時釋放滑鼠 | 按住 **Tab** · **Esc** · 按住左 **Alt** 或 **Option** |
+| 設定、全螢幕、幀率 | **H** · **F** · **F3** |
 
-按一下鍵帽，再按新鍵。瀏覽器會儲存這個網站的設定。若滑鼠移到螢幕邊緣，可再按一下畫面要求鎖定滑鼠。
+按 **H** 可調整按鍵、靈敏度、視野和解像度。瀏覽器限制滑鼠鎖定時，可拖曳轉向。
 
-## 下載模型
+[建置與執行](docs/development.md) · [測試](docs/verification.md) · [版本下載](https://github.com/ottonicolo/Bayfront-Strike/releases) · [鳴謝與資料來源](site/NOTICE.txt)
 
-每個檔案均為以米為單位的靜態 glTF 2.0 場景，內嵌紋理。網頁版另提供即時移動、碰撞及光照效果。
-
-紅磡站公共通道及紅磡灣校園路線可在網頁版體驗。下列模型保留上一版主校園場景。
-
-| 檔案 · v0.2.4 | 內容 |
-| --- | --- |
-| [HungHom-HD.glb](https://github.com/ottonicolo/OpenPolyU-3D/releases/download/v0.2.4/HungHom-HD.glb) · 236 MiB | 校園及周邊街道，部分表面附有法線及遮蔽貼圖。 |
-| [HungHom.glb](https://github.com/ottonicolo/OpenPolyU-3D/releases/download/v0.2.4/HungHom.glb) · 98 MiB | 輕量版校園模型，檢視器需支援 `KHR_mesh_quantization` 和 `KHR_texture_transform`。 |
-| [UniversitySquare.glb](https://github.com/ottonicolo/OpenPolyU-3D/releases/download/v0.2.4/UniversitySquare.glb) · 34 MiB | 可獨立編輯的大學廣場。兩份校園模型均已包含廣場。 |
-
-請隨模型保留[來源及權屬說明](site/NOTICE.txt)和[字型授權條款](site/FONT.txt)。校驗值見[發佈頁](https://github.com/ottonicolo/OpenPolyU-3D/releases/tag/v0.2.4)，座標換算見[開發指南](docs/readme/development.zh-Hant.md)。
-
-## 本機執行
-
-在專案根目錄以 Python 3 啟動伺服器。
-
-```sh
-python3 tools/serve.py 47836
-```
-
-開啟[本機校園](http://127.0.0.1:47836/?lang=zh-Hant)。在終端機按 `Ctrl` + `C` 停止服務。macOS 亦可連按兩下「打开校园.command」。
-
-[建置及測試](docs/readme/development.zh-Hant.md) · [Mac 應用程式](docs/readme/development.zh-Hant.md#mac-應用程式) · [建模說明](docs/readme/development.zh-Hant.md#漫遊範圍)
-
-## 來源及署名
-
-本項目獨立製作，主要呈現校園外景及部分大堂。局部細節為近似復原。實際出行請參閱[校方地圖](https://www.polyu.edu.hk/campus-map/pdf/CampusMap.pdf)及現場指示。
-
-三維地圖、建築物及道路資料由香港特別行政區政府地政總署經 [CSDI 空間數據共享平台](https://portal.csdi.gov.hk/csdi-webpage/metadata/landsd_rcd_1671676915450_88604/html)及 [Open3Dhk](https://3d.map.gov.hk/mapviewer/app/download-api/) 提供。政府及相關機構保留資料和所有副本的知識產權。分發時請保留署名，並遵守[平台條款](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC)。
+遊戲採用 [Three.js](https://github.com/mrdoob/three.js) 和 [Yuka](https://github.com/Mugen87/yuka)。三座競技場均屬虛構，周邊城市景觀改編自香港地政總署的資料。詳見[資料聲明](site/NOTICE.txt)和 [CSDI 使用條款](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC)。

@@ -66,8 +66,8 @@ function emblem(d,core){
   m.receiveShadow=m.castShadow=true
   d.buildings.add(m)
   for(const g of parts)g.dispose()
-  Array.from('香港理工大學').forEach((t,i)=>enamel(d,core,a,t,1.024,.883,37.103-i*1.056))
-  const lines=[['THE',2.355],['HONG KONG',6.481],['POLYTECHNIC',6.915],['UNIVERSITY',6.693]]
+  Array.from('STRIKE').forEach((t,i)=>enamel(d,core,a,t,1.024,.883,37.103-i*1.056))
+  const lines=[['THE',2.355],['BAYFRONT',6.481],['STRIKE',4.915],['LEAGUE',4.693]]
   lines.forEach(([text,w],i)=>enamel(d,core,a,text,w,.896,29.915-i*1.149,'#f4f3e9',29))
 }
 

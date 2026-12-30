@@ -1,4 +1,5 @@
 import {Matrix4,Vector3,Box3,Frustum} from 'three'
+import {arenaScreen} from './arena-screen.js'
 
 const walls=[
   [2,26,-14,17,18.85,60.9],[2,15.2,-13,15.4,18.8,61.4],[2,9.32,-11.73,13.92,12.48,18.17],[2,-10,-15,18,34.2,76],
@@ -136,9 +137,11 @@ export function visibility(scene,camera){
       if(parts)o.geometry.setDrawRange(0,Infinity)
     }
   }
+  let screen=null
+  reset.setArena=layout=>{screen=layout?arenaScreen(layout,basis,scene):null}
   let n=0,inside=false,door=false
   const lo=new Vector3(),hi=new Vector3()
-  const visible=b=>clipped(b,frustum,lo,hi)&&(!inside||throughDoor(lo,hi,position,door))&&!covered(lo,hi,planes,n)
+  const visible=b=>clipped(b,frustum,lo,hi)&&(!inside||throughDoor(lo,hi,position,door))&&!covered(lo,hi,planes,n)&&!screen?.hides(lo,hi)
   scene.onBeforeRender=(renderer,scene,eye)=>{
     if(eye!==camera)return reset()
     position.setFromMatrixPosition(eye.matrixWorld).applyMatrix4(inverse)
@@ -147,6 +150,7 @@ export function visibility(scene,camera){
     inside=foyer.containsPoint(position)
     door=inside&&frustum.intersectsBox(opening)
     n=shade(position,planes)
+    screen?.prepare(position)
     for(const {box,o,reach,parts,count} of items){
       o.visible=(!reach||box.distanceToPoint(position)<reach)&&visible(box)
       if(!o.visible||!parts)continue

@@ -1,6 +1,6 @@
 import {Scene,Group} from 'three'
 import {maps,prepareMaps} from '../src/maps.js'
-import {assemble} from '../src/assembly.js'
+import {assemble} from '../tools/scenery.js'
 import {World} from '../src/physics.js'
 import {checkCampus} from './stairs-check.js'
 

@@ -1,4 +1,4 @@
-import argparse,gzip,hashlib,io,json,struct,zlib
+import argparse,re,gzip,hashlib,io,json,struct,zlib
 from pathlib import Path
 from collections import Counter
 from PIL import Image
@@ -67,7 +67,7 @@ for p in (root/'site/materials').glob('*.webp'):
                 assert im.size==source.size and im.mode==source.mode,p.name
 assert len(maps)>=26
 if sources.exists():assert set(maps)=={p.stem for p in (sources/'materials').glob('*.png')}
-for name in ['contact','ambient','relief','foyer','counter','tower']:
+for name in ['contact','ambient','relief','foyer','counter','tower','bay','bay-floor']:
     with gzip.open(root/'site/lighting'/(name+'.bin')) as f:
         assert len(f.read())>0,name
 
@@ -88,6 +88,7 @@ def archive(name,quality):
     p=assets/name
     d,raw=readglb(p)
     extra=d['asset']['extras']
+    assert d['nodes'][0]['name']=='Bayfront Strike'
     assert extra['quality']==quality and extra['units']=='metres',name
     assert len(d['scenes'])==1 and d['scene']==0,name
     names={n.get('name') for n in d['nodes']}
@@ -114,24 +115,25 @@ def archive(name,quality):
     print(name,len(d['meshes']),'meshes',extra['triangles'],'triangles',len(images),'images')
     return d,images
 
-square,_=archive('UniversitySquare.glb','square')
-asset,images=archive('HungHom.glb','preview')
-assert len(asset['meshes'])>len(square['meshes'])
-if (assets/'HungHom-HD.glb').exists():
-    hd,detail=archive('HungHom-HD.glb','detail')
-    assert [(n.get('name'),n.get('mesh'),n.get('children')) for n in hd['nodes']]==[(n.get('name'),n.get('mesh'),n.get('children')) for n in asset['nodes']]
-    assert set(images)<=set(detail)
-    assert abs(hd['asset']['extras']['triangles']-asset['asset']['extras']['triangles'])<hd['asset']['extras']['triangles']*.001
+if args.assets!=(root/'assets') or any(assets.glob('*.glb')):
+    square,_=archive('Bayfront-Strike-Canopy.glb','square')
+    asset,images=archive('Bayfront-Strike-City.glb','preview')
+    assert len(asset['meshes'])>len(square['meshes'])
+    if (assets/'Bayfront-Strike-City-HD.glb').exists():
+        hd,detail=archive('Bayfront-Strike-City-HD.glb','detail')
+        assert [(n.get('name'),n.get('mesh'),n.get('children')) for n in hd['nodes']]==[(n.get('name'),n.get('mesh'),n.get('children')) for n in asset['nodes']]
+        assert set(images)<=set(detail)
+        assert abs(hd['asset']['extras']['triangles']-asset['asset']['extras']['triangles'])<hd['asset']['extras']['triangles']*.001
 for path in (root/'src',root/'site',root/'tools',root/'tests'):
     for file in path.rglob('*'):
         if file.suffix in ('.css','.html','.js','.svg','.txt','.py','.cjs','.json'):
             data=file.read_text()
-            assert '/Users/' not in data.replace("'/Users/'", ''),file.name
+            assert not re.search(r'/(?:Users|home)/[A-Za-z\d][^/\s]+/',data),file.name
             if file.suffix=='.html':assert 'name="generator"' not in data
 print('Verified',dict(Counter(r['id'][0] for r in records)),len(maps),'materials')
 if args.manifest:
     with (root/'docs/SHA256SUMS').open('w') as output:
-        for sub in ['site','assets']:
+        for sub in ['site']:
             for f in sorted((root/sub).rglob('*')):
                 if f.is_file() and not f.name.startswith('.'):
                     output.write(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+str(f.relative_to(root))+'\n')

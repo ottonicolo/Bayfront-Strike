@@ -1,51 +1,114 @@
+import json
+import plistlib
+import subprocess
+import tempfile
 from pathlib import Path
-import tempfile,subprocess,plistlib,json,shutil
 
-mac=Path(__file__).resolve().parent
-root=mac.parents[1]
-version=json.loads((root/'package.json').read_text())['version']
-def run(*args):
-    subprocess.run(args,cwd=root,check=True)
 
-with tempfile.TemporaryDirectory() as temp:
-    app=Path(temp)/'OpenPolyU 3D.app'
-    files=app/'Contents'
-    exe=files/'MacOS'/'OpenPolyU'
-    exe.parent.mkdir(parents=True)
-    (files/'Resources').mkdir()
-    icons=Path(temp)/'Campus.iconset'
+ROOT = Path(__file__).resolve().parents[2]
+TITLE = 'Bayfront Strike'
+BUNDLE = 'io.github.ottonicolo.bayfront-strike'
+EXECUTABLE = 'BayfrontStrike'
+OFFICIAL = 'https://ottonicolo.github.io/Bayfront-Strike/'
+MINIMUM = '12.0'
+ARCHS = ('arm64', 'x86_64')
+
+
+def run(*command):
+    subprocess.run(command, cwd=ROOT, check=True)
+
+
+def make_icon(tmp, resources):
+    icons = tmp / 'Bayfront.iconset'
     icons.mkdir()
-    run('node','-e',"""
+    run('node', '-e', """
 const sharp=require('sharp')
-const dest=process.argv[1]
+const path=require('node:path')
+const jobs=[]
 for(const n of [16,32,128,256,512]){
-    for(const scale of [1,2]){
-        const file=dest+'/icon_'+n+'x'+n+(scale===2?'@2x':'')+'.png'
-        sharp('site/icon.svg',{density:1800}).resize(n*scale).png().toFile(file).catch(err=>{console.error(err);process.exitCode=1})
-    }
+  for(const scale of [1,2]){
+    const file='icon_'+n+'x'+n+(scale===2?'@2x':'')+'.png'
+    jobs.push(sharp('site/icon.svg',{density:1200}).resize(n*scale).png().toFile(path.join(process.argv[1],file)))
+  }
 }
-""",str(icons))
-    run('iconutil','-c','icns',icons,'-o',files/'Resources'/'Campus.icns')
-    data=dict(CFBundleName='OpenPolyU 3D',CFBundleIdentifier='org.openpolyu.campus',CFBundleExecutable='OpenPolyU',
-        CFBundleInfoDictionaryVersion='6.0',CFBundleIconFile='Campus.icns',CFBundlePackageType='APPL',
-        CFBundleVersion=version,CFBundleShortVersionString=version,LSMinimumSystemVersion='14.0',
-        NSHighResolutionCapable=True,NSPrincipalClass='NSApplication',CFBundleDevelopmentRegion='zh-Hans',
-        NSAppTransportSecurity={'NSAllowsLocalNetworking':True})
-    (files/'Info.plist').write_bytes(plistlib.dumps(data))
-    run('xcrun','swiftc','-swift-version','6','-O','-target','arm64-apple-macos14.0',mac/'main.swift',mac/'CampusWindow.swift','-o',exe)
-    run('strip','-S','-x',exe)
-    run('codesign','--force','--sign','-','--timestamp=none',app)
-    run('codesign','--verify','--strict',app)
-    target=root/app.name
+Promise.all(jobs).catch(error=>{console.error(error);process.exitCode=1})
+""", icons)
+    run('iconutil', '-c', 'icns', icons, '-o', resources / 'Bayfront.icns')
+
+
+def build(tmp):
+    app = tmp / (TITLE + '.app')
+    contents = app / 'Contents'
+    binary = contents / 'MacOS' / EXECUTABLE
+    binary.parent.mkdir(parents=True)
+    resources = contents / 'Resources'
+    resources.mkdir()
+    make_icon(tmp, resources)
+    version = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))['version']
+    info = dict(CFBundleName=TITLE, CFBundleDisplayName=TITLE, CFBundleIdentifier=BUNDLE,
+                CFBundleExecutable=EXECUTABLE, CFBundleInfoDictionaryVersion='6.0',
+                CFBundleIconFile='Bayfront.icns', CFBundlePackageType='APPL',
+                CFBundleVersion=version, CFBundleShortVersionString=version,
+                CFBundleDevelopmentRegion='en', LSMinimumSystemVersion=MINIMUM,
+                LSApplicationCategoryType='public.app-category.games', LSUIElement=True)
+    (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
+    for arch in ARCHS:
+        run('xcrun', '--sdk', 'macosx', 'swiftc', '-swift-version', '6', '-Osize',
+            '-target', f'{arch}-apple-macos{MINIMUM}', '-module-name', EXECUTABLE,
+            '-file-prefix-map', f'{ROOT}=.', '-debug-prefix-map', f'{ROOT}=.',
+            '-Xlinker', '-no_adhoc_codesign', 'tools/mac/main.swift', '-o', tmp / arch)
+        run('strip', '-S', '-x', tmp / arch)
+    run('lipo', '-create', *(tmp / arch for arch in ARCHS), '-output', binary)
+    run('codesign', '--force', '--sign', '-', '--timestamp=none', app)
+    return app
+
+
+def verify(app):
+    binary = app / 'Contents' / 'MacOS' / EXECUTABLE
+    found = subprocess.check_output(['lipo', '-archs', binary], text=True).split()
+    if set(found) != set(ARCHS):
+        raise ValueError(f'Unexpected architectures {found}')
+    run('codesign', '--verify', '--all-architectures', '--strict', app)
+    if b'/Users/' in binary.read_bytes():
+        raise ValueError('Unexpected build path in executable')
+    entry = app.parent / 'release' / TITLE / 'Start.html'
+    expected = entry.as_uri() if entry.is_file() else OFFICIAL
+    for flag in ('--check-only', '--check-entry'):
+        result = subprocess.check_output([binary, flag], text=True, cwd=ROOT).strip()
+        if result != expected:
+            raise RuntimeError(f'{flag} returned an unexpected entry')
+
+
+def main():
+    target = ROOT / (TITLE + '.app')
+    if target.is_symlink():
+        raise FileExistsError(target.name)
     if target.exists():
-        previous=plistlib.loads((target/'Contents/Info.plist').read_bytes())
-        if previous['CFBundleIdentifier']!=data['CFBundleIdentifier']:raise FileExistsError(target)
-        shutil.move(target,Path(temp)/'old.app')
-    try:
-        shutil.copytree(app,target)
-        run('codesign','--verify','--strict',target)
-        run(target/'Contents'/'MacOS'/'OpenPolyU','--check-server')
-    except BaseException:
-        if target.exists():shutil.rmtree(target)
-        if (Path(temp)/'old.app').exists():shutil.move(Path(temp)/'old.app',target)
-        raise
+        current = plistlib.loads((target / 'Contents' / 'Info.plist').read_bytes())
+        if current.get('CFBundleIdentifier') != BUNDLE:
+            raise FileExistsError(target.name)
+    with tempfile.TemporaryDirectory(prefix='.launcher-', dir=ROOT) as work:
+        tmp = Path(work)
+        app = build(tmp)
+        verify(app)
+        local = tmp / 'release' / TITLE / 'Start.html'
+        local.parent.mkdir(parents=True)
+        local.write_text('<!doctype html><title>Bayfront Strike</title>', encoding='utf-8')
+        verify(app)
+        old = tmp / 'previous.app'
+        if target.exists():
+            target.rename(old)
+        try:
+            app.rename(target)
+            verify(target)
+        except BaseException:
+            if target.exists():
+                target.rename(app)
+            if old.exists():
+                old.rename(target)
+            raise
+    print(f'{target.name}  universal2  signature and both entry points verified')
+
+
+if __name__ == '__main__':
+    main()

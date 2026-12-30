@@ -1,4 +1,4 @@
-import {lettering,signGroup} from './lettering.js'
+import {lettering} from './lettering.js'
 import * as T from 'three'
 import {environment} from './maps.js'
 
@@ -237,9 +237,6 @@ function station(scene,campus,maps,probe,active){
   pier(209.52,17.61,118.33,61.12,8.48,151.21,0xbcb3aa)
   }
   pier(210.9,11.57,118.33,57.72,3.65,151.11,0x475c65)
-  pier(178.37,9.5,118.33,7.72,.72,151.2,0xebdaca)
-  pier(178.45,13.24,118.33,7.72,.5,151.2,0xb6b9b7)
-  for(const v of [193.57])pier(178.4,11.37,v,7.66,3.25,.56,0x9c9c90)
   for(let j=0;j<19;j++){
     const v=43.95+j*8.26
     if(Math.abs(v-54)>4.25){
@@ -258,15 +255,11 @@ function station(scene,campus,maps,probe,active){
       bar(u,9.27,v,5.14,.37,.73,zinc)
     }
   }
-  for(let i=0;i<91;i++){
+  if(!apron)for(let i=0;i<91;i++){
     const v=43.86+1.64*i
-    frame(182.03,11.51,v,.15,3.29,1.58,0x35505d)
-    supports.block(181.94,11.47,v+.8,.11,3.21,.063,zinc)
-    supports.block(181.9,10.81,v,.1,.115,1.63,0xccb855)
-    if(!apron)bar(178.97,17.12,v,.43,4.48,1.59,ink)
-    if(!apron)bar(178.61,17.12,v,.26,4.5,.09,zinc)
-    if(i%2===0)bar(178.48,12.93,v,4.87,.063,.16,ivory)
-    if(!apron&&i%5===0)bar(178.61,17.12,v,.57,4.65,.28,pearl)
+    bar(178.97,17.12,v,.43,4.48,1.59,ink)
+    bar(178.61,17.12,v,.26,4.5,.09,zinc)
+    if(i%5===0)bar(178.61,17.12,v,.57,4.65,.28,pearl)
   }
   if(!apron)for(const h of [15.3,15.68,16.06,16.44,16.82,17.2,17.58,17.96,18.34,18.72,19.1]){
     bar(178.63,h,118.32,.24,.093,150.97,rib)
@@ -316,20 +309,6 @@ function station(scene,campus,maps,probe,active){
     for(let j=0;j<25;j++)bar(241.01+1.83*j,19.19,v,.119,10.82,.33,zinc)
     for(const h of [14.04,16.47,18.72,22.3,24.46])bar(263.51,h,v,47.8,.23,.4,zinc)
   }
-  for(const [a,b] of [[43,51.89],[57.37,193.72]]){
-    for(const h of [10.03,10.49,11.02])supports.block(174.89,h,(a+b)*.5,.077,.084,b-a,zinc)
-    const count=Math.ceil((b-a)/1.85)
-    for(let i=0;i<=count;i++)supports.block(174.89,10.43,a+(b-a)*i/count,.08,1.15,.078,zinc)
-  }
-  for(const v of [51.64,53.29,54.93,56.57]){
-    supports.block(181.917,10.93,v,.079,2.15,.098,pearl)
-    supports.block(181.914,10.01,v-.81,.079,.202,1.53,rib)
-    for(const side of [-.18,.18]){
-      supports.block(181.817,10.93,v+side,.041,.65,.043,pearl)
-      for(const y of [10.646,11.214])bar(181.884,y,v+side,.144,.032,.036,pearl)
-    }
-  }
-  supports.block(181.861,12.28,53.91,.2,.97,5.84,ink)
   if(!apron)for(let i=0;i<20;i++){
     const v=43.16+7.884*i
     bar(287.9,11.35,v,.18,3.74,.42,rib)
@@ -340,61 +319,7 @@ function station(scene,campus,maps,probe,active){
   podium.mount(shell,'Hung Hom / podium',maps.concrete)
   supports.mount(shell,'Hung Hom / supports')
   trim.mount(group,'Hung Hom / cladding')
-  facing(panes.mount(shell,'Hung Hom / bays').material,5,maps,probe,active)
-  const deck=bundle(),arch=bundle(),lights=bundle(),edge=bundle()
-  deck.block(160.151,9.515,70.78,17.93,.68,5.5,0xe5d8ce)
-  arch.block(160.22,12.36,70.78,17.97,.315,5.83,0xcccebd)
-  for(const sign of [-1,1]){
-    const z=70.78+sign*2.63
-    edge.block(160.22,10.02,z,17.94,.33,.16,zinc)
-    for(const h of [10.32,10.71,11.04])edge.block(160.22,h,z,17.94,.056,.068,pearl)
-    for(let j=0;j<11;j++){
-      const x=151.59+1.62*j
-      edge.block(x,10.45,z,.078,1.23,.085,zinc)
-      if(j%2===0){
-        edge.block(x,11.08,z,.17,2.39,.17,zinc)
-        lights.block(x,12.16,70.78+sign,1.28,.045,.123,0xffeed6)
-      }
-    }
-    for(let j=0;j<93;j++)arch.block(151.42+j*.19,10.58,z,.025,.97,.031,rib)
-    arch.block(160.15,12.37,z+.21*sign,17.98,.446,.31,0x678775)
-  }
-  for(let i=0;i<=28;i++)arch.block(151.45+i*.615,9.857,70.78,.009,.008,5.18,0x878684)
-  for(let i=-4;i<=4;i++)arch.block(160.12,9.857,70.78+i*.577,17.65,.008,.009,0x898783)
-  for(let i=0;i<6;i++){
-    arch.block(160.12,9.864,70.635+i*.058,17.65,.017,.035,0xc9aa57)
-  }
-  for(let i=0;i<6;i++){
-    arch.block(171.94,9.869,70.635+.058*i,6.02,.017,.035,0xc9aa57)
-  }
-  deck.mount(campus,'Hung Hom / link',maps.stone)
-  edge.mount(campus,'Hung Hom / railing')
-  const bulbs=lights.mount(scene,'Hung Hom / lamps')
-  bulbs.material.emissive.setHex(0xfff5df)
-  for(let i=0;i<16;i++){
-    arch.block(151.52+i*1.1,12.196,70.78,.045,.054,5.47,0x878d8d)
-  }
-  arch.mount(scene,'Hung Hom / canopy')
-  signboard(group,shell)
-}
-function signboard(parent,shell){
-  const sign=new T.Group()
-  sign.name='Hung Hom · station sign'
-  const panel=bundle()
-  panel.block(0,0,0,5.72,.894,.079,0x183047)
-  panel.block(-2.766,0,.051,.179,.895,.028,0xba2640)
-  panel.block(0,.446,.013,5.74,.025,.091,0x87939b)
-  panel.block(0,-.446,.013,5.74,.025,.091,0x87939b)
-  const plate=panel.mount(shell,'Hung Hom · enamel')
-  for(const [text,x,w,h] of [['紅磡',-1.905,1.131,.518],['Hung Hom',.618,3.598,.491]]){
-    lettering(sign,text,w,h,(u,v,r)=>new T.Vector3(x+u,v,.04+r),0xffffff,0,.006)
-  }
-  signGroup(sign)
-  sign.rotation.y=-Math.PI/2
-  sign.position.set(181.724,12.28,53.91)
-  plate.rotation.copy(sign.rotation)
-  plate.position.copy(sign.position)
-  parent.add(sign)
+  if(!apron)facing(panes.mount(shell,'Hung Hom / bays').material,5,maps,probe,active)
 }
 
 export function perimeter(scene,campus,maps){

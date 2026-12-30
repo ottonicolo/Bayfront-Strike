@@ -16,7 +16,7 @@ export function checkStation(world,visible){
         const actor=new Motion()
         actor.flying=mode==='fly'
         actor.grounded=!actor.flying
-        const feet=u.clone().multiplyScalar(179.49).addScaledVector(v,z-offset).setY(actor.flying?10.15:9.86)
+        const feet=u.clone().multiplyScalar(163.18).addScaledVector(v,z-offset).setY(actor.flying?10.1:9.8)
         actor.press('KeyW',0)
         if(mode==='crouch')actor.press('ShiftLeft',0)
         if(mode==='sprint'||actor.flying)actor.press('ControlLeft',0)
@@ -30,7 +30,7 @@ export function checkStation(world,visible){
           }
         }
         const position=feet.dot(u)
-        if(position<181.44||position>181.67)failed.push({issue:'station doors',z,mode,offset,position})
+        if(position<165.26||position>165.49)failed.push({issue:'station entrance wall',z,mode,offset,position})
       }
     }
   }

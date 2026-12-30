@@ -1,4 +1,5 @@
 import {streetTrees} from './street-trees.js'
+import {payload} from './payload.js'
 import {station,stationProfiles,yardFinish,terminusFinish} from './station.js'
 import {riverfront,shoreMap} from './shore.js'
 import * as T from 'three'
@@ -214,7 +215,7 @@ function district(data,campus,maps){
 export async function streets(scene,campus,maps){
   const r=await fetch('district.bin')
   if(!r.ok)throw Error('District '+r.status)
-  const heights=district(await r.arrayBuffer(),campus,maps)
+  const heights=district(await payload(r),campus,maps)
   streetscape(scene,campus,maps,heights)
 }
 

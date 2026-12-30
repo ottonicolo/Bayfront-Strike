@@ -200,7 +200,7 @@ class Asset{
     this.square=kind==='square'
     this.kind=kind
     this.data=data
-    this.nodes=[{name:'OpenPolyU 3D',children:[]}]
+    this.nodes=[{name:'Bayfront Strike',children:[]}]
     this.meshes=[]
     this.materials=[]
     this.textures=[]
@@ -441,7 +441,7 @@ class Asset{
         if(!primitives&&m.detail){
           const sections=metricSurfaces(n,g,m.detail)
           primitives=sections.map(p=>{
-            const material=this.material({name:'Campus · '+p.name,color:meters[p.name],rough:.915,metal:0,opacity:1,double:true},p.name)
+            const material=this.material({name:'Bayfront · '+p.name,color:meters[p.name],rough:.915,metal:0,opacity:1,double:true},p.name)
             return this.primitive(p,material,true,basis)
           })
         }else if(!primitives){
@@ -485,7 +485,7 @@ class Asset{
   serialize(){
     const copyright='3D Visualisation Map, Buildings and Terrain: Lands Department, The Government of the Hong Kong SAR, CSDI Portal / Open3Dhk. Source rights retained by the Government and relevant organisations.'
     const extras={origin:[836560,818350,0],horizontalCRS:'EPSG:2326',elevation:'HKPD',axis:'east, up, south',units:'metres',terms:'https://portal.csdi.gov.hk/csdi-webpage/doc/TNC',quality:this.kind,triangles:this.faces}
-    const doc={asset:{version:'2.0',copyright,extras},scene:0,scenes:[{name:this.square?'University Square':'Hung Hom',nodes:[0]}],buffers:[{byteLength:this.length}]}
+    const doc={asset:{version:'2.0',copyright,extras},scene:0,scenes:[{name:this.square?'Bayfront Strike · Canopy':'Bayfront Strike · City',nodes:[0]}],buffers:[{byteLength:this.length}]}
     const used=new Map(),chosen=[]
     for(const mesh of this.meshes)for(const part of mesh.primitives){
       if(!used.has(part.material))used.set(part.material,chosen.push(this.materials[part.material])-1)

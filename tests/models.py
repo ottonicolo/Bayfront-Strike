@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 root=Path(__file__).resolve().parents[1]
-files=('UniversitySquare.glb','HungHom.glb','HungHom-HD.glb')
+files=('Bayfront-Strike-Canopy.glb','Bayfront-Strike-City.glb','Bayfront-Strike-City-HD.glb')
 parser=argparse.ArgumentParser()
 parser.add_argument('--output',type=Path,default=root/'test-output/models')
 parser.add_argument('--assets',type=Path,default=root/'assets')
@@ -72,7 +72,7 @@ def main():
     modules=root/'node_modules'
     if not modules.exists():modules=Path(os.environ['NODE_PATH'].split(os.pathsep)[0])
     report={'passed':False,'models':[],'viewport':[1440,900]}
-    with tempfile.TemporaryDirectory(prefix='openpolyu-models-') as work:
+    with tempfile.TemporaryDirectory(prefix='bayfront-strike-models-') as work:
         bundle=Path(work)/'models.js'
         index=Path(work)/'index.html'
         index.write_text('<!doctype html><meta charset=utf-8><link rel="icon" href="data:,"><style>body{margin:0}canvas{display:block}</style><script type=module src="/models.js"></script>')

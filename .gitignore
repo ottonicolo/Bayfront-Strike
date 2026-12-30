@@ -12,4 +12,8 @@ test-output/
 /assets/*.glb
 /assets
 
-/OpenPolyU 3D.app/
+/Bayfront Strike.app/
+/target/
+/release/
+/Start.html
+/开始.html

@@ -7,7 +7,7 @@ source=root/'sources/type'
 font=TTFont(source/'NotoSansCJKhk-Medium.otf')
 cmap=font.getBestCmap()
 glyphs=font.getGlyphSet()
-symbols=set(string.ascii_letters+string.digits+' ’·./-&–éÉ香港理工大學')
+symbols=set(string.ascii_letters+string.digits+' ’·./-&–éÉ海濱競技場')
 for code in sorted((root/'src').glob('*.js')):
     if code.name=='app.js':continue
     for part in re.findall(r'[\u3400-\u9fff]',code.read_text()):symbols.add(part)

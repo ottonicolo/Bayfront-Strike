@@ -1,15 +1,7 @@
 import {t} from './language.js'
-const groups=[
-  ['movement',[
-    ['KeyW','doubleSprint'],['KeyS'],['KeyA'],['KeyD'],
-    ['Space','doubleFly'],['ShiftLeft','hold'],['ControlLeft','hold']
-  ]],
-  ['interface',[
-    ['AltLeft','hold'],['KeyM'],['KeyR'],['KeyH'],['KeyF'],['F3']
-  ]]
-]
-const codes=groups.flatMap(([,rows])=>rows.map(([code])=>code))
-const storeKey='openpolyu.keys.v1'
+import {clamp} from './arena.js'
+import {gear} from './ordnance.js'
+const codes='KeyW KeyS KeyA KeyD Space ShiftLeft ControlLeft AltLeft KeyE KeyR KeyB KeyQ Digit1 Digit2 KeyH KeyF F3'.split(' ')
 const aliases={ShiftRight:'ShiftLeft',ControlRight:'ControlLeft'}
 const labels={
   Space:'Space',ShiftLeft:'Shift',ControlLeft:'Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',
@@ -28,7 +20,7 @@ export function keyMap(saved){
     for(const code of codes)keys.set(code,code)
   }
   reset()
-  const values=codes.map(code=>saved?.[code])
+  const values=codes.map(code=>Object.hasOwn(saved||{},code)?saved[code]:code)
   if(values.every(valid)&&new Set(values).size===codes.length)codes.forEach((code,i)=>keys.set(code,values[i]))
   function resolve(key){
     const code=canonical(key)
@@ -44,155 +36,255 @@ export function keyMap(saved){
   }
   return {resolve,reset,bind,get:action=>keys.get(action),snapshot:()=>Object.fromEntries(keys)}
 }
-export function controls(){
-  const $=id=>document.getElementById(id)
-  const dialog=document.querySelector('dialog')
-  const touch=matchMedia('(pointer:coarse)').matches
+const $=id=>document.getElementById(id)
+export function controls(profile,ui){
+  const canvas=$('world'),touchArea=$('touch'),stick=$('stick')
+  let map=keyMap(profile.options.bindings),waiting='',locked=false,free=false,pending=false,unlocking=false
+  const lockInterval=300
+  let lockTimer=0,lockQueue=0
+  let touch=matchMedia('(pointer:coarse)').matches,drag=false,lookId=-1,moveId=-1
+  let previousX=0,previousY=0,moveX=0,moveZ=0,baseX=0,baseY=0,limit=1
+  const pressed=new Set(),down=new Set(),pads=new Map()
+  const sample={}
+  const playing=()=>ui.state()==='playing'
+  const wantsLock=()=>!touch&&!free&&(playing()||ui.state()==='starting')
   const apple=/Mac|iPhone|iPad/.test(navigator.platform)
-  let saved
-  try{saved=JSON.parse(localStorage.getItem(storeKey))}catch{}
-  const bindings=keyMap(saved)
-  const buttons=new Map()
-  const status=$('keyStatus'),guide=$('guide')
-  let selected='',timer
-  const seen=new Set()
   function label(action){
-    const code=bindings.get(action)||action
-    if(code==='Space')return t('spaceKey')
-    if(code.startsWith('Alt'))return t(code==='AltLeft'?'left':'right')+(apple?'Option':'Alt')
+    const code=map.get(action)||action
+    if(code==='Space'&&document.documentElement.lang!=='en')return document.documentElement.lang==='zh-Hant'?'空白鍵':'空格'
+    if(code==='AltLeft'&&apple)return 'Option'
     return labels[code]||code.replace(/^Key|^Digit/,'').replace('Numpad','Num ')
   }
-  function render(){
-    for(const [code,button] of buttons){
-      const active=code===selected
-      button.textContent=active?'…':label(code)
-      button.setAttribute('aria-pressed',String(active))
-      button.setAttribute('aria-label',t('readKey',t(code),active?t('waiting'):label(code)))
+  function keys(){
+    $('keys').replaceChildren()
+    for(const id of [...codes,'fire','aim','score','pause']){
+      const line=document.createElement('div')
+      const modify=codes.includes(id)
+      const el=document.createElement(modify?'button':'kbd')
+      line.textContent=t(id)
+      if(modify){
+        el.textContent=waiting===id?'…':label(id)
+        el.setAttribute('aria-pressed',waiting===id)
+        el.setAttribute('aria-label',t(id)+' · '+el.textContent)
+        el.onclick=()=>{waiting=waiting===id?'':id;keys()}
+      }else el.textContent=({fire:t('leftClick'),aim:t('rightClick'),score:'Tab',pause:'Esc'})[id]
+      line.append(el);$('keys').append(line)
     }
-    for(const [id,code] of [['help','KeyH'],['overview','KeyM'],['home','KeyR'],['full','KeyF']]){
-      $(id).title=t(touch&&id==='help'?'controls':code)+(touch?'':'  '+label(code))
+    $('keyStatus').textContent=t(touch?'touch':waiting?'waiting':'shortcuts')
+  }
+  function quit(){waiting=''}
+  function reset(){
+    down.clear();pressed.clear();pads.clear()
+    moveId=lookId=-1
+    moveX=moveZ=0
+    stick.firstElementChild.style.transform=''
+    for(const el of touchArea.querySelectorAll('.on'))el.classList.remove('on')
+    $('board').hidden=true
+  }
+  function tryLock(){
+    if(!wantsLock()||locked||pending||unlocking||lockTimer)return
+    if(!canvas.requestPointerLock){drag=true;return}
+    const now=performance.now(),delay=lockQueue-now-2*lockInterval
+    if(delay>0){
+      lockTimer=setTimeout(()=>{lockTimer=0;tryLock()},Math.ceil(delay))
+      return
     }
-    if(touch)$('help').setAttribute('aria-label',t('controls'))
+    lockQueue=Math.max(lockQueue,now)+lockInterval
+    try{
+      pending=true
+      const onFail=()=>{pending=false;drag=true}
+      canvas.requestPointerLock()?.catch(onFail)
+    }catch{pending=false;drag=true}
   }
-  function select(code='',message=''){
-    selected=code
-    status.textContent=message||t(code?'choose':'keyHint')
-    status.toggleAttribute('data-active',!!code)
-    render()
+  function unlock(){
+    clearTimeout(lockTimer);lockTimer=0
+    if(unlocking||document.pointerLockElement!==canvas||!document.exitPointerLock)return
+    unlocking=true
+    try{document.exitPointerLock()}catch{unlocking=false}
   }
-  const cancel=()=>select()
-  function save(message){
-    try{localStorage.setItem(storeKey,JSON.stringify(bindings.snapshot()))}
-    catch{message+=t('temporary')}
-    select('',message)
-    seen.clear()
+  function enter(){
+    reset()
+    free=false
+    drag=false
+    touchArea.hidden=!touch
+    canvas.focus({preventScroll:true})
+    tryLock()
   }
-  function translate(){
-    $('bindings').replaceChildren()
-    buttons.clear()
-    for(const [name,rows] of groups){
-      const group=document.createElement('section')
-      const heading=document.createElement('h3')
-      heading.textContent=t(name)
-      group.append(heading)
-      for(const [code,note] of rows){
-        const row=document.createElement('div')
-        row.className='keyRow'
-        const title=document.createElement('span')
-        title.textContent=t(code)
-        if(note){
-          const small=document.createElement('small')
-          small.textContent=t(note)
-          title.append(small)
-        }
-        const key=document.createElement('button')
-        key.type='button'
-        key.dataset.action=code
-        key.onclick=()=>select(selected===code?'':code)
-        buttons.set(code,key)
-        row.append(title,key)
-        group.append(row)
-      }
-      if(rows.some(([code])=>code==='AltLeft')){
-        const row=document.createElement('div')
-        row.className='keyRow'
-        const key=document.createElement('kbd')
-        key.textContent='Esc'
-        row.append(t('paused'),key)
-        group.append(row)
-      }
-      $('bindings').append(group)
+  function leave(){
+    reset()
+    free=false
+    touchArea.hidden=true
+    unlock()
+  }
+  document.addEventListener('pointerlockchange',()=>{
+    const was=locked
+    locked=document.pointerLockElement===canvas
+    pending=false
+    if(locked){
+      drag=false;lookId=-1
+      if(!wantsLock())unlock()
+    }else if(unlocking){
+      unlocking=false
+      tryLock()
+    }else if(was&&!free)ui.release()
+  })
+  document.addEventListener('pointerlockerror',()=>{pending=false;drag=true})
+  function look(dx,dy){
+    const game=ui.game()
+    if(!playing()||!game?.hero.alive||free||game.phase==='between')return
+    if(!Number.isFinite(dx+dy))return
+    const a=game.hero
+    const speed=(touch?.0047:.00224)*profile.options.sensitivity/(1+a.ads*(gear[a.weapon].zoom-1))
+    a.yaw-=dx*speed
+    a.pitch=clamp(a.pitch-dy*speed,-1.48,1.48)
+  }
+  function press(code){
+    if(!playing()||free)return
+    if(code==='AltLeft'){
+      free=true;reset();unlock();ui.hold(true)
+      return
     }
-    select()
+    const game=ui.game()
+    const a=game.hero
+    if(code==='KeyB'){ui.shop();return}
+    if(code==='KeyH'){ui.options();return}
+    if(code==='KeyF'){ui.full();return}
+    if(code==='F3'){$('fps').hidden=!$('fps').hidden;return}
+    if(code==='Tab'){$('board').hidden=false;return}
+    if(code==='fire'&&!a.alive){game.spectate();return}
+    if(code==='KeyQ')game.select(a.weapon==='pistol'?a.primary:'pistol')
+    if(code==='Digit1')game.select(a.primary)
+    if(code==='Digit2')game.select('pistol')
+    if(code==='KeyR')game.reload()
+    if(code==='Space'&&game.phase==='prepare'){game.ready();return}
+    pressed.add(code);down.add(code)
   }
-  translate()
-  $('resetKeys').onclick=()=>{
-    bindings.reset()
-    save(t('resetDone'))
+  function release(code){
+    if(code==='AltLeft'&&free){
+      free=false;ui.hold(false);tryLock()
+    }
+    if(code==='Tab')$('board').hidden=true
+    down.delete(code)
+  }
+  function read(){
+    sample.x=moveX+Number(down.has('KeyD'))-Number(down.has('KeyA'))
+    sample.z=moveZ+Number(down.has('KeyS'))-Number(down.has('KeyW'))
+    sample.boost=down.has('ShiftLeft')||Math.hypot(moveX,moveZ)>.975
+    sample.crouch=down.has('ControlLeft')
+    sample.jump=pressed.has('Space')
+    sample.fire=down.has('fire')||pressed.has('fire')
+    sample.trigger=pressed.has('fire')
+    sample.use=down.has('KeyE')
+    sample.aim=down.has('aim')
+    pressed.clear()
+    return sample
   }
   addEventListener('keydown',e=>{
-    if(!selected||!dialog.open||$('instructions').hidden)return
+    if(waiting&&ui.state()==='options'){
+      e.preventDefault()
+      if(e.repeat)return
+      if(e.code==='Escape'){quit();keys();return}
+      if(map.bind(waiting,e.code)===null){$('keyStatus').textContent=t('invalidKey');return}
+      profile.configure({bindings:map.snapshot()});quit();keys();return
+    }
+    const code=e.code==='Tab'?'Tab':map.resolve(e.code)
+    if(code==='Escape'){
+      if(!e.repeat){e.preventDefault();ui.escape()}
+      return
+    }
+    if(!playing()){
+      if(ui.state()==='shop'&&code==='KeyB'&&!e.repeat){e.preventDefault();ui.resume()}
+      return
+    }
+    if(!code||e.metaKey)return
     e.preventDefault()
-    e.stopImmediatePropagation()
-    if(e.repeat)return
-    if(e.code==='Escape'||e.code==='Tab')return cancel()
-    if(e.isComposing||e.metaKey||((e.ctrlKey||e.altKey||e.shiftKey)&&!e.code.match(/^(Shift|Alt|Control)/)))return select(selected,t('onlyOne'))
-    const other=bindings.bind(selected,e.code)
-    if(other===null)return select(selected,t('another'))
-    save(other?t('swapped',t(selected),t(other)):t('changed',t(selected),label(selected)))
-  },true)
-  dialog.addEventListener('close',cancel)
-  dialog.addEventListener('cancel',e=>{
-    if(selected){e.preventDefault();cancel()}
+    if(!e.repeat)press(code)
   })
-  dialog.addEventListener('pointerdown',e=>{
-    if(selected&&!e.target.closest('[data-action]'))cancel()
+  addEventListener('keyup',e=>{
+    const code=e.code==='Tab'?'Tab':map.resolve(e.code)
+    if(playing()&&code)e.preventDefault()
+    release(code)
   })
-  addEventListener('blur',()=>{if(selected)cancel()})
-  function hide(){
-    clearTimeout(timer)
-    guide.hidden=true
-    guide.replaceChildren()
+  addEventListener('blur',()=>{quit();ui.release()})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)ui.release()})
+  addEventListener('mousemove',e=>{if(locked)look(e.movementX,e.movementY)})
+  addEventListener('mousedown',e=>{
+    if(!playing()||touch||free||e.button===1)return
+    if(!locked&&e.target!==canvas)return
+    e.preventDefault()
+    if(!locked){
+      tryLock()
+      if(!drag)return
+    }
+    press(e.button===2?'aim':'fire')
+  })
+  addEventListener('mouseup',e=>{
+    if(e.button===2)release('aim')
+    if(e.button===0)release('fire')
+  })
+  canvas.addEventListener('wheel',e=>{
+    if(!playing()||free)return
+    e.preventDefault()
+    if(Math.abs(e.deltaY)>0)press('KeyQ')
+  },{passive:false})
+  document.addEventListener('contextmenu',e=>{if(playing())e.preventDefault()})
+  canvas.addEventListener('pointerdown',e=>{
+    if(!playing()||free||locked||lookId>=0)return
+    if(e.pointerType==='touch'){
+      touch=true;touchArea.hidden=false
+      if(!ui.game().hero.alive)ui.game().spectate()
+    }else if(!drag)return
+    previousX=e.clientX;previousY=e.clientY;lookId=e.pointerId
+    canvas.setPointerCapture(e.pointerId)
+  })
+  canvas.addEventListener('pointermove',e=>{
+    if(e.pointerId!==lookId||locked)return
+    look(e.clientX-previousX,e.clientY-previousY)
+    previousX=e.clientX;previousY=e.clientY
+  })
+  function joystick(e){
+    const dx=(e.clientX-baseX)/limit,dz=(e.clientY-baseY)/limit
+    const magnitude=Math.max(1,Math.hypot(dx,dz))
+    moveX=dx/magnitude;moveZ=dz/magnitude
+    stick.firstElementChild.style.transform='translate('+moveX*limit+'px,'+moveZ*limit+'px)'
   }
-  function hint(event){
-    if(event==='stop'||event==='return')return hide()
-    if(event==='cursor'){
-      if(seen.has(event))return
-      seen.add(event)
-    }
-    const once=['enter','walk','jump','fly']
-    if(once.includes(event)){
-      if(seen.has(event))return
-      seen.add(event)
-      if(once.slice(once.indexOf(event)+1).some(key=>seen.has(key)))return
-    }
-    hide()
-    const prompts=touch?{
-      enter:[['stick'],['swipe']],walk:[['tapJump']],jump:[['tapFly']],fly:[['tapUp'],['tapDown']]
-    }:{
-      enter:[['KeyW','KeyA','KeyS','KeyD','move'],['look']],
-      walk:[['Space','jump'],['hold','ControlLeft','sprintHint']],
-      jump:[['double','Space','fly']],
-      fly:[['Space','rise'],['ShiftLeft','descend'],['double','Space','land']],
-      cursor:[['hold','AltLeft','releaseHint'],['Escape','pause']],
-      overview:[['KeyM','back']],free:[['release','AltLeft','restore']]
-    }
-    if(!prompts[event])return
-    for(const parts of prompts[event]){
-      if(guide.childElementCount)guide.append(document.createElement('i'))
-      const step=document.createElement('span')
-      step.className='step'
-      for(const part of parts){
-        if(codes.includes(part)||part==='Escape'){
-          const kbd=document.createElement('kbd')
-          kbd.textContent=label(part)
-          step.append(kbd)
-        }else step.append(t(part))
+  stick.addEventListener('pointerdown',e=>{
+    if(moveId>=0)return
+    moveId=e.pointerId;stick.setPointerCapture(moveId)
+    const r=stick.getBoundingClientRect()
+    limit=r.width*.34;baseX=r.x+r.width*.5;baseY=r.y+r.height*.5
+    joystick(e)
+  })
+  stick.addEventListener('pointermove',e=>{if(moveId===e.pointerId)joystick(e)})
+  for(const button of touchArea.querySelectorAll('[data-pad]')){
+    const code=button.dataset.pad
+    button.addEventListener('pointerdown',e=>{
+      e.preventDefault()
+      button.setPointerCapture(e.pointerId)
+      if(code==='aim'||code==='ControlLeft'){
+        down.has(code)?release(code):press(code)
+        button.classList.toggle('on',down.has(code));return
       }
-      guide.append(step)
-    }
-    guide.hidden=false
-    if(event!=='free')timer=setTimeout(hide,3800)
+      pads.set(e.pointerId,button)
+      button.classList.add('on')
+      press(code)
+    })
   }
-  return {resolve:bindings.resolve,label,hint,translate,editing:()=>!!selected,cancel}
+  function up(e){
+    if(e.pointerId===moveId){
+      moveId=-1;moveX=moveZ=0;stick.firstElementChild.style.transform=''
+    }
+    if(e.pointerId===lookId)lookId=-1
+    const button=pads.get(e.pointerId)
+    if(button){
+      pads.delete(e.pointerId);button.classList.remove('on')
+      release(button.dataset.pad)
+    }
+  }
+  addEventListener('pointerup',up)
+  addEventListener('pointercancel',up)
+  addEventListener('lostpointercapture',up)
+  $('pauseTouch').onclick=ui.release
+  $('reset').onclick=()=>{map.reset();profile.configure({bindings:map.snapshot()});quit();keys()}
+  return {read,label,keys,enter,leave,quit,refresh(){map=keyMap(profile.options.bindings)},get free(){return free},get drag(){return drag},get touch(){return touch}}
 }

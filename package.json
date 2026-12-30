@@ -1,7 +1,7 @@
 {
-  "name": "openpolyu-3d",
+  "name": "bayfront-strike",
   "private": true,
-  "version": "0.3.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "build": "esbuild src/app.js --bundle --minify --format=esm --outfile=site/app.js --legal-comments=external",
@@ -12,13 +12,20 @@
     "qa": "python3 tools/qa.py",
     "assemble": "node tools/assemble.cjs",
     "bake": "python3 tools/bake.py",
-    "reflections": "python3 tools/reflections.py"
+    "reflections": "python3 tools/reflections.py",
+    "web": "npm run build && python3 tools/publish.py --web-optimized",
+    "release": "npm run web && python3 tools/publish.py --out target/offline && python3 tools/release.py target/archive --site target/offline --force",
+    "local": "npm run release && python3 tools/install.py",
+    "level": "python3 tools/level_pack.py"
   },
   "dependencies": {
     "three": "0.188.0",
-    "three-mesh-bvh": "0.10.1"
+    "three-mesh-bvh": "0.10.1",
+    "yuka": "0.7.8"
   },
   "devDependencies": {
+    "@fontsource/barlow": "6.0.1",
+    "@fontsource/barlow-condensed": "6.0.1",
     "@gltf-transform/core": "4.5.1",
     "@gltf-transform/extensions": "4.5.1",
     "@gltf-transform/functions": "4.5.1",

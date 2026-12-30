@@ -1,15 +1,16 @@
 import * as T from 'three'
 export const maps={}
-export async function prepareMaps(urls){
+export async function prepareMaps(urls,include=null,ready){
   const loader=new T.TextureLoader()
-  const names=['brick','bark','lawn','stone','leaf','sky','wood','concrete','aggregate','banyan','gate','asphalt','hibiscus','roof','cirrus','glass','steel','fern','diner','ficus','mulch','runoff','limestone','sprig','zoysia','pendant']
-  await Promise.all(names.map(async name=>{
-    const t=await loader.loadAsync(urls?urls[name]:'materials/'+name+'.webp')
+  const names=['brick','bark','lawn','stone','leaf','sky','wood','concrete','aggregate','banyan','gate','asphalt','hibiscus','roof','cirrus','glass','steel','fern','diner','ficus','mulch','runoff','limestone','sprig','zoysia','pendant','harbour-print','screen']
+  await Promise.all(names.filter(k=>!include||include.includes(k)).map(async name=>{
+    const t=await loader.loadAsync(urls?urls[name]:name==='screen'?'square.jpg':'materials/'+name+'.webp')
     t.name=name;t.colorSpace=T.SRGBColorSpace
-    t.wrapS=t.wrapT=['leaf','ficus','fern','sprig','pendant','diner','sky','banyan','hibiscus','cirrus'].includes(name)?T.ClampToEdgeWrapping:name==='brick'?T.RepeatWrapping:T.MirroredRepeatWrapping
+    t.wrapS=t.wrapT=['leaf','ficus','fern','sprig','pendant','diner','sky','banyan','hibiscus','cirrus','harbour-print','screen'].includes(name)?T.ClampToEdgeWrapping:name==='brick'?T.RepeatWrapping:T.MirroredRepeatWrapping
     if(name==='sky'||name==='cirrus')t.wrapS=T.RepeatWrapping
     t.anisotropy=['brick','lawn','zoysia','stone','aggregate','diner','mulch','bark','limestone'].includes(name)?8:2
     maps[name]=t
+    ready?.()
   }))
 }
 export const polish=`
