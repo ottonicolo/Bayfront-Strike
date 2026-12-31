@@ -4,9 +4,9 @@ import * as T from 'three'
 import {getArena,arenas} from '../src/arena.js'
 import {createGame} from '../src/battle.js'
 import {deckSpot,skipDrop} from '../src/drop.js'
-import {buildings,roofAt} from '../src/places.js'
+import {buildings,roofAt,indoorPoint,nearHatch} from '../src/places.js'
 import {storeyHeight,roomName} from '../src/floorplan.js'
-import {sameSpace,spaceRay,crossDoor,entrance,canStand,storey} from '../src/storeys.js'
+import {sameSpace,spaceRay,entrance,canStand,storey} from '../src/storeys.js'
 import {aimPoint,followCamera} from '../src/perspective.js'
 import {eye,look} from '../src/ordnance.js'
 import {placement} from '../src/field.js'
@@ -29,7 +29,8 @@ function lobby(mode='squad'){
 }
 function roomPosition(a,h,i,u=-8.9,v=4.55){
   a.place=h.id;a.inside=true;a.alive=a.grounded=true
-  a.position.set(h.x+u,h.base+storeyHeight(h)*i,h.z+v)
+  const q=indoorPoint(h,u,v)
+  a.position.set(q.x,h.base+storeyHeight(h)*i,q.z)
 }
 
 test('Roof slabs, parapets, access portals and direction markings agree with surveyed deck dimensions in each area',t=>{
@@ -57,11 +58,11 @@ test('Roof slabs, parapets, access portals and direction markings agree with sur
       for(const sign of [-1,1]){
         const lip=new T.Raycaster(vec(h.x+sign*(h.width*.5-.064),h.y+3,h.z),down)
         const hit=lip.intersectObjects(group.children,false).find(q=>q.object.name==='Access · doorways')
-        close(hit.point.y,h.y+.95)
+        close(hit.point.y,h.y+.14)
       }
-      const front=new T.Raycaster(entry.clone().add(vec(0,4,0)),down)
+      const front=new T.Raycaster(entry.clone().add(vec(-h.plan.s*.35,4,-h.plan.c*.35)),down)
       close(front.intersectObject(rails)[0].point.y,h.y+2.5)
-      const hero={alive:true,grounded:true,position:entry.clone().add(vec(0,0,-1.36)),place:h.id,inside:false}
+      const hero={alive:true,grounded:true,position:entry.clone().add(vec(h.plan.s*1.36,0,h.plan.c*1.36)),place:h.id,inside:false}
       assert.equal(entrance(arena,hero)?.action,'down')
       const ground={alive:true,grounded:true,position:vec(h.door.x,h.base,h.door.z),place:0,inside:false}
       assert.equal(entrance(arena,ground)?.h,h)
@@ -87,7 +88,7 @@ test('Every building code and both title lines face the approach and fit the fie
     for(const [index,h] of buildings(arena).entries())for(const roof of [true,false]){
       const door=roof?roofDoor(h):h.door
       const dir=vec(-Math.sin(door.yaw),0,-Math.cos(door.yaw))
-      const p=vec(door.x,door.y,door.z).addScaledVector(dir,roof?2.25:1.75)
+      const p=vec(door.x,door.y,door.z).addScaledVector(dir,roof?1.91:1.75)
       if(!roof){
         assert.ok(arena.walkable(p.x,p.z),h.code)
         p.y=arena.elevation(p.x,p.z)
@@ -108,31 +109,26 @@ test('Every building code and both title lines face the approach and fit the fie
   }
 })
 
-test('Wall-mounted glass leaves the entire player path clear and keeps the prompt in reach',()=>{
-  let portals=0
+test('Every street and roof doorway leaves the full passage clear and has visible side panels',()=>{
   for(const id of all){
     const arena=getArena(id),access=createAccess(arena)
     const panes=access.group.getObjectByName('Access · laminated glass')
-    for(const h of buildings(arena)){
-      const {x,z,yaw,y}=h.door,c=Math.cos(yaw),s=Math.sin(yaw)
-      for(const u of [-.51,.51]){
-        const origin=vec(x+c*u,y+1.55,z-s*u)
-        const ray=new T.Raycaster(origin,vec(s,0,c),.04,2.31)
-        const hit=ray.intersectObject(panes)[0]
-        if(!hit)continue
-        portals++
-        assert.equal(arena.fits(hit.point.x-.15*s,hit.point.z-.15*c),false,h.code)
-        let p=hit.point.clone()
-        for(;p.distanceTo(origin)>.07&&!arena.fits(p.x,p.z);)p.addScaledVector(ray.ray.direction,-.04)
-        p.y=arena.elevation(p.x,p.z)
-        assert.ok(arena.fits(p.x,p.z),h.code)
-        const actor={place:0,inside:false,alive:true,grounded:true,position:p}
-        assert.equal(entrance(arena,actor)?.h,h,h.code)
+    access.group.updateMatrixWorld(true)
+    for(const h of buildings(arena))for(const door of [h.door,h.plan.hatch]){
+      const {x,z,y}=door,{s,c}=h.plan,top=door===h.plan.hatch
+      for(const shift of [-.88,-.51,0,.51,.88])for(const eye of [.42,1.05,1.67,1.92]){
+        const origin=vec(x+shift*c+s,y+eye,z-shift*s+c)
+        const ray=new T.Raycaster(origin,vec(-s,0,-c),.005,1.36)
+        assert.equal(ray.intersectObjects(access.group.children,false).length,0,h.code)
+      }
+      for(const side of [-1,1]){
+        const shift=side*(top?1.175:1.185)
+        const origin=vec(x+shift*c+s,y+1.34,z-shift*s+c)
+        assert.ok(new T.Raycaster(origin,vec(-s,0,-c),.005,1.25).intersectObject(panes).length,h.code)
       }
     }
     access.dispose()
   }
-  assert.ok(portals>=12)
 })
 
 test('An aircraft map pin selects the same safe rooftop position as the descent and retains the two-coordinate save format',()=>{
@@ -174,7 +170,8 @@ test('A doorway swaps the render root, keeps the local basis and prevents outdoo
   for(const h of buildings(arena)){
     a.position.copy(h.door)
     a.place=0;a.inside=false;a.grounded=true
-    assert.ok(crossDoor(arena,a),h.code)
+    a.moveX=-h.plan.s*3;a.moveZ=-h.plan.c*3
+    game.move(a,1/120)
     assert.ok(a.inside)
     for(let i=0;i<=h.floors;i++){
       roomPosition(a,h,i,i===h.floors?-6.7:-8.9)
@@ -198,8 +195,10 @@ test('A doorway swaps the render root, keeps the local basis and prevents outdoo
       assert.ok(areaName(game).includes(roomName(h,i)))
       floors++
     }
-    a.position.set(h.x-6.7,h.y,h.z+5.95)
-    assert.ok(crossDoor(arena,a),h.code+' roof')
+    roomPosition(a,h,h.floors,-6.7,6.59)
+    a.moveX=h.plan.s*3;a.moveZ=h.plan.c*3
+    game.move(a,1/120)
+    assert.ok(!a.inside,h.code+' roof')
     assert.equal(interior.update(frame,game,a.position,clip,bodies,effects),null)
     assert.equal(bodies.parent,frame.group)
     assert.equal(effects.parent,frame.group)
@@ -269,7 +268,7 @@ test('Third-person sight stays in front of room walls, furnishings and rooftop r
     for(const [inside,u,v,i] of [[false,0,0,0],[false,0,h.depth*.5-1.45,0],[true,-8.9,3.55,0],[true,-6.7,5.85,h.floors],[true,-7.2,4.15,1]]){
       if(inside&&!canStand(h,i,u,v))continue
       roomPosition(a,h,i,u,v)
-      if(!inside){a.inside=false;a.position.y=h.y}
+      if(!inside){a.inside=false;a.position.set(h.x+u,h.y,h.z+v)}
       for(let angle=0;angle<8;angle++){
         a.yaw=angle*Math.PI/4
         a.pitch=angle%2?-.31:.11
@@ -299,7 +298,7 @@ test('Upper decks remain clear above covered walkways in every area',()=>{
       const actor={place:h.id,inside:false}
       const tag=id+' '+h.code
       for(let v=1-h.depth*.5;v<=h.depth*.5-1;v+=.5)for(let u=1-h.width*.5;u<=h.width*.5-1;u+=.5){
-        if(Math.abs(u)<2&&v>h.depth*.5-1.7)continue
+        if(nearHatch(h,h.x+u,h.z+v,.501))continue
         const p=vec(h.x+u,h.y+1.56,h.z+v)
         const k=arena.indexOf(p.x,p.z)
         for(const d of [vec(1,0,0),vec(0,0,1),vec(-1,0,0),vec(0,0,-1),vec(0,1,0)])close(spaceRay(arena,actor,p,d,.5),.5)

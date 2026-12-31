@@ -4,10 +4,10 @@ import {clamp} from '../src/arena.js'
 import {levels,visible} from '../src/squad.js'
 import {angular,eye,near,chamber,loadout} from '../src/ordnance.js'
 import {dropRules} from '../src/drop.js'
-import {building,buildings} from '../src/places.js'
+import {building,buildings,indoorPoint,indoorLocal} from '../src/places.js'
 import {roomDirection,stairDirection} from '../src/indoor-ai.js'
-import {entrance,sameSpace,storey,validPlace} from '../src/storeys.js'
-import {safeWindow} from '../src/patrol.js'
+import {sameSpace,storey,validPlace} from '../src/storeys.js'
+import {validGround} from '../src/terrain.js'
 
 function pilot(game,seed,roof){
   const {hero,arena}=game,p=hero.position
@@ -15,7 +15,7 @@ function pilot(game,seed,roof){
   const decks=buildings(arena).filter(h=>h.floors>=2&&h.floors<=8&&Math.abs(h.z)<138)
   const deck=decks[Math.floor(random()*decks.length)]
   const {from,to,transit}=dropRules
-  const jump=roof?transit*(from.z-deck.z)/(from.z-to.z):1.7+random()*5
+  const jump=roof?transit*(from.z-deck.z)/(from.z-to.z):1.7+random()*12
   if(roof)game.waypoint={x:deck.x,z:deck.z}
   let target=null,react=0,scan=0,dx=0,dy=0,nextRoute=0,route=[],lastShot=-1,engaged=0
   let heard=0,bearing=0,fired=0
@@ -31,19 +31,22 @@ function pilot(game,seed,roof){
     return {x:-Math.sin(turn)*amount,z:-Math.cos(turn)*amount,boost}
   }
   function descend(){
-    const h=building(arena,hero.place),u=p.x-h.x,v=p.z-h.z
-    const action=entrance(arena,hero)?.action
-    if(action==='down'||action==='out')return {use:!hero.useHeld}
-    if(!hero.inside){
-      const end=h.depth*.5
-      return walk({x:v>end-1.5&&Math.abs(u)>1.6?p.x:h.x,z:h.z+end-1.87},false)
-    }
+    const h=building(arena,hero.place),{u,v}=indoorLocal(h,p.x,p.z)
+    const {entry,end}=h.plan
     const level=storey(h,p),open=u>=-5.6||v>=2.5
     let goal
-    if(open&&level===0)goal=u>-5.6?roomDirection(h,0,u,v):{u:-7.8,v:7.56}
-    else if(open&&(u>-5.6||v>4.6&&u>-6.4))goal=roomDirection(h,level,u,v)
+    if(!hero.inside){
+      if(v<7.31&&Math.abs(u+6.7)>.41)goal={u,v:7.84}
+      else if(Math.abs(u+6.7)>.41)goal={u:-6.7,v:7.84}
+      else goal={u:-6.7,v:5.57}
+    }else if(open&&level===0){
+      if(u>-5.6&&v<8.56)goal=roomDirection(h,0,u,v)
+      else if(v<9.55)goal={u:-7.8,v:Math.min(end+1,10.16)}
+      else if(Math.abs(u-entry)>.42)goal={u:entry,v:end-1.28}
+      else goal={u:entry,v:end+1.17}
+    }else if(open&&(u>-5.6||v>4.6&&u>-6.4))goal=roomDirection(h,level,u,v)
     else goal=stairDirection(h,p,false)
-    return walk({x:h.x+goal.u,z:h.z+goal.v},false,open?0:-.25)
+    return walk(indoorPoint(h,goal.u,goal.v),false,open?0:-.25)
   }
   function seek(){
     let next=null,best=95
@@ -70,12 +73,11 @@ function pilot(game,seed,roof){
     dy=(random()+random()-1)*.009
     scan=game.ticks+11+Math.floor(random()*7)
   }
-  function destination(urgent){
-    const z=game.zone
-    if(!urgent&&(hero.hp<92||hero.shield<32||chamber(hero)[1]<30)){
+  function destination(){
+    if(hero.hp<92||hero.shield<32||chamber(hero)[1]<30){
       let best=29,item=null
       for(const q of game.loot){
-        if(q.place||safeWindow(z,q,1)<12)continue
+        if(q.place)continue
         const d=near(p,q)
         if(d>1.8&&d<best&&arena.clear(p.x,p.z,q.x,q.z,.4)){
           best=d;item=q
@@ -83,10 +85,8 @@ function pilot(game,seed,roof){
       }
       if(item)return arena.nearest(item.x,item.z)
     }
-    const angle=urgent?Math.atan2(p.z-z.nextZ,p.x-z.nextX):random()*Math.PI*2
-    const r=urgent?z.nextRadius*.64:Math.min(29,z.radius*.37)
-    const x=urgent?z.nextX:p.x,y=urgent?z.nextZ:p.z
-    return arena.nearest(x+Math.cos(angle)*r,y+Math.sin(angle)*r)
+    const [x,z]=arena.starts[Math.floor(random()*arena.starts.length)]
+    return arena.nearest(x,z)
   }
   return events=>{
     if(!hero.alive)return {}
@@ -99,7 +99,7 @@ function pilot(game,seed,roof){
       fired=hero.fired;engaged=(engaged+1)%6;lastShot=game.time
     }
     if(game.ticks>=scan)seek()
-    const urgent=safeWindow(game.zone,p,2)<15
+    const urgent=hero.hp<38&&hero.hit<1.1
     const [rounds,reserve]=chamber(hero)
     if(target?.alive&&(!urgent||near(p,target.position)<21)&&rounds&&!hero.reload&&visible(arena,hero,target)){
       const q=target.position,dist=near(p,q)
@@ -116,8 +116,8 @@ function pilot(game,seed,roof){
     if(game.time<heard&&!urgent){look(bearing,0);return {}}
     if(hero.place)return descend()
     if(game.time>=nextRoute||!route.length){
-      route=arena.path(p.x,p.z,destination(urgent))
-      nextRoute=game.time+2.3
+      route=arena.path(p.x,p.z,destination())
+      nextRoute=game.time+14
     }
     let node=arena.nodes[route[0]]
     while(node&&near(node,p)<.36){route.shift();node=arena.nodes[route[0]]}
@@ -126,18 +126,19 @@ function pilot(game,seed,roof){
   }
 }
 
-const [repeat='1',start='41851',difficulty='normal',match='all']=process.argv.slice(2).filter(x=>x!=='--verbose')
-const games=Number(repeat),first=Number(start)
+const [repeat='1',start='41851',difficulty='normal',match='all',budget='5400']=process.argv.slice(2).filter(x=>x!=='--verbose')
+const games=Number(repeat),first=Number(start),maxTicks=Number(budget)*120
+assert.ok(Number.isSafeInteger(maxTicks)&&maxTicks>0)
 assert.ok(Number.isSafeInteger(games)&&games>0&&Number.isSafeInteger(first)&&first>0&&first+games<=2**32)
 assert.ok(match==='all'||match==='royale'||match==='squad')
 assert.ok(difficulty==='all'||levels.includes(difficulty))
 for(const mode of match==='all'?['royale','squad']:[match])for(const level of difficulty==='all'?levels:[difficulty]){
-  let wins=0,best=101,shots=0,hits=0,kills=0,supplies=0,time=0,roofs=0,indoors=0,exits=0,spectating=0
+  let wins=0,best=rules.royale.players+1,shots=0,hits=0,kills=0,supplies=0,time=0,roofs=0,indoors=0,exits=0,spectating=0
   for(let i=0;i<games;i++){
     const seed=first+i,g=createGame({mode,level},seed),a=g.hero
     const read=pilot(g,seed,!!(seed%2))
     let landed=null,entered=false,exited=false,died=null
-    while(g.phase==='live'&&g.ticks<rules.royale.time*120){
+    while(g.phase==='live'&&g.ticks<maxTicks){
       const events=g.drain()
       for(const event of events)if(event.kind==='loot'&&event.id===0)supplies++
       g.step(read(events))
@@ -149,7 +150,7 @@ for(const mode of match==='all'?['royale','squad']:[match])for(const level of di
       if(a.inside&&!entered){entered=true;indoors++}
       if(entered&&!a.place&&!exited){exited=true;exits++}
       if(!a.alive&&died===null)died=g.time
-      if(g.ticks%120===0&&a.alive)assert.ok(a.place?validPlace(g.arena,a):g.arena.fits(a.position.x,a.position.z))
+      if(g.ticks%120===0&&a.alive)assert.ok(a.place?validPlace(g.arena,a):validGround(g.arena,a))
     }
     assert.ok(landed!==null&&landed<=dropRules.duration+.01)
     assert.equal(g.phase,'end')

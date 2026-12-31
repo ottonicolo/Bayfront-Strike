@@ -547,7 +547,7 @@ test('Unsolicited calls and malformed applications do not become visible request
   const contacts=[['<b>',starter],['A\u200D',starter],['A',{...starter,head:800}],['A',{...starter,test:2}]]
   for(const [name,look] of contacts){
     const p=s.factory('guest-'+s.calls)
-    const conn=p.connect(peer.id,{label:'polyu-battleground-v1',reliable:true,serialization:'raw'})
+    const conn=p.connect(peer.id,{label:'polyu-battleground-v2',reliable:true,serialization:'raw'})
     s.clock.advance(4)
     conn.send(JSON.stringify(['apply',name,look]))
     s.clock.advance(200)

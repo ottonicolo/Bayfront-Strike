@@ -1,4 +1,5 @@
-import {resolvePlace,limitJump,crossDoor,sameSpace} from './storeys.js'
+import {fallDamage,gravity,jumpSpeed} from './terrain.js'
+import {resolvePlace,limitJump,sameSpace} from './storeys.js'
 import {getArena,arenas,clamp,radius} from './arena.js'
 import {body,gear,loadout,mains,chamber,reload,equip,supply,service,look,eye,lerp,ease,trace,damage,deviation} from './ordnance.js'
 import {think,levels} from './squad.js'
@@ -320,12 +321,7 @@ export class Battle {
     a.crouch=lerp(a.crouch,crouched?1:0,ease(dt,15))
     a.ads=lerp(a.ads,live&&input.aim&&!a.reload&&a.draw===1&&!a.progress?1:0,ease(dt,18))
     if(!live)return
-    const tap=input.use&&!a.useHeld
     a.useHeld=!!input.use
-    if(tap&&!predict&&this.usable(a)<0&&crossDoor(this.arena,a)){
-      this.send('step',a)
-      return
-    }
     const using=input.use&&(predict?this.usable(a)>=0:this.operate(a,dt,this.usable(a)))
     if(!using){a.progress=0;a.interact=-1}
     const length=Math.max(1,Math.hypot(x,z))
@@ -335,7 +331,7 @@ export class Battle {
     a.moveX=lerp(a.moveX,(x*Math.cos(a.yaw)+z*Math.sin(a.yaw))*speed,blend)
     a.moveZ=lerp(a.moveZ,(z*Math.cos(a.yaw)-x*Math.sin(a.yaw))*speed,blend)
     if(input.jump&&a.grounded&&!using&&!input.crouch){
-      a.vy=6.11;a.grounded=false
+      a.vy=jumpSpeed;a.grounded=false
       this.send('jump',a)
     }
     if(predict)return
@@ -345,23 +341,36 @@ export class Battle {
     if(!chamber(a)[0]&&a.fire>.19&&!a.reload&&!using&&chamber(a)[1])this.reload(a)
     state.held=!!input.fire&&a.draw===1
   }
+  land(a,height,dt){
+    const speed=Math.max(0,-a.vy)
+    const drop=speed*(speed/gravity+dt)*.5-Math.max(0,height-a.position.y)
+    a.position.y=height;a.vy=0;a.grounded=true
+    if(speed>3)this.send('land',a)
+    const amount=Math.min(a.hp,fallDamage(drop))
+    if(this.command||!amount||!a.alive||this.phase!=='live')return
+    a.hp-=amount;a.hit=0
+    this.send('fall',a,{amount})
+    if(a.hp)return
+    this.send('out',a)
+    if(this.mode==='royale')return eliminateRoyale(this,a)
+    a.alive=false;a.death=0;a.deaths++;a.reload=0
+    a.speed=a.moveX=a.moveZ=a.respawn=a.progress=0
+    a.interact=-1;a.sprint=false
+    this.evaluate()
+  }
   move(a,dt){
     const pos=a.position,priorY=pos.y,ox=pos.x,oz=pos.z
     pos.x+=a.moveX*dt;pos.z+=a.moveZ*dt
     const scene=this.arena
-    if(!a.place)scene.resolve(pos,ox,oz)
-    const height=a.place?resolvePlace(scene,a,ox,oz):scene.surface(pos)
+    const height=resolvePlace(scene,a,ox,oz,dt)
     if(a.grounded&&priorY-height<.29){pos.y=height;a.vy=0}
     else{
       a.grounded=false
-      a.vy-=22.64*dt
+      a.vy-=gravity*dt
       pos.y+=a.vy*dt
       if(a.inside)limitJump(scene,a,height)
       else if(!a.place&&scene.cap(pos,1.76-a.crouch*.55))a.vy=Math.min(0,a.vy)
-      if(pos.y<=height){
-        if(a.vy< -3)this.send('land',a)
-        pos.y=height;a.vy=0;a.grounded=true
-      }
+      if(pos.y<=height)this.land(a,height,dt)
     }
     a.speed=Math.hypot(a.moveX,a.moveZ)
     if(a.grounded&&a.speed>.78){
@@ -392,8 +401,7 @@ export class Battle {
     }
   }
   separate(a,x,z){
-    if(!a.place)this.arena.resolve(a.position,x,z)
-    const floor=a.place?resolvePlace(this.arena,a,x,z):this.arena.surface(a.position)
+    const floor=resolvePlace(this.arena,a,x,z,0)
     if(a.grounded&&a.position.y-floor>.23)a.grounded=false
     if(a.grounded||a.position.y<floor)a.position.y=floor
   }

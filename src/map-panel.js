@@ -15,7 +15,7 @@ function panel(game,touch){
   const status=areaName(game)
   const badge=royale?game.alive+' '+t('remaining'):t(game.options.mode)
   const allies=team?legend('ally','mapAlly')+(game.online?territory('ping'):''):''
-  const mission=royale?legend('loot','pickups')+legend('safe','inRing')+legend('next','nextRing'):legend('site','mapSite')
+  const mission=royale?legend('loot','pickups'):legend('site','mapSite')
   const kind=airborne(game)?'deck':'access'
   const terrain=territory('walkway')+territory('roof')+'<div id="atlasSurface"><i class="legend-'+kind+'"></i>'+legendText(kind)+'</div>'
 

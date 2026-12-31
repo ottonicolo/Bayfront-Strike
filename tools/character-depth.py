@@ -7,7 +7,7 @@ from transformers import AutoModelForDepthEstimation
 
 base=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
-parser.add_argument('--source',type=Path,default=base/'sources/artwork/PolyU-Battleground-1.2/characters')
+parser.add_argument('--source',type=Path,default=base/'sources/artwork/PolyU-Battleground-1.3/characters')
 parser.add_argument('--model',type=Path,required=True)
 parser.add_argument('--out',type=Path,default=base/'target/character-depth')
 args=parser.parse_args()

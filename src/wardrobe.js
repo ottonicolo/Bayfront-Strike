@@ -26,8 +26,12 @@ export const looks=Object.freeze(Array.from({length:128},(_,n)=>{
     dye:(v+type*3)%16,fx:n%32===0?0:1+(type+v*5)%7
   })
 }))
-const costumes=Object.freeze(looks.map((look,i)=>i%8%3===1?
-  Object.freeze({...look,face:humans+(Math.floor(i/8)*3+Math.floor(i%8/3))%species.length}):look))
+const costumes=Object.freeze(Array.from({length:looks.length*2},(_,i)=>{
+  const source=looks[i%looks.length]
+  const look=i<looks.length?source:{...source,head:(source.head+1)%8,dye:(source.dye+7)%16}
+  const face=i%8%3===1?humans+(Math.floor(i/8)*3+Math.floor(i%8/3))%species.length:look.face
+  return Object.freeze({...look,face})
+}))
 export function previewLook(value){
   return typeof value==='string'&&/^\d{1,3}$/.test(value)?looks[Number(value)-1]:undefined
 }
@@ -40,9 +44,9 @@ export function matchLooks(seed,chosen=starter){
     const swap=order[i]
     order[i]=order[k];order[k]=swap
   }
-  const out=order.slice(0,99)
+  const out=order.slice(0,199)
   const conflict=out.findIndex(a=>a.head===chosen.head&&a.body===chosen.body&&a.pack===chosen.pack&&a.pants===chosen.pants)
-  if(conflict>=0)out[conflict]=order[99]
+  if(conflict>=0)out[conflict]=order[out.length]
   out.push(chosen)
   return out
 }
@@ -101,7 +105,7 @@ export function equip(locker,look){
 export function reward(game){
   if(game?.phase!=='end')return 0
   const kills=Math.min(35,Math.max(0,game.hero.kills||0))
-  const teams=100/(game.squadSize||1)
+  const teams=(game.actors?.length||200)/(game.squadSize||1)
   const place=game.mode==='royale'?Math.floor((teams-Math.max(1,game.placement||teams))*25/teams)*5:0
   return 105+kills*9+(game.winner===0?100:0)+place
 }

@@ -55,6 +55,36 @@ def ready(page,action,timeout=60000):
     faults=page.evaluate(BOUNDS)
     check(not faults,str((action,faults)))
 
+def pointer(page,locked):
+    page.wait_for_function("""locked=>{
+        const world=document.getElementById('world')
+        const actual=document.pointerLockElement||document.webkitPointerLockElement
+        const mode=document.body.dataset.look
+        if(!locked)return !actual&&!mode
+        if(!world.requestPointerLock&&!world.webkitRequestPointerLock)return mode==='relative'
+        return actual===world&&mode==='locked'&&getComputedStyle(world).cursor==='none'
+    }""",arg=locked,polling=40,timeout=30000)
+
+def release_lesson(page,action):
+    pointer(page,True)
+    page.keyboard.press('Escape')
+    pointer(page,False)
+    visible(page,f'#lesson[data-action="{action}"][data-released=true] #introSkip')
+    check(page.locator('body').get_attribute('data-state')=='tutorial','Escape ended the tutorial')
+
+def recapture_lesson(page,action):
+    release_lesson(page,action)
+    check(page.locator('#introText').text_content()=='Resume','Missing click-to-resume prompt')
+    if action=='KeyW':
+        page.keyboard.press('KeyW')
+        page.wait_for_timeout(250)
+        pointer(page,False)
+    page.mouse.click(310,264)
+    pointer(page,True)
+    check(page.locator('#lesson').evaluate("""(e,action)=>e.dataset.action===action&&
+        e.dataset.released==='false'&&e.dataset.busy==='false'""",action),
+        'The capture click also performed '+action)
+
 def unchanged(page,key,compare=False):
     target=page.locator('#lesson')
     action=target.get_attribute('data-action')
@@ -128,6 +158,8 @@ def practice(page,folder):
     ammo={}
     for index,action in enumerate(STEPS):
         ready(page,action,180000 if index==0 else 60000)
+        pointer(page,action not in ('pin','closeMap','end'))
+        if action in ('KeyW','look','fire'):recapture_lesson(page,action)
         if action in ['KeyW','look','fire','KeyM','pin','closeMap','end']:snapshot(page,folder,action)
         if action=='end':break
         preference(page,None)
@@ -151,6 +183,7 @@ def practice(page,folder):
     check(ammo['KeyQ'][0]!=ammo['KeyV'][0],'Sidearm '+str(ammo))
     page.locator('#introDone').click()
     visible(page,'body[data-state=room] #partyCreate')
+    pointer(page,False)
     preference(page,'done')
     snapshot(page,folder,'room')
     print('PASS  All 16 steps, wrong keys, static practice, ammo, map and room return',flush=True)
@@ -166,8 +199,10 @@ def practice(page,folder):
     unchanged(page,'KeyW')
     page.keyboard.press('KeyZ')
     ready(page,'KeyA')
+    release_lesson(page,'KeyA')
     page.locator('#introSkip').click()
     visible(page,'body[data-state=options] #replayIntro')
+    pointer(page,False)
     check(page.locator('[data-binding=KeyW]').text_content()=='Z','Binding changed during replay')
     page.locator('#options .close').click()
     page.reload(wait_until='domcontentloaded')
@@ -197,17 +232,51 @@ def skip(page,folder):
     preference(page,None)
     page.keyboard.press('KeyW')
     ready(page,'KeyA')
+    release_lesson(page,'KeyA')
     snapshot(page,folder,'skip')
     page.locator('#introSkip').click()
     page.locator('body[data-state=playing][data-game-mode=campaign]').wait_for(state='attached')
+    pointer(page,True)
     preference(page,'done')
     check(page.locator('#lesson').is_hidden(),'Tutorial remained visible in game')
     check(page.locator('#world').get_attribute('data-face')==str(selected),'Campaign did not inherit the chosen character')
     snapshot(page,folder,'campaign')
     print('PASS  Early skip starts the selected campaign',flush=True)
 
+def pointer_modes(page,folder):
+    loaded(page)
+    for index,mode in enumerate(('royale','squad','campaign','coop')):
+        page.locator(f'#modes button[data-mode="{mode}"]').click()
+        page.locator('#play').click()
+        if not index:page.locator('#veteran').click()
+        running=f'body[data-state=playing][data-game-mode="{mode}"]'
+        page.locator(running).wait_for(state='attached')
+        pointer(page,True)
+        for native in (False,True):
+            if native:
+                page.evaluate('document.exitPointerLock()')
+            else:
+                page.keyboard.press('Escape')
+            visible(page,'body[data-state=paused] #resume')
+            pointer(page,False)
+            if native:
+                page.locator('#resume').click()
+            else:
+                check(page.evaluate("document.elementFromPoint(30,30).id==='overlay'"),'Pause backdrop blocked')
+                page.mouse.click(30,30)
+            pointer(page,True)
+            check(page.locator(running).count()==1,'Did not resume '+mode)
+        page.keyboard.press('Escape')
+        visible(page,'#leave')
+        pointer(page,False)
+        page.locator('#leave').click()
+        visible(page,'body[data-state=menu] #play')
+        pointer(page,False)
+        print('PASS ',mode,'launch, Escape and one-click recapture, native unlock, clean exit',flush=True)
+
 def exercise(browser,url,case,args):
     run,query={'full':(practice,'?lang=en'),'veteran':(invitation,'?lang=zh-Hans#room=ABCD23YZ'),
+               'pointer':(pointer_modes,'?lang=en&quality=performance'),
                'skip':(skip,'?lang=zh-Hant&mode=campaign&arena=switchyard')}[case]
     page=browser.new_page(viewport={'width':1152,'height':720},service_workers='block')
     page.set_default_timeout(180000)
@@ -233,7 +302,8 @@ def exercise(browser,url,case,args):
         snapshot(page,args.screens,case+'-failure')
         state=page.evaluate("""()=>[document.body.dataset.state,document.querySelector('#lesson')?.dataset.action,
           document.querySelector('#lesson')?.dataset.busy,document.getElementById('introKey')?.textContent,
-          document.getElementById('problem')?.textContent]""")
+          document.getElementById('problem')?.textContent,document.body.dataset.look,document.pointerLockElement?.id,
+          document.getElementById('lesson')?.dataset.released,document.hasFocus()]""")
         print('FAIL ',case,state,issues,flush=True)
         raise
     finally:
@@ -245,7 +315,7 @@ def main():
     parser.add_argument('--url')
     parser.add_argument('--browser',default='chrome',choices=['chrome','chromium','msedge','webkit'])
     parser.add_argument('--screens',type=Path)
-    parser.add_argument('--case',choices=['full','skip','veteran','all'],default='all')
+    parser.add_argument('--case',choices=['full','skip','veteran','pointer','all'],default='all')
     args=parser.parse_args()
     if args.screens:args.screens.mkdir(parents=True,exist_ok=True)
     target=nullcontext(args.url) if args.url else local_site(None,args.site.resolve())

@@ -147,15 +147,12 @@ test('Fitting all presets swaps exactly the requested gear, portrait and animati
     assert.equal(piece(frames,'Close Wind hair',2*(look.face&3)+Number(look.face>=4)).count,Number(!pet&&look.head===0))
     assert.equal(piece(frames,'Face shield').visible,!pet&&look.head===3)
     assert.equal(piece(frames,'Tied hair').visible,!pet&&look.face>=4&&![2,5,6].includes(look.head))
-    assert.equal(piece(frames,'Peace sign').count,Number(look.face===9))
+    assert.equal(frames.group.getObjectByName('Peace sign'),undefined)
     for(const side of [-1,1]){
-      const fist=look.face===10||look.face===15||look.face===17&&side===1
-      const peace=look.face===9&&side===-1
       const bare=look.face===11||look.face===19
       assert.equal(piece(frames,'Glove '+side).count,Number(!pet))
       assert.equal(piece(frames,'Bare paw '+side).count,Number(bare))
-      assert.equal(piece(frames,'Paw '+side).count,Number(pet&&!fist&&!peace&&!bare))
-      assert.equal(piece(frames,'Raised fist '+side).count,Number(fist))
+      assert.equal(piece(frames,'Paw '+side).count,Number(pet&&!bare))
     }
     assert.equal(piece(frames,solo.weapon).visible,false)
     assert.equal(frames.muzzle(0),null)
@@ -217,7 +214,7 @@ test('First frame, free kit, first person, culling and death leave no costume pa
 test('Distance changes retain an outfit without flickering between adjacent detail levels',()=>{
   const frames=createFrames(100)
   const cast=Array.from({length:100},(_,i)=>actor(i))
-  const set=matchLooks(254)
+  const set=matchLooks(254).slice(0,cast.length)
   const eye=new Vector3()
   for(const [z,prefix,budget] of [[3,'Close ',6200000],[13,'Close ',6200000],[17,'',1450000],[13,'',1450000],[42,'Distant ',310000],[34,'Distant ',310000],[27,'',1450000],[4,'Close ',6200000]]){
     eye.z=z

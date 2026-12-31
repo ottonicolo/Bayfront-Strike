@@ -129,7 +129,7 @@ PROBE="""async()=>{
 }"""
 
 def play_round(page,entry):
-    from portable import choose_veteran,flight,launch_button,wait_check,PROFILE,INTRO
+    from portable import campus_roster,choose_veteran,flight,launch_button,wait_check,PROFILE,INTRO
     playing=page.locator('body[data-state="playing"]')
     resume=page.locator('#resume')
     launch_button(page,'play' if entry==ENTRIES[0] else 'continue')
@@ -160,7 +160,7 @@ def play_round(page,entry):
     page.locator('#continue').wait_for(state='visible')
     data=page.evaluate('key=>JSON.parse(localStorage.getItem(key))',PROFILE)
     assert data['version']==2 and data['match']['options']['mode']=='royale'
-    assert len(data['match']['actors'])==100
+    campus_roster(data['match'])
     pilot=data['match']['actors'][0]
     assert data['match']['drop'] and pilot['drop']['stage']==stage and pilot['fired']==0
     assert page.evaluate("key=>localStorage.getItem(key)==='done'",INTRO)

@@ -19,6 +19,10 @@ TITLE = 'PolyU Battleground'
 PROFILE = 'polyu-battleground.profile.v1'
 INTRO = 'polyu-battleground.intro.v1'
 MODES = ('royale', 'squad', 'campaign', 'coop')
+CAMPUS_PLAYERS = 200
+CAMPUS_SQUADS = 50
+OPENING_ROSTERS = {'royale': CAMPUS_PLAYERS, 'squad': CAMPUS_PLAYERS, 'campaign': 3, 'coop': 8}
+SAVE_BYTES = 1024 * 1024
 MAX_BYTES = 512 * 1024 * 1024
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -156,6 +160,9 @@ def mode_select(page, mode):
     page.locator(f'#modes [data-mode="{mode}"]').click()
     require(page.locator('#modes [aria-pressed=true]').get_attribute('data-mode') == mode, 'Wrong selection')
     campus = mode in ('royale', 'squad')
+    if campus:
+        number = CAMPUS_SQUADS if mode == 'squad' else CAMPUS_PLAYERS
+        require(str(number) in page.locator('#details').text_content(), 'Incorrect campus match size')
     require(page.locator('body').get_attribute('data-menu-mode') == mode and
             page.locator('body').get_attribute('data-terrain') == ('campus' if campus else 'district') and
             page.locator('#location').is_disabled() == campus and page.locator('#following').is_hidden() == campus and
@@ -180,6 +187,25 @@ def choose_veteran(page, expected=None, storage=True):
     return shown
 
 
+def campus_roster(game):
+    mode = game['options']['mode']
+    actors = game['actors']
+    require(mode in ('royale', 'squad') and game['mode'] == 'royale' and len(actors) == CAMPUS_PLAYERS,
+            'Incorrect campus roster')
+    size = 4 if mode == 'squad' else 1
+    require(all(a['id'] == i and a['team'] == i // size for i, a in enumerate(actors)), 'Inconsistent team assignment')
+    live = [a for a in actors if a['alive']]
+    require(game['alive'] == len(live) and game['teams'] == len({a['team'] for a in live}), 'Incorrect survivors')
+    require(game['remaining'] == 0 and game.get('zone') is None, 'Unexpected campus clock limit or ring')
+
+
+def campus_location(page):
+    require(page.get_attribute('#world', 'data-area') == 'campus', 'Wrong campus map')
+    place = page.locator('#place').text_content()
+    require(re.fullmatch(r'(?:[A-E][1-7] · [A-Z][A-Za-z .-]*|[A-Z]{1,4} · Rooftop)', place),
+            'Wrong campus sector or rooftop ' + repr(place))
+
+
 def snapshot(page):
     data = page.evaluate('key=>JSON.parse(localStorage.getItem(key))', PROFILE)
     require(data and data.get('serial', 0) > 0 and data.get('match'), 'Paused match was not saved')
@@ -187,11 +213,9 @@ def snapshot(page):
     mode = game['options']['mode']
     require(data['version'] == 2 and mode in MODES and game['phase'] == 'live', f'Unexpected state {game["phase"]}')
     require(game['mode'] == ('royale' if mode in ('royale', 'squad') else 'relay'), 'Incorrect ruleset')
-    require(len(game['actors']) == {'royale': 100, 'squad': 100, 'campaign': 3, 'coop': 8}[mode],
-            'Incorrect opening roster')
+    require(len(game['actors']) == OPENING_ROSTERS[mode], 'Incorrect opening roster')
     if game['mode'] == 'royale':
-        size = 4 if mode == 'squad' else 1
-        require(all(a['team'] == i // size for i, a in enumerate(game['actors'])), 'Inconsistent team assignment')
+        campus_roster(game)
     hero = game['actors'][0]
     require(hero['fired'] > 0, 'Player did not fire')
     return dict(serial=data['serial'], mode=mode, arena=game['options']['arena'], ticks=game['ticks'],
@@ -247,11 +271,12 @@ def flight(page, stage):
             ['day','night','dusk'].includes(v.light)
     }""", arg=stage, polling=80)
     require(page.locator('#altimeter').is_visible() == bool(stage), 'Altitude display disagrees with flight stage')
+    if stage == 'plane':
+        page.locator(f'#blue:text-is("{CAMPUS_PLAYERS}")').wait_for(state='attached')
 
 
 def land(page):
     flight(page, 'plane')
-    page.locator('#blue:text-is("100")').wait_for(state='attached')
     initial = page.locator('#ammo').text_content()
     page.keyboard.press('b')
     page.mouse.down()

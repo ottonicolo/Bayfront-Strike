@@ -65,6 +65,7 @@ export function lesson(game,stage,input,profile,sound,finish){
   const ac=new AbortController()
   const listen=(el,k,f)=>el.addEventListener(k,f,{signal:ac.signal})
   let index=0,busy=false,frame=0,third=false,action='',view,base,drawn=false
+  let released=!input.directing,continueStep=null
   let turnX=0,turnY=0
   const configure=()=>stage.configure(profile.options,{...profile.locker,third})
   function mapPaint(){
@@ -82,30 +83,51 @@ export function lesson(game,stage,input,profile,sound,finish){
     const [mag,reserve]=chamber(a)
     $('introAmmo').textContent=gear[a.weapon].name+'  ·  '+mag+' / '+reserve
   }
+  function instruction(){
+    const finished=action==='end'
+    root.dataset.released=String(released)
+    root.querySelector('.badge').textContent=input.directing&&!input.touch?'Esc · '+t('AltLeft'):t('guideTitle')
+    $('introSkip').hidden=finished
+    $('introDone').hidden=!finished
+    $('introKey').hidden=finished
+    $('introKey').textContent=finished?'':released?t('leftClick'):prompts[action]?t(prompts[action]):input.label(action==='closeMap'?'KeyM':action)
+    $('introText').textContent=finished?t('introFinish'):released?t('resume'):t(names[action]||action)
+  }
   function prompt(){
     action=actions[index]||'end'
     root.dataset.action=action
     root.dataset.busy='false'
-    const finished=action==='end'
-    $('introSkip').hidden=finished
-    $('introDone').hidden=!finished
-    $('introKey').hidden=finished
-    $('introKey').textContent=finished?'':prompts[action]?t(prompts[action]):input.label(action==='closeMap'?'KeyM':action)
-    $('introText').textContent=finished?t('introFinish'):t(names[action]||action)
+    instruction()
     $('introCount').textContent=Math.min(index+1,actions.length)+' / '+actions.length
     $('introProgress').style.transform='scaleX('+index/actions.length+')'
-    if(finished)$('introDone').focus({preventScroll:true})
+    if(action==='end')$('introDone').focus({preventScroll:true})
+  }
+  function release(){
+    if(released||!map.hidden||action==='closeMap'||action==='end')return
+    released=true
+    instruction()
+  }
+  function resume(){
+    released=false
+    input.enter(true)
+    instruction()
+    continueStep?.()
+    continueStep=null
   }
   function perform(code){
-    if(busy||code!==action||action==='end'||!drawn)return
+    if(released||busy||code!==action||action==='end'||!drawn)return
     busy=true
     root.dataset.busy='true'
     if(action==='KeyV'){third=!third;configure()}
-    if(action==='KeyM'){map.hidden=false;mapPaint()}
+    if(action==='KeyM'){input.leave();map.hidden=false;mapPaint()}
     if(action==='closeMap')map.hidden=true
     if(action==='pin')mapPaint()
     let ticks=0,last=performance.now(),debt=dt
     function step(now){
+      if(released){
+        continueStep=()=>{last=performance.now();frame=requestAnimationFrame(step)}
+        return
+      }
       debt+=Math.min(2.2,Math.max(0,(now-last)/1000))
       last=Math.max(now,last)
       let elapsed=0,complete=false
@@ -130,14 +152,17 @@ export function lesson(game,stage,input,profile,sound,finish){
     e.preventDefault()
     perform(code==='KeyM'&&action==='closeMap'?'closeMap':code)
   })
-  listen(canvas,'pointermove',e=>{
-    if(action!=='look'||busy||!e.movementX&&!e.movementY)return
-    turnX=clamp(e.movementX*.009,-.35,.35)
-    turnY=clamp(e.movementY*.006,-.17,.17)
+  function look(e){
+    if(released||action!=='look'||busy||!e.movementX&&!e.movementY)return
+    turnX=clamp((e.movementX||0)*.009,-.35,.35)
+    turnY=clamp((e.movementY||0)*.006,-.17,.17)
     if(Math.abs(turnX)<.045&&Math.abs(turnY)<.045)turnX=(turnX<0?-1:1)*.067
     perform('look')
-  })
+  }
+  listen(canvas,'pointermove',look)
+  listen(canvas,'mousemove',look)
   listen(canvas,'pointerdown',e=>{
+    if(released){if(e.button===0){e.preventDefault();resume()}return}
     if(e.button===0||e.button===2){e.preventDefault();perform(e.button===0?'fire':'aim')}
   })
   listen(canvas,'contextmenu',e=>e.preventDefault())
@@ -155,13 +180,15 @@ export function lesson(game,stage,input,profile,sound,finish){
   render()
   drawn=true
   prompt()
-  return ()=>{
+  function close(){
     ac.abort()
     cancelAnimationFrame(frame)
     map.hidden=true
     $('introDone').hidden=true
     $('introSkip').hidden=false
     delete root.dataset.action
+    delete root.dataset.released
     stage.configure(profile.options,profile.locker)
   }
+  return {release,close}
 }

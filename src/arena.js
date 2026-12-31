@@ -80,7 +80,7 @@ function arrivals(area){
     }
   }
   for(const p of choices)rank(p)
-  while(choices.length<160&&hi>=100){
+  while(choices.length<240&&hi>=81){
     const n=candidates[top],at=[n.x,n.z]
     choices.push(at)
     rank(at)

@@ -94,7 +94,7 @@ function returnRoom(){
   if(!session)return
   if(!room.link.end())toRoom()
 }
-let follow=null,exitLesson=null,practising=false
+let follow=null,guide=null,practising=false
 function choose(next){
   if(!firstVisit()){next();return}
   follow=next
@@ -117,7 +117,7 @@ function next(){
   remember()
   if(practising){
     selection++
-    exitLesson?.();exitLesson=null
+    guide?.close();guide=null
     practising=false
     $('introSkip').classList.remove('available')
     shutdown()
@@ -282,7 +282,11 @@ function openStore(outfit){
 $('store').onclick=()=>openStore()
 $('exitStore').onclick=dismiss
 function pause(){
-  if(practising)return
+  if(practising){
+    input.leave()
+    guide?.release()
+    return
+  }
   if(state==='starting'){
     if(session){leave();return}
     selection++
@@ -339,13 +343,17 @@ function dismiss(){
 }
 function escape(){
   if(state==='welcome')cancelWelcome()
-  else if(practising)next()
+  else if(practising)pause()
   else if(state==='room')room.cancel()
   else if(state==='playing'||state==='starting')pause()
   else if(['options','shop','record','ask','tactical','outfitter'].includes(state))dismiss()
 }
 for(const button of document.querySelectorAll('.close:not(#welcomeClose)'))button.onclick=dismiss
-$('overlay').onclick=e=>{if(e.target===$('overlay')&&['options','record','ask'].includes(state))dismiss()}
+$('overlay').onclick=e=>{
+  if(e.target!==$('overlay'))return
+  if(state==='paused')resume()
+  else if(['options','record','ask'].includes(state))dismiss()
+}
 $('settings').onclick=$('adjust').onclick=openSettings
 $('resume').onclick=resume
 $('leave').onclick=$('home').onclick=leave
@@ -529,7 +537,7 @@ async function enter(){
   if(!pending)return
   if(practising){
     setState('tutorial')
-    exitLesson=lesson(game,stage,input,profile,audio,next)
+    guide=lesson(game,stage,input,profile,audio,next)
     return
   }
   setState('playing')
@@ -548,7 +556,7 @@ async function enter(){
 function begin(build,continuing=false){
   setState('starting')
   $('action').textContent=t('loading')
-  if(!practising)input.enter()
+  input.enter(practising)
   audio.unlock()
   try{
     game=typeof build==='function'?build():build
@@ -576,7 +584,7 @@ $('continue').onclick=()=>{if(body.dataset.loaded==='true')choose(()=>begin(()=>
 $('again').onclick=()=>session?returnRoom():begin(()=>createGame(game.options))
 function fail(key){
   stop()
-  if(practising){exitLesson?.();exitLesson=null;practising=false;follow=null;shutdown()}
+  if(practising){guide?.close();guide=null;practising=false;follow=null;shutdown()}
   if(session){shutdown();room.link.leave()}
   save()
   setState('error')

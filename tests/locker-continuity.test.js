@@ -50,18 +50,18 @@ test('Re-equipping in the lobby preserves every unrelated opponent in a suspende
   assert.equal(next.locker.third,true)
   assert.deepEqual(next.locker.worn,looks[51])
   const updated=roster(next)
-  for(let i=0;i<99;i++){
+  for(let i=0;i<199;i++){
     if(original[i]===updated[i])continue
     assert.ok(gear(original[i])===gear(looks[51])||gear(updated[i])===gear(starter))
   }
-  assert.ok(next.dress(original[99]))
+  assert.ok(next.dress(original[199]))
   assert.deepEqual(roster(createProfile()),original)
   for(const seed of [1,3,79,2135,4294967295]){
     const initial=matchLooks(seed)
     for(const look of looks){
       const line=matchLooks(seed,look)
-      assert.equal(new Set(line.map(gear)).size,100)
-      assert.ok(line.slice(0,99).filter((item,i)=>item!==initial[i]).length<=2)
+      assert.equal(new Set(line.map(gear)).size,200)
+      assert.ok(line.slice(0,199).filter((item,i)=>item!==initial[i]).length<=2)
     }
   }
 })
@@ -85,10 +85,10 @@ test('An exact-balance custom purchase, free changes and a resumed match share o
   assert.equal(active.locker.balance,0)
   assert.equal(active.locker.worn.face,7)
   for(const round of [a,old]){
-    for(const actor of round.actors.slice(1,13))eliminateRoyale(round,actor)
+    for(const actor of round.actors.slice(1,25))eliminateRoyale(round,actor)
     eliminateRoyale(round,round.hero)
   }
-  assert.equal(a.placement,88)
+  assert.equal(a.placement,176)
   assert.equal(active.settle(a),120)
   assert.equal(active.settle(a),0)
   assert.equal(active.settle(old),0)
@@ -111,7 +111,7 @@ test('Invalid live snapshots and invalid placements cannot replace an intact che
   actor.position.x=x
   eliminateRoyale(g,g.hero)
   const actual=g.placement
-  for(const value of [-1,0,2.1,101,NaN,Infinity,'invalid',null]){
+  for(const value of [-1,0,2.1,201,NaN,Infinity,'invalid',null]){
     g.placement=value
     assert.equal(p.settle(g),0)
     assert.equal(p.save(g),false)
@@ -189,7 +189,7 @@ test('Importing a backup invalidates old rounds and rewards stop at the wallet l
   assert.ok(skipDrop(second))
   for(const actor of second.actors.slice(0,4))eliminateRoyale(second,actor)
   assert.equal(second.phase,'end')
-  assert.equal(second.placement,25)
+  assert.equal(second.placement,50)
   assert.equal(p.settle(second),0)
   assert.equal(createProfile().stats.matches,2)
   assert.ok(p.dress({...starter,head:1}))

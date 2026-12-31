@@ -1,3 +1,4 @@
+import {validGround} from './terrain.js'
 import {validPlace} from './storeys.js'
 import {Vector3} from 'three'
 import {Battle,checkChoice,createGame,modes,normalMatch,rules,castSize,partySize,chapterOf,chapterArea} from './battle.js'
@@ -9,7 +10,7 @@ import {captureRoyale,validRoyale,restoreRoyale} from './royale-save.js'
 import {freshLocker,upgradeLocker,validLocker,lockLocker,reward,equip} from './wardrobe.js'
 
 const key='polyu-battleground.profile.v1'
-export const maxSize=393216
+export const maxSize=1048576
 const actions=new Set('KeyW KeyS KeyA KeyD Space ShiftLeft ControlLeft AltLeft KeyE KeyR KeyB KeyQ Digit1 Digit2 KeyH KeyF F3 KeyM KeyV'.split(' '))
 const target=/^(Key[A-Z]|Digit\d|F[1-9]|F10|Numpad\d|Arrow(Left|Right|Up|Down)|Space|ShiftLeft|ControlLeft|AltLeft|AltRight|Enter|BracketLeft|BracketRight|Slash|Backslash|Period|Comma|Quote|Semicolon|Backquote|Minus|Equal)$/
 const plain=o=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype
@@ -104,7 +105,8 @@ function events(names,fields={}){
     eventSchemas.set(kind,[...(eventSchemas.get(kind)||[]),test])
   }
 }
-events('spawn start buy draw reload empty jump land step pulse')
+events('fall',{amount:int(1,100)})
+events('out spawn start buy draw reload empty jump land step pulse')
 events('prepare start',{round:int(1,rules.relay.rounds)})
 events('link break',{node:flag})
 events('result',{winner:flag,reason:reasons,final:bool})
@@ -129,7 +131,7 @@ const botShape=schema({
 const count=int(0,1000000)
 const actorShape=schema({
   id,team:flag,place:int(0,254),inside:bool,useHeld:bool,position:point,yaw:num(-1e8,1e8),pitch:num(-Math.PI/2,Math.PI/2),
-  speed:num(0,7.11),crouch:unit,grounded:bool,sprint:bool,moveX:num(-7.11,7.11),moveZ:num(-7.11,7.11),vy:num(-20,6.12),
+  speed:num(0,7.11),crouch:unit,grounded:bool,sprint:bool,moveX:num(-7.11,7.11),moveZ:num(-7.11,7.11),vy:num(-80,7.46),
   fire:activeTime,hit:activeTime,death:activeTime,hp:int(0,100),shield:int(0,45),alive:bool,respawn:num(-1,2.37),
   grace:num(0,1.33),weapon,primary:weapon,ammo:ammoValid,reload:unit,draw:unit,bloom:unit,shots:count,ads:unit,
   punch:num(-1,1),sway:num(-1,1),kills:count,deaths:count,assists:count,streak:count,best:count,heads:count,
@@ -142,7 +144,7 @@ function validActor(a,i,match,arena,ceiling){
   if(Math.max(a.fire,a.death,a.hit)>match.time+10.1||a.grounded&&a.vy!==0)return false
   const b=a.bot,n=arena.nodes.length
   if(b.focus!==-1&&(b.focus>=match.actors.length||Number(b.focus>=partySize(match.options.mode))===a.team))return false
-  if(Math.max(Math.abs(b.lastX),Math.abs(b.searchX))>arena.width+10||Math.max(Math.abs(b.lastZ),Math.abs(b.searchZ))>arena.depth+9)return false
+  if(Math.max(Math.abs(b.lastX),Math.abs(b.searchX))>arena.width+15||Math.max(Math.abs(b.lastZ),Math.abs(b.searchZ))>arena.depth+15)return false
   const route=b.route
   if(b.goal>=n||route.length>n||route.length&&route.at(-1)!==b.goal||new Set(route).size!==route.length)return false
   for(let j=0;j<route.length;j++){
@@ -153,11 +155,7 @@ function validActor(a,i,match,arena,ceiling){
   if(a.inside)return false
   const p=a.position
   if(Math.abs(p.x)>arena.width-radius+.001||Math.abs(p.z)>arena.depth-radius+.001||p.y<0||p.y>ceiling)return false
-  const checked={...p}
-  arena.resolve(checked)
-  if(Math.hypot(checked.x-p.x,checked.z-p.z)>.005)return false
-  const delta=p.y-arena.surface(p)
-  return delta>=-.14&&delta<=(a.grounded?.16:4.6)
+  return validGround(arena,a)
 }
 const flags=v=>array(v,2)&&v.every(count)
 const pinCheck=schema({x:num(-128,128),z:num(-194,194)})
@@ -257,6 +255,9 @@ function decode(text){
     const data=JSON.parse(text)
     migrate(data)
     upgradeLocker(data.locker)
+    const old=data.match
+    if(data.version===2&&old?.mode==='royale'&&old.actors?.length===100&&old.remaining>0&&
+       old.ticks/120===old.time&&old.remaining+old.time===1730&&old.actors.every((a,i)=>a?.id===i&&int(0,100)(a.hp)))data.match=null
     return format(data)&&(!data.match||data.serial>0)?data:null
   }catch{return null}
 }

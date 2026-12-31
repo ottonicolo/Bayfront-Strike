@@ -76,7 +76,7 @@ def inspect(page, out, group, failures, standard=False):
             detail = mirror.screenshot(path=out / '05-nia-unmasked.png', animations='disabled')
             check(len(detail) > 3500 and hash(detail) not in hashes, 'Missing unmasked portrait')
             hashes.add(hash(detail))
-        print(f'{code} · headgear {hat} · front, side, back and idle pose', flush=True)
+        print(f'{code} · headgear {hat} · front, side, back and standing view', flush=True)
     click(page, '#exitStore')
     page.locator('#outfitter').wait_for(state='hidden')
     check(not failures, failures[:4])

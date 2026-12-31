@@ -1,3 +1,4 @@
+import {validGround} from './terrain.js'
 import {building} from './places.js'
 import {validPlace} from './storeys.js'
 import {dropRules,validDrop,skipDrop} from './drop.js'
@@ -8,7 +9,7 @@ import {getArena,radius} from './arena.js'
 import {gear,loadout,mains} from './ordnance.js'
 import {refreshZone,royaleRules} from './royale.js'
 
-const {players,time,supplies,grace}=royaleRules
+const {players,supplies,grace}=royaleRules
 const between=(lo,hi)=>n=>Number.isFinite(n)&&n>=lo&&n<=hi
 const integer=(lo,hi)=>n=>Number.isSafeInteger(n)&&n>=lo&&n<=hi
 const bool=v=>typeof v==='boolean'
@@ -17,7 +18,7 @@ const plain=o=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.
 const tuple=(length,check)=>v=>Array.isArray(v)&&v.length===length&&v.every(check)
 const weapon=k=>loadout.includes(k)
 const coordinate=between(-1024,1024),point=record({x:coordinate,y:coordinate,z:coordinate})
-const unit=between(0,1),timer=between(0,time+11),counter=integer(0,100000),zero=same(0)
+const unit=between(0,1),timer=between(0,Number.MAX_SAFE_INTEGER/120+11),counter=integer(0,Number.MAX_SAFE_INTEGER),zero=same(0)
 const id=integer(0,players-1),other=integer(-1,players-1)
 const flag=same(false),idle=same(-1),empty=tuple(2,zero)
 const ammo=tuple(loadout.length,(pair,index)=>{
@@ -38,20 +39,20 @@ function event(kinds,fields={}){
 }
 event('start step jump land draw reload empty out')
 event('loot',{hp:integer(0,36),shield:integer(0,30),ammo:integer(0,82)})
-event('storm',{amount:integer(1,100)})
+event('fall',{amount:integer(1,100)})
 event('shot',{start:point,point,weapon,solid:bool,target:other})
-event('kill',{target:id,weapon,head:bool,streak:integer(1,99)})
+event('kill',{target:id,weapon,head:bool,streak:integer(1,players-1)})
 event('hit',{target:id,head:bool,amount:integer(1,145)})
 const bot=record({
   post:integer(0,254),focus:other,goal:integer(-1,100000),route:q=>Array.isArray(q)&&q.length<=256,
   active:between(-1,5),scan:unit,fireDelay:between(0,2),strafe:between(-1,2),side:integer(-1,1),
   walk:between(0,4),stuck:unit,lastX:coordinate,lastZ:coordinate,searchX:coordinate,searchZ:coordinate,
-  memory:between(0,3),hearing:unit,lane:zero,hesitate:between(-time,2),engaged:counter
+  memory:between(0,3),hearing:unit,lane:zero,hesitate:between(-Number.MAX_SAFE_INTEGER/120,2),engaged:counter
 })
 const speed=between(-55,55)
 const model=record({
   drop:v=>v===null||plain(v),id,team:id,place:integer(0,254),inside:bool,useHeld:bool,position:point,yaw:between(-1e8,1e8),pitch:between(-Math.PI/2,Math.PI/2),
-  speed:between(0,7.12),crouch:unit,grounded:bool,sprint:bool,moveX:speed,moveZ:speed,vy:between(-60,6.12),
+  speed:between(0,7.12),crouch:unit,grounded:bool,sprint:bool,moveX:speed,moveZ:speed,vy:between(-80,7.46),
   fire:timer,hit:timer,death:timer,hp:integer(0,100),shield:integer(0,45),alive:bool,respawn:zero,
   grace:between(0,grace),weapon,primary:k=>mains.includes(k),ammo,reload:unit,draw:unit,bloom:unit,shots:counter,
   ads:unit,punch:unit,sway:between(-1,1),kills:id,deaths:integer(0,1),assists:zero,streak:id,best:id,heads:id,
@@ -65,8 +66,8 @@ const matchShape={
   waypoint:v=>v===null||pinCheck(v),
   options:o=>plain(o)&&Object.keys(o).length===4&&checkChoice(o)&&isRoyale(o.mode),
   mode:same('royale'),level:v=>typeof v==='string',phase:same('live'),
-  seed:integer(0,4294967295),startingSeed:integer(1,4294967295),ticks:integer(0,time*120-1),time:timer,
-  remaining:between(0,time),auto:bool,round:same(1),score:empty,winner:idle,held:bool,attack:zero,watching:integer(0,3),
+  seed:integer(0,4294967295),startingSeed:integer(1,4294967295),ticks:counter,time:timer,
+  remaining:zero,auto:bool,round:same(1),score:empty,winner:idle,held:bool,attack:zero,watching:integer(0,3),
   roundLoss:empty,route:zero,linked:idle,linker:idle,reason:same(''),overtime:flag,
   drop:v=>v===null||plain(v),teams:integer(2,players),alive:integer(2,players),placement:integer(0,players),actors:tuple(players,model),
   loot:v=>Array.isArray(v)&&v.length<=supplies+players&&v.every(q=>loot(q)||buildingLoot(q)),
@@ -76,8 +77,8 @@ const shape=record(matchShape)
 const fields=Object.keys(matchShape).filter(k=>k!=='actors')
 const validRoute=(b,map)=>{
   if(b.post&&!building(map,b.post))return false
-  if(b.goal>=map.nodes.length||Math.abs(b.lastX)>map.width+10||Math.abs(b.lastZ)>map.depth+9||
-    Math.abs(b.searchX)>map.width+10||Math.abs(b.searchZ)>map.depth+9)return false
+  if(b.goal>=map.nodes.length||Math.abs(b.lastX)>map.width+15||Math.abs(b.lastZ)>map.depth+15||
+    Math.abs(b.searchX)>map.width+15||Math.abs(b.searchZ)>map.depth+15)return false
   if(!b.route.length)return true
   if(b.route.at(-1)!==b.goal||new Set(b.route).size!==b.route.length)return false
   for(let j=0;j<b.route.length;j++){
@@ -98,15 +99,11 @@ function validActor(a,i,map,m){
   if(a.inside)return false
   const p=a.position
   if(Math.abs(p.x)>map.width-radius+.001||Math.abs(p.z)>map.depth-radius+.001||p.y<0||p.y>80)return false
-  const checked={...p}
-  map.resolve(checked)
-  if(Math.hypot(p.x-checked.x,p.z-checked.z)>.005)return false
-  const above=p.y-map.surface(p)
-  return above>=-.15&&above<=(a.grounded?.17:4.6)
+  return validGround(map,a)
 }
 
 export function validRoyale(m){
-  if(!shape(m)||m.level!==m.options.level||m.time!==m.ticks/120||m.remaining!==time-m.time)return false
+  if(!shape(m)||m.level!==m.options.level||m.time!==m.ticks/120)return false
   if(m.drop?!validDrop(m)||Math.abs(m.drop.time-m.time)>1e-6:m.actors.some(a=>a.drop))return false
   if(m.events.some(e=>e.t>m.time+1e-8))return false
   const liveTeams=new Set(m.actors.filter(a=>a.alive).map(a=>a.team))

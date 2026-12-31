@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createGame} from '../src/battle.js'
 import {beginDrop,dropPlane,dropRules,dropTarget,skipDrop,stepDrop,validDrop} from '../src/drop.js'
 import {captureRoyale,restoreRoyale} from '../src/royale-save.js'
-import {building,buildings,roofAt} from '../src/places.js'
+import {building,buildings,roofAt,nearHatch} from '../src/places.js'
 import {validPlace} from '../src/storeys.js'
 
 const dt=1/120
@@ -24,7 +24,9 @@ test('The transport crosses the main campus while the squad remains at the tail 
   const g=flight('squad')
   assert.equal(beginDrop(g),false)
   assert.equal(dropPlane(g).progress,0)
-  assert.ok(dropRules.autoExit>=8&&dropRules.autoExit<dropRules.transit)
+  assert.equal(dropRules.transit,18)
+  assert.equal(dropRules.duration,45)
+  assert.ok(dropRules.autoExit>=16&&dropRules.autoExit<dropRules.transit)
   assert.deepEqual(dropPlane({drop:{time:dropRules.transit}}).progress,1)
   const p=dropPlane(g),a=g.hero
   near(a.position.x,p.x+dropRules.tail*Math.sin(p.yaw))
@@ -35,14 +37,14 @@ test('The transport crosses the main campus while the squad remains at the tail 
   assert.equal(g.reload(),false)
   assert.equal(g.fire(a),false)
   assert.equal(g.buy('smg'),false)
-  advance(g,8*120,{fire:true})
+  advance(g,16*120,{fire:true})
   assert.equal(a.drop.stage,'plane')
   assert.equal(a.fired,0)
   assert.ok(g.actors.some(b=>b.team&&b.drop.stage!=='plane'))
   assert.ok(dropPlane(g).z<0)
-  advance(g,24)
+  advance(g,26)
   assert.equal(a.drop.stage,'fall')
-  assert.ok(a.drop.exit>=8&&a.drop.exit<8.2)
+  near(a.drop.exit,dropRules.autoExit,dt+.00001)
   assert.ok(validDrop(g))
 })
 
@@ -75,7 +77,7 @@ test('A held key never opens the chute, one released simulation tick admits a se
 
 test('The selected exit, map marker and camera yaw determine the actual landing area',()=>{
   const exits=[]
-  for(const frames of [0,237,943]){
+  for(const frames of [0,474,1886]){
     const g=flight()
     advance(g,frames)
     g.step({jump:true})
@@ -88,7 +90,7 @@ test('The selected exit, map marker and camera yaw determine the actual landing 
   assert.ok(gap(exits[1],{x:24,z:102})<8)
   assert.ok(exits[2].z< -120)
   const marked=flight()
-  advance(marked,380)
+  advance(marked,760)
   marked.waypoint={x:23.75,z:101.75}
   marked.step({jump:true})
   assert.ok(gap(dropTarget(marked),marked.waypoint)<7)
@@ -96,7 +98,7 @@ test('The selected exit, map marker and camera yaw determine the actual landing 
   for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
     for(const boost of [false,true]){
       const g=flight('squad',12345)
-      advance(g,240)
+      advance(g,480)
       g.hero.yaw=yaw
       g.step({jump:true})
       const pos=g.hero.position.clone()
@@ -137,7 +139,7 @@ test('Every actor descends above the campus roof mesh to a distinct accessible p
     ['royale',1978,()=>({})],
     ['squad',2678,n=>({jump:n===2||n===50})],
     ['royale',874,n=>({jump:n===237||n===320,x:Math.sin(n/130),z:-.45,boost:n%240<100})],
-    ['squad',39,n=>({jump:n===943||n===1000})]
+    ['squad',39,n=>({jump:n===1886||n===1943})]
   ]
   for(const [mode,seed,keys] of programs){
     const g=flight(mode,seed),{arena}=g
@@ -158,13 +160,13 @@ test('Every actor descends above the campus roof mesh to a distinct accessible p
       if(n%120===0)assert.ok(validDrop(g))
     }
     assert.ok(g.drop.done&&g.drop.time<=dropRules.duration)
-    assert.ok(landed>=18&&landed<=30)
+    assert.ok(landed>=18&&landed<=dropRules.duration)
     assert.equal(g.seed,source)
     assert.equal(high,0)
     assert.ok(travel<.43)
-    assert.equal(new Set(g.actors.map(a=>arena.indexOf(a.position.x,a.position.z))).size,100)
+    assert.equal(new Set(g.actors.map(a=>arena.indexOf(a.position.x,a.position.z))).size,200)
     const roofs=g.actors.filter(a=>a.place)
-    assert.ok(mode==='royale'?roofs.length>=24&&roofs.length<=26:roofs.length>=56&&roofs.length<=64)
+    assert.ok(mode==='royale'?roofs.length>=28&&roofs.length<=30:roofs.length>=116&&roofs.length<=124)
     for(const a of g.actors){
       const {x,y,z}=a.position
       assert.equal(a.drop.stage,'landed')
@@ -190,7 +192,7 @@ test('Every actor descends above the campus roof mesh to a distinct accessible p
 test('Every campus deck accepts a marked squad, including early and late departures',()=>{
   for(const h of buildings(flight().arena)){
     const g=flight('squad',171982+h.id*19)
-    const jump=h.id%2?0:959
+    const jump=h.id%2?0:1918
     g.waypoint={x:h.x,z:h.z}
     for(let i=0;i<=dropRules.duration*120;i++){
       const active=stepDrop(g,{jump:i===jump||i===jump+2&&h.id%2===0})
@@ -203,7 +205,7 @@ test('Every campus deck accepts a marked squad, including early and late departu
       assert.equal(ally.place,h.id,h.code)
       assert.equal(ally.position.y,h.y)
       assert.ok(validPlace(g.arena,ally))
-      assert.ok(Math.abs(ally.position.x-h.x)>2.2||ally.position.z<h.z+h.depth*.5-2)
+      assert.equal(nearHatch(h,ally.position.x,ally.position.z,1.08),false)
     }
   }
 })
@@ -213,7 +215,7 @@ test('A reserved rooftop redirects an opposing party before departure without ch
     const g=flight(mode,seed)
     const count=()=>g.actors.filter(a=>a.team&&a.drop.roof).length
     const before=count()
-    assert.ok((mode==='squad'?[56,60]:[24,25]).includes(before))
+    assert.ok((mode==='squad'?[116,120]:[28,29]).includes(before))
     const rival=g.actors.find(a=>a.team&&a.drop.roof)
     const selected=building(g.arena,rival.drop.roof)
     g.waypoint={x:selected.x,z:selected.z}
@@ -223,7 +225,7 @@ test('A reserved rooftop redirects an opposing party before departure without ch
     near(g.hero.drop.z,selected.z)
     assert.equal(count(),before)
     const assigned=new Set()
-    for(let i=g.squadSize;i<100;i+=g.squadSize){
+    for(let i=g.squadSize;i<g.actors.length;i+=g.squadSize){
       const h=g.actors[i].drop.roof
       if(h){
         assert.notEqual(h,selected.id)
@@ -240,7 +242,7 @@ test('Steering, a revised pin and a remote player can select a deck after depart
   const g=flight('squad',1)
   const houses=buildings(g.arena),library=houses.find(h=>h.code==='L'),tower=houses.find(h=>h.code==='M')
   const remote={input:{jump:true},connected:true,pin:{x:tower.x,z:tower.z},held:false}
-  advance(g,330)
+  advance(g,660)
   g.remotes.set(1,remote)
   g.hero.yaw=-Math.PI*.5
   g.step({jump:true})
@@ -253,7 +255,7 @@ test('Steering, a revised pin and a remote player can select a deck after depart
   g.step({jump:true})
   assert.equal(g.hero.drop.stage,'chute')
   assert.equal(g.hero.drop.roof,tower.id)
-  assert.ok(g.hero.drop.z<=tower.z+tower.depth*.5-2)
+  assert.equal(nearHatch(tower,g.hero.drop.x,g.hero.drop.z,1.08),false)
   assert.equal(g.actors[1].drop.roof,library.id)
   for(let i=0;i<=dropRules.duration*120&&!g.drop.done;i++)stepDrop(g)
   assert.ok(g.drop.done)
@@ -297,7 +299,7 @@ test('Invalid airborne records cannot move players into walls or give them impos
     d=>d.actors[1].grounded=true,d=>d.actors[0].drop.pressed='yes',d=>d.actors[3].drop.az=210,
     d=>d.actors[0].drop.roof=255,d=>d.actors[0].drop.roof='1',d=>d.actors[0].drop.roof=1,
     d=>d.actors[0].drop.pin=[0],d=>d.actors[0].drop.pin=[0,-300],d=>d.actors[0].drop.elapsed=.2,
-    d=>{const h=building(g.arena,1);Object.assign(d.actors[0].drop,{roof:1,x:h.x,y:h.y,z:h.z+h.depth*.5-.7})}
+    d=>{const h=building(g.arena,1);Object.assign(d.actors[0].drop,{roof:1,x:h.plan.hatch.x,y:h.y,z:h.plan.hatch.z})}
   ]){
     const value=structuredClone(snapshot)
     change(value)

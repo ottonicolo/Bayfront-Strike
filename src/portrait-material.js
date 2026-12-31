@@ -26,11 +26,10 @@ vec3 wink(int index,vec2 cell,vec3 base,float phase,vec4 pixels){
   vec2 q=d/site.zw;
   if(abs(q.x)>1.48||abs(q.y)>1.55)return base;
   float id=floor(float(index)*.5);
-  float y0=id==10.?471.:site.y;
-  float tile=id-(id>=10.?2.:0.);
-  vec2 origin=vec2(mod(tile,5.),floor(tile*.2));
+  float y0=site.y;
+  vec2 origin=vec2(mod(id,6.),floor(id/6.));
   vec2 local=clamp((cell-vec2(500.,y0))/vec2(760.,380.)+.5,.009,.991);
-  vec2 uv=(origin+local)/vec2(5.,2.);
+  vec2 uv=(origin+local)/vec2(6.,2.);
   vec3 lid=textureGrad(blinkLight,vec2(uv.x,1.-uv.y),pixels.xy,pixels.zw).rgb;
   float curve=sqrt(max(0.,1.-q.x*q.x*.70));
   float extent=mix(1.38,-.14,smoothstep(.008,.824,phase));
@@ -79,10 +78,6 @@ export function portraitMaterial(clock){
       transformed.x+=motion*side*(.007*sin(cadence)+.011*listening);
       transformed.z+=motion*(.006*cos(cadence)+.013*listening+.013*droop*sin(cadence*1.19));
       transformed.y+=motion*(.006*sin(cadence+.3)-.013*listening);
-      if(groom.w>.72){
-        float wag=sin(groomTime*5.1+outfit.w*9.);
-        transformed=position+groom.y*vec3(.008*wag,.011*wag,.012*cos(groomTime*4.35));
-      }
       if(pulse.w>.5&&abs(groom.w-.25)<.03)transformed*=vec3(.8,.57,.78);
       float closeEye=1.-smoothstep(.14,1.,abs(fract(groomTime*.233+outfit.w)-.53)*38.);
       transformed+=normal*layers.z*.0019*closeEye;
@@ -101,7 +96,7 @@ export function portraitMaterial(clock){
         }
         vec3 original=texture2D(frontLight,skinUV).rgb;
         int actor=int(mood.z+.5);
-        vec4 pixelSize=vec4(dFdx(skinUV),dFdy(skinUV))*vec2(.80522,5.368).xyxy;
+        vec4 pixelSize=vec4(dFdx(skinUV),dFdy(skinUV))*vec2(.671,5.368).xyxy;
         if(mood.w>.009&&plume.w<.05&&localFace.z<-.057){
           vec2 square=vec2(skinUV.x,1.-skinUV.y)*vec2(3.,4.);
           vec2 screen=(fract(square)*1024.-10.)/1.004;

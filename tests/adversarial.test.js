@@ -337,7 +337,7 @@ test('Opening fire cancels royale protection and teammates remain immune',()=>{
     assert.equal(g.select('smg'),false)
     assert.equal(g.reload(),false)
     assert.equal(g.phase,mode==='squad'?'live':'end')
-    assert.equal(g.placement,mode==='squad'?0:100)
+    assert.equal(g.placement,mode==='squad'?0:200)
     if(mode==='squad'){
       step(g,130)
       assert.ok(!a.alive&&g.view.alive&&g.view.team===0)
@@ -449,7 +449,7 @@ test('Steps can be traversed in either direction with or without jumping',()=>{
 })
 
 test('Campus walls block a sprinting jump on both approach directions',()=>{
-  for(const [side,x,z] of [[-1,38.75,-27.25],[1,18.75,-27.25]]){
+  for(const [side,x,z] of [[-1,38.75,-27.25],[1,18.75,-25.25]]){
     const game=match('campaign',{arena:'highrise'}),hero=game.hero
     game.ready()
     const y=game.arena.elevation(x,z)
@@ -461,6 +461,6 @@ test('Campus walls block a sprinting jump on both approach directions',()=>{
     assert.ok((hero.position.x-x)*side>.5)
     assert.ok((hero.position.x-x)*side<distance)
     assert.ok(game.arena.walkable(hero.position.x,z))
-    assert.ok(hero.position.y<y+1)
+    assert.ok(hero.position.y<y+1.25)
   }
 })

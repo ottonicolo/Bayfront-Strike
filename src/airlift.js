@@ -440,8 +440,12 @@ function wing(level){
   for(const s of [-1,1]){
     const pilot=[s*.242,-.012,.034],riser=[s*.323,.53,-.104]
     if(level===0){
-      rod(trim,pilot,cell(s*.82,.34,-1),.018,3)
-      rod(steel,pilot,cell(s*.24,.57,-1),.014,3)
+      const line=(color,to,w)=>{
+        const edge=(p,d)=>[p[0]+d,p[1],p[2]+d*.54*s]
+        face(color,[edge(pilot,-w),edge(to,-w),edge(to,w),edge(pilot,w)])
+      }
+      line(trim,cell(s*.82,.34,-1),.018)
+      line(steel,cell(s*.24,.57,-1),.014)
       continue
     }
     rod(trim,pilot,riser,.026,5)
@@ -473,7 +477,7 @@ function harness(){
     for(let i=1;i<points.length;i++){
       rod(seal,points[i-1],points[i],.034,6)
       const outside=p=>[p[0]+s*.03,p[1],p[2]]
-      rod(steel,outside(points[i-1]),outside(points[i]),.007,4)
+      rod(steel,outside(points[i-1]),outside(points[i]),.007,3)
     }
     box(brass,s*.126,.352,-.174,.082,.093,.033,-.15*s)
     box(trim,s*.126,.352,-.193,.055,.045,.019,-.15*s)
@@ -539,13 +543,13 @@ export function createAirlift(){
     batches.push(object)
     return attach(object,name,group)
   }
-  const wings=[batch('Distant parafoils',wing(0),cloth,100,true),
+  const wings=[batch('Distant parafoils',wing(0),cloth,dropRules.players,true),
     batch('Parafoils',wing(1),cloth,24,true),batch('Cellular parafoils',wing(2),cloth,8,true)]
   const straps=batch('Harnesses',harness(),metal,28)
   const rays=batch('Slipstream',airRays(),trail,38)
   const sphere=new T.Sphere(),local=new T.Matrix4(),base=new T.Matrix4(),matrix=new T.Matrix4()
   const angles=new T.Euler(0,0,0,'YXZ'),up=new T.Vector3(0,1,0),wind=new T.Vector3(),scale=new T.Vector3(),rotation=new T.Quaternion()
-  const air={},sorted=[],pool=Array.from({length:100},()=>({actor:null,d2:0}))
+  const air={},sorted=[],pool=Array.from({length:dropRules.players},()=>({actor:null,d2:0}))
   const compare=(a,b)=>a.d2-b.d2
   function reset(){
     group.visible=craft.visible=false

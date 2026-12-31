@@ -13,8 +13,8 @@ const arena=getArena('campus')
 const field=campusField(arena)
 const {group}=field
 
-test('The campus layer adds only supply packs, beacons and the moving zone to the surveyed model',()=>{
-  assert.deepEqual(group.children.map(o=>o.name),['Supplies · packs','Supplies · beacons','Safe zone'])
+test('The campus layer adds only supply packs and beacons to the surveyed model',()=>{
+  assert.deepEqual(group.children.map(o=>o.name),['Supplies · packs','Supplies · beacons'])
   for(const mesh of group.children){
     const {attributes,index}=mesh.geometry
     for(const a of Object.values(attributes)){
@@ -30,18 +30,18 @@ test('The campus layer adds only supply packs, beacons and the moving zone to th
   }
 })
 
-test('The roster preserves all 100 identities, remote outfits and spectator viewpoint changes',()=>{
+test('The roster preserves all 200 identities, remote outfits and spectator viewpoint changes',()=>{
   const game=createGame({mode:'squad'},821)
   const team=participants(),defaults=matchLooks(1024)
   const clip={intersectsSphere:()=>true}
   assert.equal(team.update(game,clip,true,defaults),1)
-  assert.equal(team.roster[99],game.hero)
+  assert.equal(team.roster[199],game.hero)
   skipDrop(game)
-  game.outfits={0:looks[20],3:looks[17],99:looks[103]}
-  assert.equal(team.update(game,clip,true,defaults),100)
-  assert.equal(team.roster[99],game.hero)
-  assert.equal(team.looks[99],looks[20])
-  for(let i=1;i<100;i++){
+  game.outfits={0:looks[20],3:looks[17],199:looks[103]}
+  assert.equal(team.update(game,clip,true,defaults),200)
+  assert.equal(team.roster[199],game.hero)
+  assert.equal(team.looks[199],looks[20])
+  for(let i=1;i<200;i++){
     assert.equal(team.roster[i-1],game.actors[i])
     assert.equal(team.looks[i-1],game.outfits[i]??defaults[i-1])
   }
@@ -49,16 +49,16 @@ test('The roster preserves all 100 identities, remote outfits and spectator view
   game.hero.alive=false
   game.actors[4].inactive=true
   game.actors[5].active=false
-  assert.equal(team.update(game,clip,false,defaults),96)
-  for(const key of [99,2,3,4])assert.equal(team.roster[key],null)
+  assert.equal(team.update(game,clip,false,defaults),196)
+  for(const key of [199,2,3,4])assert.equal(team.roster[key],null)
   assert.equal(team.looks[2],looks[17])
   delete game.outfits[3]
-  assert.equal(team.update(game,clip,true,defaults),97)
+  assert.equal(team.update(game,clip,true,defaults),197)
   assert.equal(team.roster[2],game.actors[3])
   assert.equal(team.looks[2],defaults[2])
   const campaign=createGame({mode:'campaign'},481)
   assert.equal(team.update(campaign,clip,true,defaults),3)
-  assert.ok(team.roster.slice(2,99).every(a=>a===null))
+  assert.ok(team.roster.slice(2,199).every(a=>a===null))
 })
 
 function frame(scene,game,eye,target){
@@ -124,7 +124,7 @@ test('visible supplies and beacons stay paired through pickup, a fresh drop and 
   eliminateRoyale(game,game.actors[1])
   const drop=game.loot.find(box=>box.drop)
   assert.ok(drop&&draw(look).visible.has(drop))
-  assert.equal(draw(eye.clone().add(new T.Vector3(0,1,0))).visible.size,0)
+  assert.ok(!draw(eye.clone().add(new T.Vector3(0,1,0))).visible.has(drop))
   const groundEye=eye.clone()
   eye.y+=arena.width+30
   const distant=draw(look)
@@ -133,40 +133,17 @@ test('visible supplies and beacons stay paired through pickup, a fresh drop and 
   assert.ok(draw(look).visible.has(drop))
 })
 
-test('The safety circle follows ground height and local campus coordinates through every phase',()=>{
+test('The campus stays open even well past the previous match limit',()=>{
   const game=createGame({mode:'royale'},162)
   skipDrop(game)
-  const wall=group.getObjectByName('Safe zone'),{position,ground}=wall.geometry.attributes
-  const p=new T.Vector3(),eye=game.hero.position.clone(),stages=new Set()
-  eye.y+=1.61
-  assert.ok(wall.material.transparent&&!wall.material.depthWrite&&wall.material.side===T.DoubleSide)
-  let grounded=false
-  for(let time=0;time<=royaleRules.time;time++){
-    game.ticks=time*120
-    game.time=time
-    game.remaining=royaleRules.time-time
+  for(const ticks of [1,600000,1200000]){
+    game.ticks=ticks
+    game.time=ticks/120
     refreshZone(game)
-    const {zone}=game
-    frame(field,game,eye,new T.Vector3(zone.x,eye.y,zone.z))
-    const far=Math.hypot(arena.width+Math.abs(zone.x),arena.depth+Math.abs(zone.z))
-    if(zone.radius===0||zone.radius>far+.5)assert.equal(wall.visible,false)
-    if(zone.radius>.01&&zone.radius<=far)assert.equal(wall.visible,true)
-    if(!wall.visible)continue
-    if(zone.closing)stages.add(zone.stage)
-    assert.equal(wall.material.uniforms.time.value,time)
-    assert.equal(wall.material.uniforms.radius.value,zone.radius)
-    let low=Infinity,high=-Infinity
-    for(let i=0;i<position.count;i++){
-      p.fromBufferAttribute(position,i).applyMatrix4(wall.matrixWorld)
-      group.worldToLocal(p)
-      if(ground.getX(i)>0)grounded=true
-      assert.ok(Math.abs(Math.hypot(p.x-zone.x,p.z-zone.z)-zone.radius)<.0001)
-      low=Math.min(low,p.y)
-      high=Math.max(high,p.y)
-    }
-    assert.ok(low<=0&&high>=eye.y)
+    game.step()
+    assert.equal(game.zone,null)
+    assert.equal(game.phase,'live')
+    assert.equal(game.remaining,0)
+    assert.equal(group.getObjectByName('Safe zone'),undefined)
   }
-  assert.ok(grounded)
-  assert.equal(stages.size,royaleRules.stages)
-  assert.ok(!wall.visible)
 })

@@ -12,12 +12,12 @@ On a computer, pick a character after loading and press **Play**. On your first 
 
 | Mode | Objective |
 | --- | --- |
-| [**Solo Royale**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=royale) | Jump with 99 bots. Collect supplies and outlast the field as nine rings close in. |
-| [**Squad Royale**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=squad) | Four per squad, 25 squads. Mark a landing spot and keep your team together. |
+| [**Solo Royale**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=royale) | Drop in with 199 bots. Find supplies and be the last one standing. |
+| [**Squad Royale**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=squad) | Four per squad, 50 squads. Mark a landing spot and keep your team together. |
 | [**Solo Campaign**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign) | Take on two to four opponents. Link a terminal at A or B, or defend both sites. |
 | [**Squad Campaign**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop) | Lead a squad of four. Switch sides after 12 rounds. First to 13 wins, with a draw at 12–12. |
 
-**Solo Royale** and **Normal** are the defaults. Pick from five difficulties. A full Royale can run for 28 min 50 s. Both campaigns rotate areas every four rounds.
+**Solo Royale** and **Normal** are the defaults. Pick from five difficulties. Royale keeps the full campus open until one player or squad survives. There is no match timer. Both campaigns rotate areas every four rounds.
 
 **Play online** opens a private room for up to four people. Send a link or room code. The guest applies, the host accepts and the guest confirms readiness. Start with any number of ready teammates. Bots fill all other seats.
 
@@ -36,7 +36,7 @@ Royale spans the main campus. Campaign starts in University Square, at Innovatio
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=canopy"><img width="32%" src="docs/readme/canopy.webp" alt="University Square"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=switchyard"><img width="32%" src="docs/readme/switchyard.webp" alt="Innovation Tower"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=highrise"><img width="32%" src="docs/readme/highrise.webp" alt="Li Ka Shing Tower"></a></p>
 
-Land on a rooftop and use **E** at the door to reach the stairs. Explore 33 buildings, wings and venues with 209 playable indoor levels. Interiors and entrances are adapted for play. Daylight follows Hong Kong time. Matches start with an equal chance of sun, rain or overcast skies. The weather can change once.
+Walk through an open doorway to reach the stairs or jump off the roof. Jump onto low walls and desks. Falls up to 3 m are safe. Longer falls deal increasing damage. A drop of 12 m or more costs all your health. Explore 33 buildings, wings and venues with 209 playable indoor levels. Interiors and entrances are adapted for play. Daylight follows Hong Kong time. Matches start with an equal chance of sun, rain or overcast skies. The weather can change once.
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=canopy"><img width="49%" src="docs/readme/library.webp" alt="Building guide"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=royale"><img width="49%" src="docs/readme/map.webp" alt="Maps and markers"></a></p>
 
@@ -61,7 +61,7 @@ Start as a random animal, or pick one below. All 128 outfits are free for animal
 | `Space` | Jump out · open parachute · jump on foot |
 | `Mouse` | Aim with the mouse · left to fire · hold right to zoom |
 | `R` / `Q` / `B` | Reload · swap weapons · loadout |
-| `E` | Use a door · hold at a terminal |
+| `E` | Hold at a terminal |
 | `V` / `M` / `Middle click` | Switch camera · open map · place a marker |
 | `Esc` / `Alt ⌥` / `H` | Release pointer · hold for temporary cursor · settings and key bindings |
 | `F` / `F3` | Full screen · frame counter |
@@ -69,6 +69,8 @@ Start as a random animal, or pick one below. All 128 outfits are free for animal
 ## Keep your progress
 
 The web edition remembers the first-visit choice only. To keep a solo or bot match, gear and career stats, extract the entire [ZIP](https://github.com/ottonicolo/PolyU-Battleground/releases/latest/download/PolyU-Battleground.zip) and open **Start.html** or **开始.html** in Chrome or Edge. Keep the data folder beside the launchers.
+
+Import a 1.2 save to keep settings, outfits and career stats. Start a fresh match if you had a 100-player battle royale in progress.
 
 Saves live in the current browser profile. Use **Career → Export save** before moving the game or changing browsers. Online rooms require a connection and do not resume from a local save.
 

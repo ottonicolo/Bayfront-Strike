@@ -129,7 +129,7 @@ test('A single match can advance across campus and back without duplicating acto
     assert.equal(bodies.parent,active.group)
     assert.equal(effects.parent,active.group)
     assert.equal(active.layout,arena)
-    assert.equal(active.group.children.length,arena.id==='campus'?5:4)
+    assert.equal(active.group.children.length,4)
   }
   for(const mode of ['royale','campaign','coop','squad']){
     const game=createGame({mode},439)

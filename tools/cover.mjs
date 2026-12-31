@@ -22,7 +22,9 @@ const render=async(source,file,quality=91)=>{
   await asset.webp({quality,smartSubsample:true,effort:5}).toFile(final)
 }
 fs.mkdirSync(path.join(site,'covers'),{recursive:true})
-await render('faces','materials/faces',94)
+const portraits=path.join(root,'sources/artwork/PolyU-Battleground-1.3/faces.png')
+if(fs.existsSync(portraits))await sharp(portraits).webp({quality:94,smartSubsample:true,effort:5}).toFile(path.join(site,'materials/faces.webp'))
+else await render('faces','materials/faces',94)
 async function icons(name,files,count,quality=90){
   const final=path.join(site,name+'.webp')
   if(!fs.existsSync(files[0])){

@@ -90,7 +90,7 @@ jobs:
           ARCHIVE: ${{ inputs.archive || 'target/archive/PolyU-Battleground.zip' }}
           PYTHONUTF8: '1'
         run: python tests/portable.py --archive "$ARCHIVE" --browser chrome --swiftshader --timeout 580 --sha256 "$EXPECTED"
-      - name: Restore a customized outfit and a 100-player match
+      - name: Restore a customized outfit and a 200-player match
         env:
           EXPECTED: ${{ inputs.sha256 }}
           ARCHIVE: ${{ inputs.archive || 'target/archive/PolyU-Battleground.zip' }}

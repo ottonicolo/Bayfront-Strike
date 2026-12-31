@@ -161,28 +161,8 @@ function guidelight(){
   })
 }
 
-const facades={
-  VA:-44.35,AG:-82.86,DE:11.31,GH:-83.83,GHX:-83.75,P:75.14,PQ:74.34,
-  QT:74.47,TU:75.38,R:20.36,S:-78.1,WH:-183.42,UG:17.47
-}
-
-function backing(arena,h){
-  const wall=facades[h.code]
-  if(!Number.isFinite(wall))return null
-  const [cx,cz]=arena.campusCenter
-  const {x,z,yaw}=h.door,c=Math.cos(yaw),s=Math.sin(yaw)
-  const depth=Math.abs(s)>.5?(wall-cx-x)*s:(wall-cz-z)*c
-  return depth>.59&&depth<2.32?depth-.15:null
-}
-
-function recessed(arena,door,front){
-  const {x,z,yaw}=door,c=Math.cos(yaw),s=Math.sin(yaw)
-  const d=front-.197
-  return [-1,-.75,-.5,-.25,0,.25,.5,.75,1].every(u=>!arena.fits(x+c*u+s*d,z-s*u+c*d))
-}
-
 export function roofDoor(h){
-  return {x:h.x,y:h.y,z:h.z+h.depth/2-.45,yaw:0}
+  return h.plan.hatch
 }
 
 export function createAccess(arena,list=buildings(arena),cube=null){
@@ -205,7 +185,6 @@ export function createAccess(arena,list=buildings(arena),cube=null){
   const paths=sheet(group,'Access · arrows',arrows)
   const letters=text?sheet(group,'Access · block codes',text):null
   const batches=[deck,rails,doors,panes,lit,paths]
-  const reverse=[]
   if(letters)batches.push(letters)
   function fascia(h,height,width,front){
     const y=height-.193,x=width*.5-.271
@@ -220,65 +199,29 @@ export function createAccess(arena,list=buildings(arena),cube=null){
       lit.box(edge,y,front-.067,.011,.211,.013,warm)
     }
   }
-  function portal(h,top){
+  function entrance(h,top){
     const p=top?roofDoor(h):h.door
-    if(!p)return
     for(const b of batches)b.anchor(p.x,p.y,p.z,p.yaw)
-    if(!top&&h.code==='L'){
-      paths.label(0,.057,-.296,1.67,1.439,mint)
-      const [cx,cz]=arena.campusCenter
-      for(const b of batches)b.anchor(19.664-cx,11.352,56.065-cz,Math.PI/2)
-      fascia(h,3.01,2.34,0)
-      for(const sign of [-1,1]){
-        rails.box(sign*1.029,1.316,.076,.039,2.587,.029,ash)
-        lit.box(sign*1.029,1.292,.054,.021,2.371,.018,mint)
-      }
-      return
-    }
-    const offset=top?-.45:backing(arena,h)
-    const front=offset??.49
-    const closed=top||offset!==null&&recessed(arena,p,front)
-    const ceiling=top?0:arena.ceiling?.[arena.indexOf(p.x,p.z)]*.01
-    const height=top?2.5:ceiling?T.MathUtils.clamp(ceiling-p.y-.07,1.92,2.53):2.53
-    const width=top?2.7:2.5
-    if(top){
-      deck.box(0,height*.5,.019,width-.058,height-.044,.851,0xb9b7a8)
-      rails.box(0,height-.039,0,width,.078,.9,0xd1d6cd)
-      rails.box(0,.077,.018,width,.154,.85,ash)
-    }else if(closed){
-      rails.box(0,height*.5,front+.267,width-.042,height-.019,.344,slate)
-      rails.box(0,.024,front+.035,width-.054,.048,.23,steel)
-    }else if(offset===null){
-      reverse.push({h,p,front,height,width})
-    }else{
-      rails.box(0,height-.197,front+.232,width-.032,.371,.41,slate)
-      for(const side of [-1,1])rails.box(side*(width*.5-.072),height*.446,front+.243,.127,height*.89,.292,ash)
-    }
-    if(closed){
-      doors.box(0,(height-.387)*.5,front+.051,2.134,height-.391,.095,ink)
-      for(const sign of [-1,1]){
-        doors.box(sign*.513,(height-.398)*.5,front+.002,1.006,height-.409,.024,ash)
-        doors.box(sign*.513,height-.956,front-.011,.685,.752,.024,ink)
-        panes.label(sign*.513,height-.956,front-.026,.638,.698,white,false)
-        for(const n of [0,1]){
-          doors.label(sign*.513,height-1.108-.041*n,front-.031,.632,.016,warm,false)
-          rails.box(sign*.988,.387+n*(height-1.18),front-.025,.031,.109,.041,steel)
-        }
-        rails.box(sign*.513,.174,front-.016,.965,.236,.02,steel)
-        for(const y of [.848,1.297])doors.box(sign*.104,y,front-.056,.026,.042,.118,ink)
-        rails.box(sign*.104,1.072,front-.121,.029,.526,.032,white)
-      }
-      doors.box(1.16,1.165,front-.061,.106,.265,.091,slate)
-      lit.box(1.16,1.236,front-.113,.075,.033,.012,mint)
-    }
+    const width=top?2.7:2.54,half=top?1:1.1
+    const thickness=width*.5-half
+    const depth=top?.9:.335
     for(const sign of [-1,1]){
-      const x=sign*(width*.5-.072)
-      rails.box(x,height*.46,front+.049,.105,height*.92,.147,steel)
-      doors.box(x,.139,front+.046,.14,.278,.161,slate)
-      lit.box(x,height*.526,front-.029,.018,height*.562,.012,mint)
+      const u=sign*(half+.5*thickness)
+      rails.box(u,1.054,depth*.5,thickness,2.108,depth,top?0xb9b7a8:slate)
+      doors.box(u,1.05,.002,thickness-.012,2.096,.046,steel)
+      doors.box(u,.182,-.018,thickness,.363,.064,ash)
+      panes.label(u,1.203,-.026,thickness-.049,1.43,white,false)
+      lit.box(sign*(half+.02),1.202,-.038,.018,1.426,.012,mint)
+      rails.box(u,2.074,-.045,thickness,.079,.056,ash)
     }
-    fascia(h,height,width,front)
-    paths.label(0,top?.023:.048,top?-1.406:Math.min(.05,front-.935),1.84,1.596,mint)
+    rails.box(0,2.29,depth*.5,width,.386,depth,slate)
+    rails.box(0,2.461,depth*.5,width+.012,.078,depth+.01,0xd1d6cd)
+    fascia(h,2.5,width,0)
+    if(top){
+      rails.box(0,1.063,.872,2,2.123,.056,ink)
+      deck.box(0,.009,.434,2,.018,.855,steel)
+    }
+    paths.label(0,top?.024:.052,-1.062,1.64,1.444,mint)
   }
   for(const h of list){
     const {x,y,z,width:w,depth:d}=h
@@ -287,28 +230,23 @@ export function createAccess(arena,list=buildings(arena),cube=null){
     deck.box(0,-thickness*.5,0,w,thickness,d,0xc5ccc4)
     for(const side of [-1,1]){
       const u=side*(w-.123)*.5,v=side*(d-.123)*.5
-      rails.box(u,.438,0,.118,.876,d-.244,steel)
-      rails.box(0,.438,v,w,.876,.118,steel)
-      doors.box(u,.914,0,.12,.072,d-.24,slate)
-      doors.box(0,.914,v,w,.072,.12,slate)
-      doors.box(u-side*.075,.119,0,.075,.238,d-.237,ash)
-      doors.box(0,.119,v-side*.075,w-.24,.238,.075,ash)
+      rails.box(u,.047,0,.118,.094,d-.244,steel)
+      rails.box(0,.047,v,w,.094,.118,steel)
+      doors.box(u,.117,0,.12,.046,d-.24,slate)
+      doors.box(0,.117,v,w,.046,.12,slate)
+      doors.box(u-side*.075,.033,0,.075,.066,d-.237,ash)
+      doors.box(0,.033,v,w-.24,.066,.075,ash)
       for(const t of [-1,1]){
         const a=side*(w/2-.51),b=t*(d/2-.51)
         lit.label(a-side*.468,.009,b,.987,.065,yellow)
         lit.label(a,.009,b-t*.468,.065,.987,yellow)
-        lit.box(u,.949,t*(d*.5-.413),.062,.012,.48,white)
+        lit.box(u,.141,t*(d*.5-.413),.062,.012,.48,white)
       }
     }
     const size=Math.min(7.4,w*.52,d*.51)
     letters?.label(0,.014,-d*.16,size,size*.5,white,true,print.cells.get(h.code))
-    portal(h,true)
-    portal(h,false)
-  }
-  for(const {h,p,front,height,width} of reverse){
-    for(const b of batches)b.anchor(p.x,p.y,p.z,p.yaw+Math.PI)
-    fascia(h,height,width,-front-.089)
-    for(const sign of [-1,1])lit.box(sign*(width*.5-.072),height*.526,-front-.127,.018,height*.562,.012,mint)
+    entrance(h,true)
+    entrance(h,false)
   }
   for(const b of batches)b.finish()
   const glow=group.getObjectByName('Access · arrows')

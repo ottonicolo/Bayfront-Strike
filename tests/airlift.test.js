@@ -159,17 +159,17 @@ test('Freefall, canopy opening, sling lines and recovery preserve the shoulder a
   rig.dispose()
 })
 
-test('One hundred players share bounded canopy batches and squad colors',()=>{
+test('Two hundred players share bounded canopy batches and squad colors',()=>{
   const game=planeGame(),rig=createAirlift()
   game.hero.drop.stage='chute'
   game.hero.drop.elapsed=1.4
   game.hero.position.set(0,91,0)
   game.drop.time=12
-  for(let i=1;i<100;i++)game.actors.push({...game.hero,id:i,team:Math.floor(i/4),position:new T.Vector3(i*.1,91,0)})
+  for(let i=1;i<200;i++)game.actors.push({...game.hero,id:i,team:Math.floor(i/4),position:new T.Vector3(i*.1,91,0)})
   const eye=new T.Vector3(0,96,5)
   rig.update(game,eye)
   const near=mesh(rig,'Cellular parafoils'),mid=mesh(rig,'Parafoils'),far=mesh(rig,'Distant parafoils')
-  assert.deepEqual([near.count,mid.count,far.count],[8,24,68])
+  assert.deepEqual([near.count,mid.count,far.count],[8,24,168])
   const tint=i=>{const c=new T.Color();near.getColorAt(i,c);return c.getHex()}
   assert.equal(tint(0),tint(3))
   assert.notEqual(tint(0),tint(4))

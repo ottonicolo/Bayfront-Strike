@@ -6,12 +6,12 @@ import sharp from 'sharp'
 import {species} from '../src/species.js'
 
 const root=fileURLToPath(new URL('..',import.meta.url))
-const input=path.resolve(process.argv[2]??path.join(root,'sources/artwork/PolyU-Battleground-1.2/characters'))
+const input=path.resolve(process.argv[2]??path.join(root,'sources/artwork/PolyU-Battleground-1.3/characters'))
 const fields=path.resolve(process.argv[3]??path.join(root,'target/character-depth'))
 const dst=path.resolve(process.argv[4]??path.join(root,'sources/materials'))
 const tileSize=1024,columns=3,rows=4,padding=10,grid=72
 const tiles=[],turns=[],relief=[],blinks=[]
-const lids=[515,509,473,655,631,648,591,474,0,0,471,551]
+const lids=[518,517,480,647,626,668,584,491,513,410,466,533]
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 async function field(name){
   const bytes=await fs.readFile(path.join(fields,name+'.f32'))
@@ -75,15 +75,7 @@ async function tile(file,id,size,section){
 for(const [id,name] of species.entries()){
   const pic=key=>path.join(input,key,name+'.png')
   const face=pic('portrait')
-  const tileSource=id===2?path.join(input,'guide/chin.png'):face
-  const head=await tile(tileSource,id,tileSize,null)
-  if(id===2){
-    const original=await sharp(face).resize(1000,1000,{fit:'fill'}).removeAlpha().raw().toBuffer()
-    for(let i=0;i<203;i++){
-      const start=((i+660)*1000+417)*3
-      original.copy(head.input,3*((i+20)*tileSize+23),start,start+202*3)
-    }
-  }
+  const head=await tile(face,id,tileSize,null)
   tiles.push(head)
   if(lids[id]){
     const source=sharp(pic('blink')),size=await source.metadata()
@@ -92,14 +84,14 @@ for(const [id,name] of species.entries()){
     const crop={left:Math.round((size.width-w)/2),top,width:w,height:h}
     const patch=await source.extract(crop).resize(512,256,{fit:'fill'}).removeAlpha().raw().toBuffer()
     const n=blinks.length
-    blinks.push({input:patch,raw:{width:512,height:256,channels:3},left:n%5*512,top:Math.floor(n/5)*256})
+    blinks.push({input:patch,raw:{width:512,height:256,channels:3},left:n%6*512,top:Math.floor(n/6)*256})
   }
   for(const view of [0,1])turns.push(await tile(pic('turn'),id,tileSize/2,view))
   relief.push(await field(name))
 }
 await fs.mkdir(dst,{recursive:true})
 for(const [key,images,height,quality,width=tileSize*columns] of [
-  ['muzzles',tiles,rows*tileSize,94],['manes',turns,rows*tileSize/2,91],['eyelids',blinks,512,92,2560]
+  ['muzzles',tiles,rows*tileSize,94],['manes',turns,rows*tileSize/2,91],['eyelids',blinks,512,92,3072]
 ]){
   const atlas=sharp({create:{width,height,channels:3,background:'#777777'}}).composite(images).removeAlpha()
   const out=path.join(dst,key+'.png')

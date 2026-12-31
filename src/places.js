@@ -66,7 +66,7 @@ const areas={
     ['JCA',57,-99.5,31.5,10.5,18.41,3.53,2,54.75,-87.25,'S'],
     ['UG',27.5,99.25,15.5,9.5,34.41,1.03,6,15.75,95.75,'W'],
     ['GHX',-109.5,85.5,14.5,39.5,18.9,2.27,2,-81.75,74.75,'E'],
-    ['CCST',-127.5,151,8.5,16.5,33.41,1.28,5,-128.25,158.75,'E'],
+    ['CCST',-127.5,151,8.5,16.5,33.41,1.28,5,-125.25,158.75,'E'],
     ['FSH',-61.5,19,11.5,31.5,12.48,1.6,1,-71.25,17.75,'S']
   ],
   canopy:[
@@ -86,8 +86,48 @@ const areas={
 }
 
 const cache=new WeakMap()
+const world=new WeakMap()
+export const arenaFor=h=>world.get(h)
 const empty=Object.freeze([])
 const facing={N:0,E:-Math.PI/2,S:Math.PI,W:Math.PI/2}
+const bound=(a,w)=>Math.max(-w,Math.min(a,w))
+function entrancePlan(h){
+  const {door}=h
+  const c=-Math.round(Math.cos(door.yaw)),s=-Math.round(Math.sin(door.yaw))
+  const w=(c?h.width:h.depth)/2,d=(c?h.depth:h.width)/2
+  const a=(door.x-h.x)*c-(door.z-h.z)*s,b=(door.x-h.x)*s+(door.z-h.z)*c
+  const u=bound(a+1.1,w-2.48),v=.9-d
+  const x=h.x+c*u+s*v,z=h.z-s*u+c*v
+  const hatch=Object.freeze({x,y:h.y,z,yaw:door.yaw})
+  const entry=a-u-6.7,end=b-v+6.6
+  return Object.freeze({
+    x:x+6.7*c-6.6*s,z:z-6.7*s-6.6*c,c,s,yaw:Math.atan2(s,c),
+    hatch,entry,end,left:Math.min(-7.8,entry)-1.42,right:Math.max(-7.8,entry)+1.42
+  })
+}
+export function indoorPoint(h,u,v){
+  const {x,z,c,s}=h.plan
+  return {x:x+c*u+s*v,z:z-s*u+c*v}
+}
+export function indoorLocal(h,x,z){
+  const {x:ox,z:oz,c,s}=h.plan
+  return {u:c*(x-ox)-s*(z-oz),v:s*(x-ox)+c*(z-oz)}
+}
+export function nearHatch(h,x,z,pad=0){
+  const {hatch,c,s}=h.plan
+  const u=c*(x-hatch.x)-s*(z-hatch.z),v=s*(x-hatch.x)+c*(z-hatch.z)
+  return Math.abs(u)<1.35+pad&&v<pad&&v>-.9-pad
+}
+export function deckLanding(h,x,z){
+  x=h.x+bound(x-h.x,h.width*.5-1.05)
+  z=h.z+bound(z-h.z,h.depth*.5-1.05)
+  const {hatch,c,s}=h.plan
+  if(nearHatch(h,x,z,1.15)){
+    if(c)z=hatch.z+c*1.15
+    else x=hatch.x+s*1.15
+  }
+  return {x,z,roof:h.id}
+}
 function district(arena){
   if(!arena?.campusCenter||typeof arena.elevation!=='function'||!Object.hasOwn(areas,arena.id))return
   let index=cache.get(arena)
@@ -98,6 +138,8 @@ function district(arena){
     const base=arena.elevation(gx-cx,gz-cz)
     const door=Object.freeze({x:gx-cx,z:gz-cz,y:base,yaw:facing[direction]})
     const h={id,code,type,names:Object.freeze(names),x:x-cx,z:z-cz,width,depth,y,skirt,base,door,floors}
+    h.plan=entrancePlan(h)
+    world.set(h,arena)
     byId[id]=Object.freeze(h)
     return h
   })

@@ -39,9 +39,9 @@ export function keyMap(saved){
 export function mouseCapture(canvas,turn,release){
   const doc=canvas.ownerDocument,win=doc.defaultView
   const owns=()=>doc.pointerLockElement===canvas||doc.webkitPointerLockElement===canvas
-  const interval=300
+  const interval=300,escapeDelay=1320
   let active=false,locked=false,exiting=0,pending=0,retry=0,queue=0,lastX,lastY
-  let nextClick=false,edge=0,elapsed=0
+  let nextClick=false,edge=0,elapsed=0,escapedUntil=0
   function display(mode){
     if(active)doc.body.dataset.look=mode
     else delete doc.body.dataset.look
@@ -51,10 +51,18 @@ export function mouseCapture(canvas,turn,release){
     win.clearTimeout(pending);pending=0
     win.clearTimeout(retry);retry=0
   }
+  function escape(){
+    if(locked||owns())escapedUntil=win.performance.now()+escapeDelay
+  }
   function fallback(){
     if(!active||owns())return
     const follow=nextClick
     cancel()
+    const wait=escapedUntil-win.performance.now()
+    if(wait>0&&(canvas.requestPointerLock||canvas.webkitRequestPointerLock)){
+      retry=win.setTimeout(()=>{retry=0;request()},Math.ceil(wait))
+      return
+    }
     display('relative')
     if(follow)request()
   }
@@ -105,11 +113,13 @@ export function mouseCapture(canvas,turn,release){
   }
   function changed(){
     const was=locked
+    if(was&&!owns()&&active&&!exiting)escape()
     locked=owns()
     if(!locked&&!exiting&&!was)return
     edge=0
     cancel()
     if(locked){
+      escapedUntil=0
       if(!active)leave()
       else display('locked')
     }else if(exiting){
@@ -137,10 +147,11 @@ export function mouseCapture(canvas,turn,release){
     elapsed+=1/120
     if(elapsed>.12)turn(edge*9*clamp((elapsed-.12)/.18,0,1),0)
   }
+  const denied=()=>{if(pending)fallback()}
   doc.addEventListener('pointerlockchange',changed)
-  doc.addEventListener('pointerlockerror',fallback)
+  doc.addEventListener('pointerlockerror',denied)
   doc.addEventListener('webkitpointerlockchange',changed)
-  doc.addEventListener('webkitpointerlockerror',fallback)
+  doc.addEventListener('webkitpointerlockerror',denied)
   doc.addEventListener('pointerdown',anchor,true)
   doc.addEventListener('mouseleave',clear)
   doc.addEventListener('mouseout',e=>{if(e.target===canvas)clear()})
@@ -160,7 +171,7 @@ export function mouseCapture(canvas,turn,release){
     if(!fresh&&doc.body.dataset.look==='relative')border(e.clientX,e.clientY,dx)
     turn(dx,dy)
   })
-  return {enter,leave,request,owns,steer,get relative(){return active&&doc.body.dataset.look==='relative'}}
+  return {enter,leave,request,owns,escape,steer,get active(){return active},get relative(){return active&&doc.body.dataset.look==='relative'}}
 }
 const $=id=>document.getElementById(id)
 export function controls(profile,ui){
@@ -206,10 +217,10 @@ export function controls(profile,ui){
     for(const el of touchArea.querySelectorAll('.on'))el.classList.remove('on')
     $('board').hidden=true
   }
-  function enter(){
+  function enter(practising=false){
     reset()
     free=false
-    touchArea.hidden=!touch
+    touchArea.hidden=practising||!touch
     canvas.focus({preventScroll:true})
     if(!touch)mouse.enter()
   }
@@ -283,7 +294,7 @@ export function controls(profile,ui){
     }
     const code=e.code==='Tab'?'Tab':map.resolve(e.code)
     if(code==='Escape'){
-      if(!e.repeat){e.preventDefault();ui.escape()}
+      if(!e.repeat){e.preventDefault();mouse.escape();ui.escape()}
       return
     }
     if(!playing()){
@@ -404,5 +415,5 @@ export function controls(profile,ui){
   addEventListener('lostpointercapture',up)
   $('pauseTouch').onclick=ui.release
   $('reset').onclick=()=>{map.reset();profile.configure({bindings:map.snapshot()});quit();keys()}
-  return {read,label,keys,enter,leave,quit,refresh(){map=keyMap(profile.options.bindings)},get free(){return free},get drag(){return mouse.relative},get touch(){return touch}}
+  return {read,label,keys,enter,leave,quit,refresh(){map=keyMap(profile.options.bindings)},get directing(){return touch||mouse.active},get free(){return free},get drag(){return mouse.relative},get touch(){return touch}}
 }

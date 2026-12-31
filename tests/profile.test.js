@@ -152,9 +152,9 @@ test('Manual players retain flight controls through aircraft, fall, chute and to
     checkpoint()
     for(let i=0;i<125;i++){game.step({x:1});reference.step({x:1})}
     assert.ok(isDeepStrictEqual(game,reference))
-    while(game.drop&&game.ticks<3700&&game.phase==='live')game.step()
+    while(game.drop&&game.ticks<5500&&game.phase==='live')game.step()
     assert.equal(game.phase,'live')
-    assert.ok(!game.drop&&game.hero.grounded&&game.hero.grace>0)
+    assert.ok(!game.drop&&game.hero.grounded&&game.hero.hp===100)
     checkpoint()
     game.step({jump:true})
     assert.ok(game.hero.vy>0)
@@ -467,4 +467,20 @@ test('Saving over each stair tread and while airborne keeps height and momentum'
   assert.ok(hero.position.y<start-1.8)
   assert.ok(hero.grounded)
   assert.equal(hero.position.y,arena.surface(hero.position))
+})
+test('The timed 100-player save keeps its profile when moving to untimed matches',t=>{
+  environment(t)
+  const profile=createProfile(),game=createGame({mode:'squad'},13)
+  profile.configure({lang:'zh-Hans'})
+  assert.ok(profile.save(game))
+  const data=JSON.parse(profile.exportText())
+  data.match.actors.length=100
+  data.match.remaining=1730
+  const imported=createProfile()
+  assert.ok(imported.importText(JSON.stringify(data)))
+  assert.equal(imported.hasMatch(),false)
+  assert.equal(imported.options.lang,'zh-Hans')
+  const result=JSON.parse(imported.exportText())
+  assert.deepEqual(result.locker,data.locker)
+  assert.deepEqual(result.stats,data.stats)
 })

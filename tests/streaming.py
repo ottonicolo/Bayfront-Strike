@@ -61,7 +61,6 @@ def launch(driver, url):
         check(page.locator('body').get_attribute('data-game-mode')==mode, 'Wrong active mode')
         if mode in ('royale','squad'):
             flight(page, 'plane')
-            page.locator('#blue:text-is("100")').wait_for(state='attached')
         else:
             page.keyboard.press('Space')
             page.locator('#world[data-phase=live]').wait_for(state='attached')

@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 from player import local_site, root
-from portable import INTRO, MODES, PROFILE, acquire, choose_veteran, launcher, launch_button, land, loaded, mode_select, offline_session, playing, require, unpack
+from portable import INTRO, MODES, OPENING_ROSTERS, PROFILE, acquire, campus_roster, choose_veteran, launcher, launch_button, land, loaded, mode_select, offline_session, playing, require, unpack
 
 
 def money(page):
@@ -145,9 +145,11 @@ def offline(driver, args, work):
         outfit = look['worn']
         require(look['third'] and look['balance'] == balance, 'Saved wardrobe')
         require(outfit['face'] == 4 and outfit['dye'] == 3 and outfit['fx'] > 0, 'Worn pieces')
-        count = {'royale':100, 'squad':100, 'campaign':3, 'coop':8}[args.mode]
+        count = OPENING_ROSTERS[args.mode]
         require(data['version'] == 2 and len(data['match']['actors']) == count and
                 data['match']['options']['mode'] == args.mode, 'Saved roster')
+        if args.mode in ('royale','squad'):
+            campus_roster(data['match'])
         require(data['options']['lang'] == 'zh-Hant', 'Traditional Chinese')
     with offline_session(driver, args, profile) as page:
         page.goto((folder/'开始.html').as_uri())

@@ -35,7 +35,8 @@ export function objective(game,input){
   return game.attack===0?t('defendOne','AB'[id]):t('cutOne',button,'AB'[id])
 }
 export function measure(n){
-  const seconds=clamp(Math.ceil(n),0,5999)
+  const seconds=Math.max(0,Math.ceil(n))
+  if(seconds>=3600)return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map((v,i)=>i?String(v).padStart(2,'0'):v).join(':')
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
 }
 function marker(className,label){
@@ -64,7 +65,20 @@ export function hud(input,sound){
     for(const e of events){
       const a=game.actors[e.id],b=game.actors[e.target],kind=e.kind
       if(kind==='loot'){if(!e.id){overview.loot();sound.play('buy')}continue}
-      if(kind==='storm'||kind==='out')continue
+      if(kind==='out')continue
+      if(kind==='fall'){
+        if(a===player){
+          attackAngle=null
+          sound.play('hurt')
+          text('confirm',t('fallDamage',e.amount))
+          untilKill=now+1.25
+        }
+        if(!a.alive){
+          feed.unshift({end:now+4.33,html:'<div>'+who(a)+'<i>'+t('fell')+'</i></div>'})
+          if(feed.length>4)feed.pop()
+        }
+        continue
+      }
       if(kind==='prepare'){feed.length=0;continue}
       if(kind==='hit'||kind==='kill'){
         if(b===player&&kind==='hit'){
@@ -125,7 +139,7 @@ export function hud(input,sound){
       if(hold){
         words=t('hold')+'  '+(input.touch?t('interact'):b('KeyE'))+'   '+t(game.linked<0?'link':'break')
         progress=a.progress||.001
-      }else if(door)words=b('KeyE')+'  '+t('door_'+door.action)+'   ·   '+door.h.names[languageIndex()]
+      }else if(door)words=t('door_'+door.action)+'   ·   '+door.h.names[languageIndex()]
       else if(a.reload){words=t('reload');progress=a.reload}
       else if(n===0){words=(input.touch?'':b('KeyQ')+'  ')+t('empty')}
       else if(!input.touch&&n<=Math.ceil(gear[a.weapon].mag*.18)&&chamber(a)[1])words=b('KeyR')+'  '+t('KeyR')
@@ -137,7 +151,7 @@ export function hud(input,sound){
       $('meter').firstElementChild.style.transform='scaleX('+progress+')'
     }
     if(input.touch){
-      show($('useTouch'),hold||door)
+      show($('useTouch'),hold)
       show($('buyTouch'),hero.alive&&(prep||!relay))
       text('jumpTouch',t(prep?'ready':'jump'))
     }
@@ -198,7 +212,7 @@ export function hud(input,sound){
     if(!$('board').hidden&&now>=previousBoard){if(solo)overview.full();else board(game);previousBoard=now+.16}
     if(now>=nextMap){overview.map();nextMap=now+.052}
     overview.guide(stage)
-    const outside=solo&&overview.update(sound)
+    if(solo)overview.update()
     if(now>=lastUpdate||events.length&&(!solo||events.some(e=>!e.id||e.target===0||e.kind==='kill'||e.kind==='out'))){
       lastUpdate=now+.097
       if(game.squadSize===4){
@@ -227,8 +241,8 @@ export function hud(input,sound){
       text('gun',gear[a.weapon].name)
       text('blue',solo?game.alive:game.score[0]);text('red',solo?hero.kills:game.score[1])
       show($('red'),true)
-      text('time',game.overtime?'OT':measure(solo?game.zone.seconds:game.remaining))
-      $('time').classList.toggle('running',solo?outside||game.zone.closing:phase==='live'&&(game.linked>=0||game.remaining<=10))
+      text('time',game.overtime?'OT':measure(solo?Math.floor(game.time):game.remaining))
+      $('time').classList.toggle('running',!solo&&phase==='live'&&(game.linked>=0||game.remaining<=10))
       const relay=game.mode==='relay'
       if(flight){
         const height=Math.max(0,Math.round(a.position.y-a.drop.y))
@@ -237,9 +251,9 @@ export function hud(input,sound){
         $('altimeter').querySelector('i span').style.transform='scaleY('+clamp(height/170,0,1)+')'
         text('time',flight==='plane'?measure(Math.max(0,dropRules.autoExit-game.time)):height+' m')
       }
-      const line=relay?t('round',game.round)+'   ·   '+t(game.attack===0?'attack':'defense'):t(game.zone.closing?'phaseMove':'phaseHold',game.zone.stage)
+      const line=relay?t('round',game.round)+'   ·   '+t(game.attack===0?'attack':'defense'):t(stage.stats.weather)+'  ·  '+t(stage.stats.light)
       text('targetLine',flight?t(flight)+'  ·  '+t(stage.stats.weather)+'  ·  '+t(stage.stats.light):solo&&game.squadSize>1?t('teamsLeft',game.teams)+'   ·   '+line:line)
-      const task=flight==='plane'?t('autoJump',Math.ceil(Math.max(0,dropRules.autoExit-game.time))):flight?'':solo?outside?t('returnRing'):hero.grace>0?t('protection',Math.ceil(hero.grace)):'':objective(game,input)
+      const task=flight==='plane'?t('autoJump',Math.ceil(Math.max(0,dropRules.autoExit-game.time))):flight?'':solo?hero.grace>0?t('protection',Math.ceil(hero.grace)):'':objective(game,input)
       text('task',task)
       show($('task'),!!task&&phase!=='between'&&(solo||phase==='prepare'||game.linked>=0||game.remaining>rules.relay.time-7))
       show($('spectating'),!hero.alive&&phase==='live')
@@ -252,7 +266,7 @@ export function hud(input,sound){
       if(!$('fps').hidden)text('fps',stage.stats.fps+' FPS   '+stage.stats.width+' × '+stage.stats.height)
     }
     const hurt=hero.hit<.57&&phase==='live'
-    show($('hurt'),hurt);show($('angle'),hurt&&!outside)
+    show($('hurt'),hurt);show($('angle'),hurt&&attackAngle!==null)
     if(hurt){
       $('hurt').style.opacity=1-hero.hit/.57
       $('angle').style.transform='rotate('+(attackAngle+hero.yaw)+'rad)'

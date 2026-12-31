@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlsplit
 
 from playwright.sync_api import sync_playwright
 
-from portable import INTRO, PROFILE, ROOT, choose_veteran, flight, launcher, launch_button, mode_select, require, unpack, wait_check
+from portable import CAMPUS_SQUADS, INTRO, PROFILE, ROOT, SAVE_BYTES, campus_roster, choose_veteran, flight, launcher, launch_button, mode_select, require, unpack, wait_check
 
 
 ORIGIN = 'https://polyu.test/'
@@ -189,7 +189,7 @@ def export(page):
     require(re.fullmatch(r'PolyU-Battleground-\d{4}-\d{2}-\d{2}\.json', download.suggested_filename),
             'Unexpected save filename')
     content = download.path().read_bytes()
-    require(0 < len(content) <= 393216 and b'file://' not in content, 'Invalid save size or metadata')
+    require(0 < len(content) <= SAVE_BYTES and b'file://' not in content, 'Invalid save size or metadata')
     return content
 
 
@@ -337,7 +337,7 @@ def migrate(browser, args, start, backup):
         click(page, 'career')
         transfer(page, backup, False)
         require(raw(page) == original, 'Cancelling import replaced the checkpoint')
-        invalid = [backup[:80], backup.ljust(393217, b' '), b'null']
+        invalid = [backup[:80], backup.ljust(SAVE_BYTES+1, b' '), b'null']
         for path, value in [
             (['match', 'actors', 0, 'position', 'y'], 500),
             (['match', 'actors', 1, 'bot', 'route'], [999999]),
@@ -374,14 +374,15 @@ def migrate(browser, args, start, backup):
         click(page, 'options .close')
         mode_select(page, 'squad')
         fresh = replacement(page)
+        campus_roster(fresh['match'])
         require(fresh['serial'] == saved['serial'] + 1 and fresh['match']['mode'] == 'royale' and
-                fresh['match']['options']['mode'] == 'squad' and len(fresh['match']['actors']) == 100 and
-                fresh['match']['teams'] == 25 and fresh['match']['actors'][0]['drop']['stage'] == 'plane',
+                fresh['match']['options']['mode'] == 'squad' and fresh['match']['teams'] == CAMPUS_SQUADS and
+                fresh['match']['actors'][0]['drop']['stage'] == 'plane',
                 'Confirmed replacement did not start a new session')
         fresh['serial'] = 10**12
         fresh['options']['bindings'] = {'KeyW': 'KeyZ', 'KeyH': 'KeyK'}
         click(page, 'career')
-        transfer(page, json.dumps(fresh).encode().ljust(300000, b' '))
+        transfer(page, json.dumps(fresh).encode().ljust(SAVE_BYTES, b' '))
         require(snapshot(page) == fresh, 'Maximum valid serial rejected')
         click(page, 'record .close')
         click(page, 'settings')

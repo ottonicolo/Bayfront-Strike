@@ -1,7 +1,8 @@
 import {searchCampus} from './patrol.js'
 import {clamp} from './arena.js'
-import {building} from './places.js'
-import {canStand,crossDoor,entrance,storey} from './storeys.js'
+import {building,indoorPoint,indoorLocal} from './places.js'
+import {canStand,storey} from './storeys.js'
+import {roofRoute} from './roof-walk.js'
 
 const rooms=new WeakMap()
 const rows=69,cols=66
@@ -87,11 +88,19 @@ function follow(game,a){
 }
 function walkToDoor(game,a,h,dt){
   const p=a.position,arena=game.arena,d=h.door,b=a.bot
-  if(square(p.x-d.x,p.z-d.z)<4){
-    const gate=entrance(arena,a)
-    if(gate?.h===h)return crossDoor(arena,a,gate)
+  const {c,s}=h.plan
+  const dist=(p.x-d.x)*s+(p.z-d.z)*c
+  const side=(p.x-d.x)*c-(p.z-d.z)*s
+  const x=d.x+s*1.3,z=d.z+c*1.3
+  if(dist>=0&&dist<=2.04&&Math.abs(side)<.48){
+    steer(a,dt,d.x-s*.84,d.z-c*.84,a.reload?3.4:5.6)
+    return true
   }
-  const goal=arena.nearest(d.x,d.z)
+  if(dist*dist+side*side<25&&arena.clear(p.x,p.z,x,z,.407)){
+    steer(a,dt,x,z,a.reload?3.4:5.6)
+    return true
+  }
+  const goal=arena.nearest(x,z)
   if(goal!==b.goal||!b.route.length||b.stuck>.85){
     b.route=arena.path(p.x,p.z,goal);b.goal=goal;b.stuck=0
     b.lastX=p.x;b.lastZ=p.z
@@ -102,13 +111,13 @@ function walkToDoor(game,a,h,dt){
   }
   const n=arena.nodes[b.route[0]],next=arena.nodes[b.route[1]]
   if(n&&next&&(square(p.x-n.x,p.z-n.z)<.055||arena.clear(p.x,p.z,next.x,next.z,.407)))b.route.shift()
-  const q=arena.nodes[b.route[0]]||d
+  const q=arena.nodes[b.route[0]]||{x,z}
   steer(a,dt,q.x,q.z,a.reload?3.4:5.6)
   return true
 }
 
 export function stairDirection(h,p,up){
-  const u=p.x-h.x,v=p.z-h.z
+  const {u,v}=indoorLocal(h,p.x,p.z)
   const front=up?left:right,rear=up?right:left
   if(v>=2.5){
     if(v<3.4&&Math.abs(u-front)>.43)return {u,v:3.57}
@@ -123,42 +132,68 @@ export function stairDirection(h,p,up){
   const towardRear=up?u<mid:u>=mid
   return {u:towardRear?front:rear,v:towardRear?-3.57:3.57}
 }
+function lobby(h,u,v,out){
+  const {entry,end}=h.plan
+  if(out){
+    if(v<9.55)return {u:mid,v:Math.min(end+1,10.16)}
+    if(Math.abs(u-entry)>.42)return {u:entry,v:end-1.28}
+    return {u:entry,v:end+1.17}
+  }
+  if(v>end-.62&&Math.abs(entry-mid)>.68)return {u:entry,v:end-1.08}
+  if(v>9.41&&Math.abs(u-mid)>.42)return {u:mid,v:10.14}
+  return {u:mid,v:4.18}
+}
+function patrolRoof(h,u,v,q){
+  const goal=indoorLocal(h,q.x,q.z)
+  const side=u-right,dest=goal.u-right
+  const crosses=side*dest<=0||Math.abs(side)<1.89||Math.abs(dest)<1.89
+  if(!crosses||Math.abs(u-goal.u)<.27)return goal
+  if(v<7.29)return {u,v:7.62}
+  if(goal.v<7.29)return {u:goal.u,v:7.62}
+  return goal
+}
 export function travelBuilding(game,a,dt,urgent=false){
-  const lead=urgent?null:follow(game,a)||(game.mode==='royale'&&game.zone?searchCampus(game,a,urgent):null)
+  const lead=urgent?null:follow(game,a)||(game.mode==='royale'?searchCampus(game,a,urgent):null)
   const arena=game.arena,p=a.position
   if(!a.place){
     if(!lead)return false
     return walkToDoor(game,a,building(arena,lead.place),dt)
   }
-  const h=building(arena,a.place),u=p.x-h.x,v=p.z-h.z
+  const h=building(arena,a.place),{u,v}=indoorLocal(h,p.x,p.z)
   const escort=lead?.place===h.id?lead:null
   const speed=a.reload?3.2:urgent?6.75:5.52
+  const walk=(point,rate=speed,pitch=0)=>{
+    const q=indoorPoint(h,point.u,point.v)
+    steer(a,dt,q.x,q.z,rate,pitch)
+  }
   if(!a.inside){
-    if(escort&&!escort.inside){
+    const recover=roofRoute(arena,h,a,game.time)
+    if(recover)steer(a,dt,recover.x,recover.z,3.4)
+    else if(escort&&!escort.inside){
       const aim=escort.position
-      steer(a,dt,aim.x,aim.z,Math.hypot(aim.x-p.x,aim.z-p.z)>(escort.patrol?.38:2)?3.2:0)
+      walk(patrolRoof(h,u,v,aim),Math.hypot(aim.x-p.x,aim.z-p.z)>(escort.patrol?.38:2)?3.2:0)
       if(escort.patrol&&!a.moveX&&!a.moveZ)a.yaw+=dt*(.57+.4*Math.cos(game.time*.94+a.id))
-    }else if(!crossDoor(arena,a)){
-      const end=h.depth*.5
-      steer(a,dt,h.x+((v>end-1.5&&Math.abs(u)>1.6)?u:0),h.z+end-1.87,speed)
-    }
+    }else if(v<7.31&&Math.abs(u-right)>.41)walk({u,v:7.84})
+    else if(Math.abs(u-right)>.41)walk({u:right,v:7.84})
+    else walk({u:right,v:5.57})
     return true
   }
   const i=storey(h,p)
   const dest=escort?escort.inside?storey(h,escort.position):h.floors:0
   const open=u>=-5.6||v>=2.5
-  const gate=entrance(arena,a)
-  if(gate&&(!escort&&gate.action==='out'||escort&&!escort.inside&&gate.action==='roof'))return crossDoor(arena,a,gate)
-  const walk=(point,rate=speed,pitch=0)=>steer(a,dt,h.x+point.u,h.z+point.v,rate,pitch)
+  if(!i&&v>8.56){
+    walk(lobby(h,u,v,!escort))
+    return true
+  }
   if(open&&i===dest){
     if(!escort){
-      const point=u>-5.6?roomDirection(h,i,u,v):{u:mid,v:7.55}
+      const point=u>-5.6?roomDirection(h,i,u,v):v>6.79&&Math.abs(u-mid)>.48?{u:mid,v:7.43}:lobby(h,u,v,true)
       walk(point)
     }else if(!escort.inside){
-      walk({u:right,v:5.93})
+      walk({u:right,v:7.67})
     }else{
-      const q=escort.position,du=q.x-h.x,dv=q.z-h.z
-      const aim=dv<2.5&&du< -5.6?exit:{u:du,v:dv}
+      const q=escort.position,{u:du,v:dv}=indoorLocal(h,q.x,q.z)
+      const aim=dv<2.5&&du< -5.6?exit:dv>8.55?{u:mid,v:8.14}:{u:du,v:dv}
       const target=roomDirection(h,i,u,v,aim)
       walk(target,Math.hypot(du-u,dv-v)<(escort.patrol?.32:1.68)?0:escort.patrol?2.84:speed)
       if(escort.patrol&&!a.moveX&&!a.moveZ)a.yaw+=dt*(.7+.3*Math.sin(game.time+a.id))

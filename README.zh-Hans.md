@@ -12,12 +12,12 @@
 
 | 模式 | 玩法 |
 | --- | --- |
-| [**吃鸡单人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=royale) | 与 99 名电脑玩家一起跳伞，搜集补给，在九次缩圈中坚持到最后。 |
-| [**吃鸡多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=squad) | 四人一队，共 25 队。标出落点，与队友一起行动。 |
+| [**吃鸡单人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=royale) | 与 199 名电脑玩家一起跳伞，搜集补给，活到最后。 |
+| [**吃鸡多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=squad) | 四人一队，共 50 队。标出落点，与队友一起行动。 |
 | [**战役单人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=campaign) | 独自迎战两至四名对手。进攻方连接 A 或 B 点，防守方守住两处终端。 |
 | [**战役多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=coop) | 四人协作攻防。打完 12 回合换边，先赢 13 回合获胜，12 比 12 平局。 |
 
-默认是**吃鸡单人**和**普通**难度，共五档。吃鸡最长 28 分 50 秒。两种战役每四回合轮换一次区域。
+默认是**吃鸡单人**和**普通**难度，共五档。吃鸡全程开放主校，不缩圈、不限时，最后存活的玩家或小队获胜。两种战役每四回合轮换一次区域。
 
 点**联机**创建最多四人的房间，分享邀请链接或房间码。好友申请、房主同意、好友准备好后即可开局。人数不足时自动补齐电脑队友，对手也由电脑操控。
 
@@ -36,7 +36,7 @@
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=canopy"><img width="32%" src="docs/readme/canopy.webp" alt="大学广场"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=switchyard"><img width="32%" src="docs/readme/switchyard.webp" alt="创新楼"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=highrise"><img width="32%" src="docs/readme/highrise.webp" alt="李嘉诚楼"></a></p>
 
-落到天台后，在门口按 **E** 进入楼梯间，沿楼梯逐层下楼。33 处楼宇、楼翼和场馆共有 209 个可玩室内楼层。出入口和室内布局为游戏设计。 日光随香港时间变化。开局等概率出现晴天、雨天或阴天，整场最多变天一次。
+落到天台后，可以直接穿过门口走楼梯，也可以跳下。矮墙和课桌可以跳上去。落差 3 米内安全，超过 3 米会受伤，达到 12 米直接淘汰。33 处楼宇、楼翼和场馆共有 209 个可玩室内楼层。出入口和室内布局为游戏设计。日光随香港时间变化。开局等概率出现晴天、雨天或阴天，整场最多变天一次。
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=canopy"><img width="49%" src="docs/readme/library.webp" alt="楼宇一览"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=royale"><img width="49%" src="docs/readme/map-zh-Hans.webp" alt="地图与标记"></a></p>
 
@@ -61,7 +61,7 @@
 | `Space` | 离机、开伞、落地后跳跃 |
 | `鼠标` | 移动鼠标瞄准，左键射击，按住右键开镜 |
 | `R` / `Q` / `B` | 换弹、切枪、装备 |
-| `E` | 开门，在终端长按操作 |
+| `E` | 在终端长按操作 |
 | `V` / `M` / `鼠标中键` | 切换视角、打开地图、标记准星位置 |
 | `Esc` / `Alt ⌥` / `H` | 释放鼠标、按住临时释放、设置与改键 |
 | `F` / `F3` | 全屏、显示帧率 |
@@ -69,6 +69,8 @@
 ## 保存进度
 
 网页版只记住是否看过新手指引。要保存与电脑对局的进度、装备和战绩，请完整解压 [ZIP](https://github.com/ottonicolo/PolyU-Battleground/releases/latest/download/PolyU-Battleground.zip)，保留同目录下的 data 文件夹，用 Chrome 或 Edge 打开 **开始.html** 或 **Start.html**。
+
+从 1.2 版导入存档可保留设置、衣柜和战绩。旧版百人吃鸡对局需要重新开始。
 
 存档保存在当前浏览器中。移动游戏或更换浏览器前，请在**战绩**中导出存档。联机房间需要网络，对局结束后无法通过本地存档重开房间。
 

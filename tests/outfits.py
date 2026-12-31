@@ -41,7 +41,7 @@ async function inspect(){
     hit:11,fire:11,crouch:0,speed:0,sprint:false,weapon:'rifle',reload:0,draw:1,ads:0,moveX:0,moveZ:0}))
   const rendererContext=renderer.getContext()
   window.dressGroup=([line,pose])=>{
-    for(let i=0;i<8;i++)actors[i].yaw=Math.PI+(pose==='back'?Math.PI+.23:.29-i*.064)
+    for(const actor of actors)actor.yaw=pose==='back'?0:Math.PI
     const wardrobe=looks.slice(8*line,8*line+8).map((gear,i)=>i%2?{...gear,face:8+(4*line+(i>>1))%12}:gear)
     group.update(actors,1.387+line*.141,1/60,wardrobe,camera.position)
     renderer.render(scene,camera)

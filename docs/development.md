@@ -37,7 +37,7 @@ The launcher looks for the installed game alongside the application and falls ba
 
 ## Rebuilding art assets
 
-The checkout includes the runtime meshes, lighting and textures. The local authoring archive contains survey inputs in `sources/` and the character references under `sources/artwork/PolyU-Battleground-1.2/characters/`. The model files and layered source archive are separate from the public build.
+The checkout includes the runtime meshes, lighting and textures. The local authoring archive contains survey inputs in `sources/` and the character references under `sources/artwork/PolyU-Battleground-1.3/characters/`. The model files and layered source archive are separate from the public build.
 
 With those sources present, `node tools/cover.mjs` packs the cover illustrations and wardrobe icons. Character depth sampling uses Python, PyTorch and Transformers with [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf). Use the local checkpoint with its configuration and the weight checksum verified by the script.
 

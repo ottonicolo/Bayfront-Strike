@@ -4,10 +4,10 @@ import {castSize,rules,chapterOf} from './battle.js'
 import {dropRules} from './drop.js'
 import {clamp} from './arena.js'
 
-const version=5
+const version=6
 const phases=['prepare','live','between','end']
 const reasons=['','eliminated','held','cut','uploaded','survived','draw']
-const kinds=['start','step','jump','land','draw','reload','empty','out','loot','storm','shot','kill','hit','prepare','link','break','pulse','buy','result']
+const kinds=['start','step','jump','land','draw','reload','empty','out','loot','fall','shot','kill','hit','prepare','link','break','pulse','buy','result']
 const priorities=k=>k==='step'?0:k==='shot'||k==='reload'||k==='land'?1:2
 const byte=n=>clamp(Math.round(n*255),0,255)
 const speed=n=>clamp(Math.round(n*100),-32767,32767)
@@ -59,7 +59,7 @@ export function matchFrame(game,list){
   const pings=game.waypoint?[{id:0,...game.waypoint},...game.pings]:game.pings
   u(pings.length)
   for(const p of pings){u(p.id);i(speed(p.x));i(speed(p.z))}
-  if(list.length>150)list=list.slice().sort((a,b)=>priorities(a.kind)-priorities(b.kind)).slice(-150).sort((a,b)=>a.t-b.t)
+  if(list.length>150||at+1+list.length*21>maximum)list=list.slice().sort((a,b)=>priorities(a.kind)-priorities(b.kind)).slice(-Math.min(150,Math.floor((maximum-at-1)/21))).sort((a,b)=>a.t-b.t)
   u(list.length)
   for(const e of list){
     u(kinds.indexOf(e.kind));u(e.id);u((e.target??-1)+1)
@@ -89,10 +89,10 @@ export function readFrame(data,mode,self){
     const attack=u(),linked=u()-1,linker=swap(u()-1,self)
     const alive=u(),teams=u(),placement=u(),count=u(),flight=u()
     const royale=mode==='squad',campaign=rules.relay
-    const budget=royale?rules.royale.time:campaign.rounds*(campaign.time+campaign.buy+campaign.interval+campaign.upload)
-    assert((royale||mode==='coop')&&count===castSize(mode,chapter)&&ticks<=120*budget)
+    const budget=campaign.rounds*(campaign.time+campaign.buy+campaign.interval+campaign.upload)
+    assert((royale||mode==='coop')&&count===castSize(mode,chapter)&&(royale||ticks<=120*budget))
     assert(phase&&reason!==undefined&&winner<=2&&attack<2&&linked<=1&&linker<count&&round>0&&round<=(royale?1:campaign.rounds))
-    assert(chapter===chapterOf({round})&&score.every(s=>s<=campaign.goal)&&alive<=count&&teams<=25&&placement<=25)
+    assert(chapter===chapterOf({round})&&score.every(s=>s<=campaign.goal)&&alive<=count&&teams<=rules.royale.players/4&&placement<=rules.royale.players/4)
     assert(remaining<=(royale?rules.royale.time:campaign.time))
     if(winner===2)assert(!royale&&phase==='end'&&reason==='draw'&&score.every(s=>s===campaign.half))
     if(!royale)assert(attack===Number(round>campaign.half))
@@ -114,8 +114,8 @@ export function readFrame(data,mode,self){
       const death=u()*2/255,fire=u()*2/255,hit=u()*2/255,grace=u()*6/255
       const step=u()/255,spotted=u()*1.4/255,progress=u()/255,interact=u()-1
       const kills=u(),deaths=u()
-      assert(hp<=100&&shield<=45&&Math.abs(pitch)<=1.58&&interact<=1&&bits<128&&place<255&&(!inside||place>0)&&(!place||!drop||drop.stage==='landed')&&Math.abs(moveX)<=(flight?55:8)&&Math.abs(moveZ)<=(flight?55:8)&&Math.abs(vy)<=60)
-      assert(Math.abs(position.x)<=(inside?138:128)&&Math.abs(position.z)<=(inside?203:194)&&position.y>=0&&position.y<=(flight?183:place?126:80))
+      assert(hp<=100&&shield<=45&&Math.abs(pitch)<=1.58&&interact<=1&&bits<128&&place<255&&(!inside||place>0)&&(!place||!drop||drop.stage==='landed')&&Math.abs(moveX)<=(flight?55:8)&&Math.abs(moveZ)<=(flight?55:8)&&Math.abs(vy)<=80)
+      assert(Math.abs(position.x)<=(inside?143:128)&&Math.abs(position.z)<=(inside?209:194)&&position.y>=0&&position.y<=(flight?183:place?126:80))
       const a={position,place,inside,drop,yaw,pitch,moveX,moveZ,vy,hp,shield,alive:hp>0,weapon,primary,grounded,sprint,crouch,ads,reload,draw,
         death,fire,hit,grace,step,spotted,progress,interact,kills,deaths,speed:Math.hypot(moveX,moveZ)}
       if(j<4){
@@ -131,11 +131,11 @@ export function readFrame(data,mode,self){
       actors[swap(j,self)]=a
     }
     const size=w(),loot=[]
-    assert(size<=252)
+    assert(size<=rules.royale.supplies+rules.royale.players)
     for(let j=0;j<size;j++){
       const {x,y,z}=point()
       const bits=u(),place=u()
-      assert(bits<4&&place<255&&(place||bits<2)&&Math.abs(x)<=138&&Math.abs(z)<=203&&y>=0&&y<=126)
+      assert(bits<4&&place<255&&(place||bits<2)&&Math.abs(x)<=143&&Math.abs(z)<=209&&y>=0&&y<=126)
       const item={x,y,z,drop:!!(bits&1)}
       if(place)Object.assign(item,{place,inside:!!(bits&2)})
       loot.push(item)

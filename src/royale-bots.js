@@ -1,10 +1,11 @@
 import {personality} from './roster.js'
 import {travelBuilding} from './indoor-ai.js'
 import {sameSpace} from './storeys.js'
-import {building} from './places.js'
-import {exitReserve,safeWindow,shelterTime} from './patrol.js'
+import {building,buildings} from './places.js'
+import {groundLevel,safeDrop} from './terrain.js'
 import {clamp} from './arena.js'
-import {angular,chamber,ease,equip,gear,lerp,near} from './ordnance.js'
+import {stride} from './podium.js'
+import {angular,chamber,ease,equip,gear,lerp,near,mains} from './ordnance.js'
 import {approach,visible} from './squad.js'
 
 export const skill={
@@ -15,12 +16,11 @@ export const skill={
   expert:{sense:.286,precision:.037,gap:.23,pace:1.07,range:65}
 }
 const square=(x,z)=>x*x+z*z
-const tau=Math.PI*2
 
 function sense(game,a,bins,opts){
   const {heads,link,col,row,columns}=bins,p=a.position,b=a.bot,r=opts.range
   const patience=((game.startingSeed+Math.imul(a.id,739))%23)/23
-  const seek=game.zone.stage>3?r:Math.min(r,r*(.39+patience*.22+(game.zone.stage-1)*.19))
+  const acuity=.63+patience*.22
   const x0=col(p.x-r),x1=col(p.x+r),z0=row(p.z-r),z1=row(p.z+r)
   let best=null,score=Infinity,sound=null,range=Infinity
   for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
@@ -32,6 +32,7 @@ function sense(game,a,bins,opts){
       if(dist2>r*r)continue
       const soundRange=other.fire<.47?38:other.grounded&&other.speed>3.5&&other.crouch<.4?(other.sprint?12:6):0
       const yaw=Math.abs(angular(Math.atan2(dx,dz)-a.yaw))
+      const seek=r*clamp(acuity+(other.sprint?.16:0)-other.crouch*.19-yaw*.11,.35,1)
       const hidden=id!==b.focus&&other.fire>.38&&dist2>seek*seek
       if(hidden||yaw>(id===b.focus?1.63:1.26)||!visible(game.arena,a,other)){
         if(dist2<soundRange*soundRange&&dist2<range){sound=other;range=dist2}
@@ -58,40 +59,6 @@ function sense(game,a,bins,opts){
   b.memory=2.44;b.hearing=0
 }
 
-function retreat(game,a){
-  const z=game.zone
-  if(a.place)return shelterTime(z,building(game.arena,a.place))<exitReserve
-  const style=personality(game,a)
-  if(!z.nextRadius)return safeWindow(z,a.position,Math.min(.8,z.radius*.13))<4+style*3
-  return safeWindow(z,a.position,Math.min(z.radius*.13,4))<10+style*9
-}
-
-function rotate(game,a){
-  const {arena,zone}=game,p=a.position,b=a.bot
-  const cx=zone.nextX,cz=zone.nextZ,r=zone.nextRadius
-  if(!r){
-    if(zone.radius<3.5||zone.seconds<7)return arena.nearest(cx,cz)
-    const angle=Math.atan2(p.z-cz,p.x-cx),reach=zone.radius*.39
-    const id=arena.nearest(cx+reach*Math.cos(angle),cz+reach*Math.sin(angle))
-    return near(arena.nodes[id],zone)<zone.radius*.77?id:arena.nearest(cx,cz)
-  }
-  const prior=arena.nodes[b.goal]
-  if(prior&&b.route.length&&square(prior.x-cx,prior.z-cz)<(r*.88)**2)return b.goal
-  const style=personality(game,a)
-  const angle=Math.atan2(p.z-cz,p.x-cx),reach=r*(.64+.2*style)
-  const turn=Math.min(.65,18/r)*(style>.5?1:-1)
-  let goal=-1,best=Infinity
-  for(const arc of [0,turn,-turn,2*turn]){
-    const node=arena.nodes[arena.nearest(cx+reach*Math.cos(angle+arc),cz+reach*Math.sin(angle+arc))]
-    if(!node)continue
-    const edge=Math.hypot(node.x-cx,node.z-cz)
-    if(edge>r*.92)continue
-    const cost=near(node,p)+Math.abs(edge-reach)*.79-(node.kind==='cover'?4:0)
-    if(cost<best){best=cost;goal=node.id}
-  }
-  return goal<0?arena.nearest(cx,cz):goal
-}
-
 function leaderFor(game,a){
   if(game.squadSize===1)return null
   let first=null
@@ -104,19 +71,23 @@ function leaderFor(game,a){
   return first
 }
 
-function destination(game,a,urgent){
-  const {arena,zone}=game,{x,z}=a.position,b=a.bot
-  if(urgent)return rotate(game,a)
+function destination(game,a){
+  const {arena}=game,{x,z}=a.position,b=a.bot
+  if(b.walk>0&&b.memory>0){
+    const turn=Math.atan2(z-b.searchZ,x-b.searchX)+(game.random()-.5)*1.9
+    const here=12+game.random()*9
+    return arena.nearest(x+Math.cos(turn)*here,z+Math.sin(turn)*here)
+  }
+  if(b.memory>0&&square(x-b.searchX,z-b.searchZ)>6)return arena.nearest(b.searchX,b.searchZ)
   const leader=leaderFor(game,a)
-  if(leader&&leader!==a&&b.walk===0){
+  if(leader&&leader!==a){
     let mark=null
     if(!a.team&&!game.auto){
-      const safe=q=>q&&safeWindow(zone,q,1)>8+near(a.position,q)/4
-      if(game.hero.alive&&safe(game.waypoint))mark=game.waypoint
-      else mark=game.pings.find(q=>game.actors[q.id]?.alive&&game.remotes.get(q.id)?.connected!==false&&safe(q))
+      if(game.hero.alive&&game.waypoint)mark=game.waypoint
+      else mark=game.pings.find(q=>game.actors[q.id]?.alive&&game.remotes.get(q.id)?.connected!==false)
     }
     const anchor=mark||leader.position,dist=near(a.position,anchor)
-    if(dist>(mark?4:8+personality(game,a)*4)&&safeWindow(zone,anchor,1)>6+dist/5){
+    if(dist>(mark?4:8+personality(game,a)*4)){
       const bearing=leader.yaw+Math.PI*(a.id%4)*.5
       const r=mark?3:4.5
       return arena.nearest(anchor.x+r*Math.sin(bearing),anchor.z+r*Math.cos(bearing))
@@ -127,8 +98,7 @@ function destination(game,a,urgent){
     for(const q of game.loot){
       if(q.place)continue
       const d=square(x-q.x,z-q.z)
-      if(d>=dist2||safeWindow(zone,q,1)<8+Math.sqrt(d)/4)continue
-      if(!arena.clear(x,z,q.x,q.z,.33))continue
+      if(d>=dist2||d<1.9**2||!arena.clear(x,z,q.x,q.z,.33))continue
       dist2=d;item=q
     }
   }
@@ -136,52 +106,36 @@ function destination(game,a,urgent){
     const goal=arena.nearest(item.x,item.z)
     if(goal>=0&&near(a.position,arena.nodes[goal])>.35)return goal
   }
-  if(game.squadSize===4&&a.id%4&&b.memory<=0){
-    const leader=game.actors[a.team*4]
-    if(leader.alive&&safeWindow(zone,leader.position,1)>9){
-      const dir=leader.yaw+(a.id%4-2)*1.18
-      return arena.nearest(leader.position.x-6*Math.sin(dir),leader.position.z-6*Math.cos(dir))
-    }
+  if(leader&&leader!==a){
+    const dir=leader.yaw+(a.id%4-2)*1.18
+    return arena.nearest(leader.position.x-6*Math.sin(dir),leader.position.z-6*Math.cos(dir))
   }
-  if(b.walk>0&&b.memory>0){
-    const turn=Math.atan2(z-b.searchZ,x-b.searchX)+(game.random()-.5)*1.9
-    const here=12+game.random()*9
-    return arena.nearest(x+Math.cos(turn)*here,z+Math.sin(turn)*here)
+  if(b.route.length&&b.goal>=0)return b.goal
+  const range=35+game.random()*105
+  let goal=-1,best=Infinity
+  for(let j=0;j<7;j++){
+    const [u,v]=arena.starts[Math.floor(game.random()*(j?arena.starts.length:8))]
+    const score=Math.abs(Math.hypot(x-u,z-v)-range)+game.random()*24
+    if(score>=best)continue
+    const next=arena.nearest(u,v)
+    if(next<0||next===b.goal)continue
+    best=score;goal=next
   }
-  if(b.memory>0&&square(x-b.searchX,z-b.searchZ)>6)return arena.nearest(b.searchX,b.searchZ)
-  let value=Infinity,id=-1
-  const step=Math.min(23,zone.radius*.29)
-  const band=zone.radius*(.52+personality(game,a)*.29)
-  for(let i=0;i<5;i++){
-    const angle=game.random()*tau,reach=step*(.55+game.random()*1.1)
-    const node=arena.nodes[arena.nearest(x+reach*Math.cos(angle),z+reach*Math.sin(angle))]
-    if(!node)continue
-    const range=near(node,zone)
-    const edge=range-zone.radius*.87
-    const score=Math.abs(near(node,a.position)-step)+Math.max(0,edge)*3+
-      (zone.stage>=3?Math.abs(range-band)*.8:0)+
-      (node.kind==='cover'?-6:0)+game.random()*10
-    if(score<value){value=score;id=node.id}
-  }
-  return id
+  return goal
 }
 
-function travel(game,a,dt,urgent,rate){
+function travel(game,a,dt,rate){
   const {arena}=game,p=a.position,b=a.bot
   const listen=b.hearing>0
   b.active-=dt
-  if(urgent&&b.active>0){
-    const end=arena.nodes[b.goal]
-    if(!end||safeWindow(game.zone,end)<8)b.active=0
-  }
   if(b.active<=0){
-    const goal=destination(game,a,urgent)
+    const goal=destination(game,a)
     if(goal>=0&&(goal!==b.goal||!b.route.length)){
       b.goal=goal
       b.route=arena.path(p.x,p.z,goal)
       b.stuck=0;b.lastX=p.x;b.lastZ=p.z
     }
-    b.active=(urgent?1.22:2.43)+game.random()*1.11
+    b.active=(listen?.43:1.34)+game.random()*.8
   }
   if(listen){
     const yaw=Math.atan2(p.x-b.searchX,p.z-b.searchZ)
@@ -192,7 +146,7 @@ function travel(game,a,dt,urgent,rate){
   if(!n){a.moveX=a.moveZ=0;return}
   let distance=near(p,n)
   const following=arena.nodes[b.route[1]]
-  if(distance<.24||following&&distance<1.35&&arena.clear(p.x,p.z,following.x,following.z,.39)){
+  if(distance<(following?.06:.24)||following&&distance<1.35&&arena.clear(p.x,p.z,following.x,following.z,.39)){
     b.route.shift()
     n=arena.nodes[b.route[0]]
     if(!n){a.moveX=a.moveZ=0;b.active=Math.min(b.active,.24);return}
@@ -214,7 +168,84 @@ function travel(game,a,dt,urgent,rate){
   }
 }
 
-export function thinkRoyale(game,a,bins,dt){
+function edgeSpeed(u,speed,span,dt){
+  const limit=span*.5-.58
+  if(u>limit)return Math.min(speed,-.92)
+  if(u<-limit)return Math.max(speed,.92)
+  return clamp(speed,(-limit-u)/dt,(limit-u)/dt)
+}
+function returnToPath(arena,a,dt){
+  const p=a.position
+  if(arena.fits(p.x,p.z))return false
+  const k=arena.indexOf(p.x,p.z)
+  let best=Infinity,x,z
+  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+    const q=k+i+j*stride
+    if(!arena.floor[q])continue
+    const rise=arena.floor[q]*.01-p.y
+    if(rise>.415||rise< -safeDrop+.1)continue
+    const [u,v]=arena.center(q)
+    const cost=square(u-p.x,v-p.z)+rise*rise*.4
+    if(cost>=best)continue
+    const steps=Math.ceil(Math.hypot(u-p.x,v-p.z)*7)
+    let y=p.y,clear=true
+    for(let s=1;s<=steps;s++){
+      const h=groundLevel(arena,p.x+(u-p.x)*s/steps,p.z+(v-p.z)*s/steps)
+      if(!Number.isFinite(h)||h>y+.42||h<y-safeDrop+.1){clear=false;break}
+      y=h
+    }
+    if(!clear)continue
+    best=cost;x=u;z=v
+  }
+  if(best===Infinity)return false
+  const mag=Math.min(3.7/Math.max(.01,Math.hypot(x-p.x,z-p.z)),1/dt)
+  a.moveX=(x-p.x)*mag;a.moveZ=(z-p.z)*mag
+  a.bot.route.length=0;a.bot.active=0;a.bot.stuck=0
+  return true
+}
+function clearDoor(arena,a){
+  const p=a.position
+  for(const h of buildings(arena)){
+    const d=h.door
+    if(Math.abs(p.x-d.x)>1.5||Math.abs(p.z-d.z)>1.5||Math.abs(p.y-d.y)>.38)continue
+    const {c,s}=h.plan,x=p.x-d.x,z=p.z-d.z
+    const out=x*s+z*c,side=x*c-z*s
+    if(out<0||out>.7||Math.abs(side)>1.06||a.moveX*s+a.moveZ*c>=.05)continue
+    const cross=a.moveX*c-a.moveZ*s
+    const along=(Math.abs(cross)>.2?Math.sign(cross):Math.sign(side)||1)*3.54
+    const away=Math.max(0,.48-out)*5
+    a.moveX=along*c+away*s
+    a.moveZ=away*c-along*s
+    return
+  }
+}
+function footing(game,a,dt,entering){
+  if(a.inside||!a.grounded)return
+  const p=a.position,arena=game.arena
+  if(a.place){
+    const h=building(arena,a.place)
+    const u=p.x-h.x,v=p.z-h.z
+    if(Math.abs(u)>h.width*.5||Math.abs(v)>h.depth*.5||Math.abs(p.y-h.y)>.4)return
+    a.moveX=edgeSpeed(u,a.moveX,h.width,dt)
+    a.moveZ=edgeSpeed(v,a.moveZ,h.depth,dt)
+    return
+  }
+  if(returnToPath(arena,a,dt))return
+  if(!entering)clearDoor(arena,a)
+  const speed=Math.hypot(a.moveX,a.moveZ)
+  if(speed<.1)return
+  const scale=dt+.19/speed,dx=a.moveX*scale,dz=a.moveZ*scale
+  const cliff=(x,z)=>p.y-groundLevel(arena,x,z)>safeDrop-.1
+  if(!cliff(p.x+dx,p.z+dz))return
+  if(!cliff(p.x+dx,p.z)&&Math.abs(dx)>.02)a.moveZ=0
+  else if(!cliff(p.x,p.z+dz)&&Math.abs(dz)>.02)a.moveX=0
+  else{
+    a.moveX=a.moveZ=0
+    a.bot.route.length=0
+    a.bot.active=0
+  }
+}
+function tactics(game,a,bins,dt){
   const b=a.bot,opts=skill[game.level==='friendly'&&!a.team&&!game.auto?'normal':game.level]
   if(a.drop?.roof&&a.id%game.squadSize===0&&a.drop.roof!==b.post){
     for(let i=a.id;i<a.id+game.squadSize;i++)game.actors[i].bot.post=a.drop.roof
@@ -235,37 +266,39 @@ export function thinkRoyale(game,a,bins,dt){
     a.ads=lerp(a.ads,0,ease(dt,10));a.crouch=lerp(a.crouch,0,ease(dt,10))
   }
   const [n,reserve]=chamber(a)
-  if(!n&&danger&&a.weapon!=='pistol'&&a.ammo[3][0])equip(a,'pistol')
-  else if(!danger&&a.weapon==='pistol'&&a.ammo[['rifle','smg','marksman'].indexOf(a.primary)].some(Boolean))equip(a,a.primary)
+  if(!n&&!reserve){
+    const backup=a.ammo.findIndex(q=>q[0]||q[1])
+    if(backup>=0){
+      if(mains[backup])a.primary=mains[backup]
+      equip(a,mains[backup]||'pistol')
+    }
+  }else if(!n&&danger&&a.weapon!=='pistol'&&a.ammo[3][0])equip(a,'pistol')
+  else if(!danger&&a.weapon==='pistol'&&a.ammo[mains.indexOf(a.primary)].some(Boolean))equip(a,a.primary)
   else if((!n||(!danger&&n<gear[a.weapon].mag*.51))&&reserve)game.reload(a)
-  const urgent=retreat(game,a)
-  const unsafe=square(a.position.x-game.zone.x,a.position.z-game.zone.z)>game.zone.radius**2
   const distance=danger?near(a.position,target.position):Infinity
-  if(danger&&!urgent&&distance>5&&b.walk<=0&&(a.hp<40&&a.hit<.51||a.reload&&a.reload<.23)){
+  if(danger&&distance>5&&b.walk<=0&&(a.hp<40&&a.hit<.51||a.reload&&a.reload<.23)){
     b.walk=2.07+game.random()*1.71
     b.route=[];b.active=0
   }
   a.sprint=false
-  if(danger&&(!urgent||distance<(unsafe?7:17))&&(b.walk<=0||distance<5)&&chamber(a).some(Boolean)){
+  if(danger&&(b.walk<=0||distance<5)&&chamber(a).some(Boolean)){
     approach(game,a,dt,target,opts)
     if(b.route.length){b.route=[];b.active=0}
   }else{
-    if(travelBuilding(game,a,dt,urgent))return
-    const leader=!a.team&&!game.auto?leaderFor(game,a):game.squadSize>1&&game.actors[a.team*4]
-    a.sprint=!!(urgent||b.walk>0||leader?.alive&&near(a.position,leader.position)>15)&&!a.reload
+    if((a.place||!b.memory)&&travelBuilding(game,a,dt))return true
+    const leader=leaderFor(game,a)
     const style=personality(game,a)
-    const stride=12+Math.floor(style*12)
-    const peek=(game.time+a.id*1.67)%stride
-    if(!a.sprint&&!b.memory&&a.hit>4&&game.zone.stage<=6&&peek<stride*.47&&game.time>25){
-      a.crouch=lerp(a.crouch,1,ease(dt,15))
-      a.moveX=a.moveZ=0
-      if(game.zone.stage>=3){
-        const facing=Math.atan2(a.position.x-game.zone.nextX,a.position.z-game.zone.nextZ)
-        a.yaw+=clamp(angular(facing+Math.sin(peek*.76)-a.yaw),-dt*3,dt*3)
-      }else a.yaw+=dt*Math.cos(peek*.72)*.68
-      return
-    }
-    const speed=a.sprint?6.56:a.reload?3.17:game.time<8?2.81:2.74+style*1.14
-    travel(game,a,dt,urgent,speed*opts.pace)
+    const stride=9+Math.floor(style*11)
+    const phase=(game.time+a.id*1.67)%stride
+    a.sprint=!!(b.walk>0||leader&&leader!==a&&near(a.position,leader.position)>15||
+      !b.memory&&b.route.length>3&&phase<stride*(.21+style*.38))&&!a.reload
+    const speed=a.sprint?6.56:a.reload?3.17:3.37+style*1.19
+    travel(game,a,dt,speed*opts.pace)
+    if(!a.sprint&&!b.memory&&a.speed>1)a.yaw+=Math.cos(phase*1.1+a.id)*dt*1.6
   }
+}
+
+export function thinkRoyale(game,a,bins,dt){
+  const entering=tactics(game,a,bins,dt)
+  footing(game,a,dt,entering)
 }

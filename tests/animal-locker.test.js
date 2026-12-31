@@ -95,9 +95,9 @@ test('Existing wardrobes upgrade intact, unowned items on the human slot stay in
   assert.equal(validLocker(tampered),false)
   for(let i=0;i<128;i++){
     const roster=matchLooks(i,animal.worn)
-    const bots=roster.slice(0,99)
-    assert.equal(roster[99].face,12)
-    assert.ok(bots.filter(b=>isAnimal(b.face)).length>=19)
-    assert.ok(bots.filter(b=>!isAnimal(b.face)).length>=51)
+    const bots=roster.slice(0,199)
+    assert.equal(roster[199].face,12)
+    assert.ok(bots.filter(b=>isAnimal(b.face)).length>=39)
+    assert.ok(bots.filter(b=>!isAnimal(b.face)).length>=101)
   }
 })

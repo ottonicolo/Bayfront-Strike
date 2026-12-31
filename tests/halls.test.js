@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {getArena} from '../src/arena.js'
-import {buildings} from '../src/places.js'
+import {buildings,indoorPoint} from '../src/places.js'
 import {roomName,roomType,storeyHeight} from '../src/floorplan.js'
 import {createHalls} from '../src/halls.js'
 import {languages,translate} from '../src/language.js'
@@ -17,7 +17,8 @@ const layerAt=(rig,i)=>layers(rig).find(o=>o.userData.level===i)
 const near=(a,b,epsilon=1e-5)=>assert.ok(Math.abs(a-b)<epsilon,a+' ≠ '+b)
 
 function go(rig,h,i,y=1.58){
-  const eye=new T.Vector3(h.x-8.9,h.base+storeyHeight(h)*i+y,h.z+4.5)
+  const p=indoorPoint(h,-8.9,4.5)
+  const eye=new T.Vector3(p.x,h.base+storeyHeight(h)*i+y,p.z)
   rig.update(h,eye,i)
   rig.group.updateMatrixWorld(true)
   return layerAt(rig,i)
@@ -38,7 +39,8 @@ test('All building levels use arena coordinates, finite geometry and a bounded t
     assert.equal(layer.visible,true)
     assert.equal(layer.userData.room,roomType(h,i))
     assert.equal(rig.group.userData.level,i)
-    assert.deepEqual(rig.group.position.toArray(),[h.x,h.base,h.z])
+    assert.deepEqual(rig.group.position.toArray(),[h.plan.x,h.base,h.plan.z])
+    near(rig.group.rotation.y,h.plan.yaw)
     near(layer.position.y,i*storeyHeight(h))
     assert.ok(layers(rig).length<=5)
     assert.ok(layers(rig).filter(x=>x.visible).length<=3)
@@ -52,8 +54,9 @@ test('All building levels use arena coordinates, finite geometry and a bounded t
         mesh.getMatrixAt(j,matrix)
         box.copy(mesh.geometry.boundingBox).applyMatrix4(matrix)
         const {min,max}=box
-        if(min.x<(room?-5.63:-10.135)||max.x>(roof?-5.45:10.135)||min.y<-.185||
-            max.y>storeyHeight(h)+(room?.03:1.08)||min.z< -9.17||max.z>(roof?6.75:9.17)){
+        const ground=!room&&!i
+        if(min.x<(room?-5.63:ground?Math.min(-10.14,h.plan.left-.13):-10.135)||max.x>(roof?-5.45:ground?Math.max(10.14,h.plan.right+.13):10.135)||min.y<-.185||
+            max.y>storeyHeight(h)+(room?.03:1.08)||min.z< -9.17||max.z>(roof?6.75:ground?h.plan.end+.135:9.17)){
           assert.fail(h.code+' '+i+' '+mesh.parent.name+' '+mesh.name+' outside shell '+JSON.stringify(box))
         }
       }
@@ -90,10 +93,12 @@ test('Two flights of 14 stair treads and the intermediate landing match the coll
         near(origin.x,x);near(origin.z,z);near(dims.y,.17);near(dims.x,2.2);near(dims.z,5/14)
         const y=floor+origin.y+dims.y/2
         near(y,floor+(j+1)*height/28)
-        near(roomRay(h,h.x+x,y+.46,h.z+z,0,-1,0),.46)
+        const p=indoorPoint(h,x,z)
+        near(roomRay(h,p.x,y+.46,p.z,0,-1,0),.46)
       }
       const deck=layer.getObjectByName('Stairs').getObjectByName('tile')
-      const ray=new T.Raycaster(new T.Vector3(h.x-7.8,floor+height/2+.61,h.z-4),new T.Vector3(0,-1,0))
+      const p=indoorPoint(h,-7.8,-4)
+      const ray=new T.Raycaster(new T.Vector3(p.x,floor+height/2+.61,p.z),new T.Vector3(0,-1,0))
       near(ray.intersectObject(deck,false)[0].distance,.61)
     }
     const roof=go(rig,h,h.floors)
@@ -110,10 +115,16 @@ test('No holes through the ceiling, auditorium, roof exit or landing while adjac
   for(const [i,x,z] of [[0,-8.9,6.05],[0,1.17,7.25],[3,-6.7,4.25],[4,2.05,4.52],[h.floors,-6.7,4.25]]){
     go(rig,h,i)
     const opaque=visibleMeshes(rig).filter(o=>!o.material.transparent)
-    const origin=new T.Vector3(h.x+x,h.base+i*storeyHeight(h)+1.58,h.z+z)
+    const p=indoorPoint(h,x,z)
+    const origin=new T.Vector3(p.x,h.base+i*storeyHeight(h)+1.58,p.z)
     for(const vector of rays){
       const ray=new T.Raycaster(origin,new T.Vector3(...vector).normalize(),.001,35)
       const hit=ray.intersectObjects(opaque,false)[0]
+      if(!hit&&(i===0||i===h.floors)){
+        const dz=h.plan.s*vector[0]+h.plan.c*vector[2],dx=h.plan.c*vector[0]-h.plan.s*vector[2]
+        const t=((i?6.6:h.plan.end)-z)/dz
+        if(t>0&&Math.abs(x+dx*t-(i?-6.7:h.plan.entry))<1.11&&1.58+vector[1]*t>0&&1.58+vector[1]*t<2.11)continue
+      }
       assert.ok(hit&&hit.distance>.22,[i,x,z,vector,hit?.distance].join(' '))
     }
   }

@@ -3,7 +3,7 @@ import {mapLabels,bearing,localName,locationName,atlasFrame,legendText} from './
 import {cores} from './polyu-outlines.js'
 import {paintGround} from './map-art.js'
 import {dropRules,dropPlane,dropTarget,deckSpot} from './drop.js'
-import {building,buildings,roofAt} from './places.js'
+import {building,buildings,roofAt,indoorLocal} from './places.js'
 import {furnishings,roomName} from './floorplan.js'
 import {storey,sameSpace} from './storeys.js'
 import {languageIndex} from './language.js'
@@ -336,25 +336,6 @@ function flightIcon(g,v,plane,mini){
   g.restore()
 }
 
-function rings(g,v,game,small){
-  const r=game.zone,p=game.view.position,k=v.k
-  const x=v.px(r.x),z=v.py(r.z),radius=Math.max(.01,r.radius*k)
-  const nx=v.px(r.nextX),nz=v.py(r.nextZ),next=Math.max(.01,r.nextRadius*k)
-  g.fillStyle='#b342325e'
-  g.beginPath();g.rect(0,0,v.w,v.h);g.moveTo(x+radius,z);g.arc(x,z,radius,0,tau);g.fill('evenodd')
-  dot(g,x,z,radius,'#06354892',small?2.8:4.5)
-  dot(g,x,z,radius,mint,small?1.65:2.45)
-  g.setLineDash(small?[4,3]:[8,5])
-  dot(g,nx,nz,next,'#183346a3',small?2.8:4)
-  dot(g,nx,nz,next,white,small?1.5:2)
-  const length=Math.hypot(p.x-r.nextX,p.z-r.nextZ)
-  if(length>r.nextRadius){
-    const sx=v.px(p.x),sy=v.py(p.z)
-    const end=1-r.nextRadius/length
-    line(g,sx,sy,sx+(nx-sx)*end,sy+(nz-sy)*end,'#fff9da',small?1.3:2)
-  }
-  g.setLineDash([])
-}
 function supplies(g,v,game,small){
   const p=game.view.position
   for(const item of game.loot){
@@ -496,12 +477,12 @@ function scaleBar(g,v){
   for(const a of [x,x+w])line(g,a,y-3,a,y+2,white,1.5)
   label(g,Number(size.toPrecision(2))+' m',x+w+24,y,clamp(v.pad*.64,10,13))
 }
-function north(g,v,mini){
+function north(g,v,mini,yaw=0){
   const x=v.w-(mini?12:Math.max(16,v.pad*.74)),y=mini?13:22
   dot(g,x,y,mini?8.2:11.5,'#0e2333e6')
   label(g,'N',x,y,mini?10:14)
   g.save()
-  g.translate(x,y);g.rotate(-bearing)
+  g.translate(x,y);g.rotate(yaw-bearing)
   g.fillStyle=ember
   const r=mini?7:10
   g.beginPath();g.moveTo(0,-r*1.72);g.lineTo(-r*.39,-r);g.lineTo(r*.39,-r);g.fill()
@@ -537,7 +518,10 @@ function access(g,v,game,mini,pin){
       if(chosen||!mini&&v.k>=2.6&&w>29&&d>18){
         if(!marked&&flying)label(g,h.code,x+w*.5,y+d*.5,mini?9:12,white,Math.max(13,w-4),2.6)
       }
-      if(!a.inside&&a.place===h.id)entry(g,x+w*.5,y+d-.93*v.k,0,mini?6.4:9.2)
+      if(!a.inside&&a.place===h.id){
+        const door=h.plan.hatch
+        entry(g,v.px(door.x),v.py(door.z),door.yaw,mini?6.4:9.2)
+      }
     }
     if(flying||a.place||a.inside)continue
     const {x,z,yaw}=h.door
@@ -549,9 +533,11 @@ function access(g,v,game,mini,pin){
 }
 function floorView(g,game,v,h){
   const a=game.view,i=storey(h,a.position),top=i===h.floors
-  const pad=8,header=22
-  const k=Math.min((v.w-2*pad)/(top?10:20),(v.h-header-22)/(top?13:18))
-  const cx=v.w*.5+(top?7.8*k:0),cy=(v.h+header)*.5-(top?.55*k:0)
+  const pad=8,header=22,{entry:door,end:last,left,right,yaw}=h.plan
+  const lo=i?-10:Math.min(-10,left),hi=top?-5.6:i?10:Math.max(10,right)
+  const back=top?-5.5:-9,front=top?6.6:i?9:last
+  const k=Math.min((v.w-2*pad)/Math.max(10,hi-lo),(v.h-header-22)/Math.max(13,front-back))
+  const cx=v.w*.5-(lo+hi)*k*.5,cy=(v.h+header)*.5-(back+front)*k*.5
   const x=u=>cx+u*k,z=u=>cy+u*k
   function span(l,b,w,d,color){
     g.fillStyle=color
@@ -575,31 +561,37 @@ function floorView(g,game,v,h){
   g.beginPath();g.moveTo(x(-10),z(-5.5));g.lineTo(x(-5.6),z(-5.5))
   if(!top){g.lineTo(x(-5.6),z(-9));g.lineTo(x(10),z(-9))}
   g.lineTo(x(lx),z(end));g.lineTo(x(-10),z(end));g.closePath();g.stroke()
+  if(!i){
+    span(left,9,right-left,last-9,'#caba8c')
+    g.strokeRect(x(left),z(9),(right-left)*k,(last-9)*k)
+    line(g,x(-8.9),z(9),x(-6.7),z(9),mint,2.2)
+    line(g,x(-7.8),z(9),x(door),z(last),ink,1.14)
+  }
   for(const [u,on,name] of [[-8.9,!top,'↑'],[-6.7,i>0,'↓']]){
     if(on)label(g,name,x(u),z(.05),Math.min(19,k*2.15),name==='↑'?mint:sun,14,3)
   }
   if(i===0||top){
-    const doorX=x(top?-6.7:-7.8),doorY=z(top?6.4:8.75)
+    const doorX=x(top?-6.7:door),doorY=z(top?6.6:last)
     entry(g,doorX,doorY,0,Math.min(8,k))
     label(g,legendText(top?'deck':'exit'),Math.min(v.w-26,doorX+29),doorY,10.8,mint,34,2.6)
   }
   if(game.mode==='royale')for(const q of game.loot){
     if(!sameSpace(a,q)||storey(h,q)!==i)continue
-    const u=x(q.x-h.x),b=z(q.z-h.z)
+    const local=indoorLocal(h,q.x,q.z),u=x(local.u),b=z(local.v)
     dot(g,u,b,4.2,ink)
     line(g,u-2.23,b,u+2.23,b,mint,1.74)
     line(g,u,b-2.23,u,b+2.23,mint,1.74)
   }
   for(const f of game.actors){
     if(!tracked(game,f)||storey(h,f.position)!==i)continue
-    const u=x(f.position.x-h.x),b=z(f.position.z-h.z)
-    if(f.team===game.hero.team)chevron(g,u,b,-f.yaw,4.8,mint)
+    const local=indoorLocal(h,f.position.x,f.position.z),u=x(local.u),b=z(local.v)
+    if(f.team===game.hero.team)chevron(g,u,b,yaw-f.yaw,4.8,mint)
     else{dot(g,u,b,4.72,ink);dot(g,u,b,3.32,ember)}
   }
-  const px=x(a.position.x-h.x),pz=z(a.position.z-h.z)
-  chevron(g,px,pz,-a.yaw,6.55,white,true)
+  const local=indoorLocal(h,a.position.x,a.position.z)
+  chevron(g,x(local.u),z(local.v),yaw-a.yaw,6.55,white,true)
   label(g,areaName(game),v.w*.5,11,13.9,white,v.w-58,2.5)
-  north(g,v,true)
+  north(g,v,true,yaw)
 }
 export function drawChart(g,base,game,v,pin,mini=false,detail=null){
   const player=game.view,p=player.position,arena=game.arena
@@ -629,7 +621,6 @@ export function drawChart(g,base,game,v,pin,mini=false,detail=null){
     g.drawImage(base,x,y,w,h)
   }
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip()
-  if(game.mode==='royale')rings(g,v,game,mini)
   access(g,v,game,mini,pin)
   const arrival=flightRoute(g,v,game,mini)
   if(pin)bearingLine(g,v,p,pin,mini)

@@ -12,12 +12,12 @@
 
 | 模式 | 玩法 |
 | --- | --- |
-| [**吃雞單人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=royale) | 與 99 名電腦玩家一起跳傘，搜集補給，在九次縮圈中堅持到最後。 |
-| [**吃雞多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=squad) | 四人一隊，共 25 隊。標出降落點，與隊友一起行動。 |
+| [**吃雞單人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=royale) | 與 199 名電腦玩家一起跳傘，搜集補給，留到最後。 |
+| [**吃雞多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=squad) | 四人一隊，共 50 隊。標出降落點，與隊友一起行動。 |
 | [**戰役單人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=campaign) | 獨自迎戰兩至四名對手。進攻方連接 A 或 B 點，防守方守住兩處終端。 |
 | [**戰役多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=coop) | 四人合作攻防。打完 12 回合換邊，先贏 13 回合獲勝，12 比 12 平局。 |
 
-預設為**吃雞單人**及**普通**難度，共五級。吃雞最長 28 分 50 秒。兩種戰役每四回合輪換一次區域。
+預設為**吃雞單人**及**普通**難度，共五級。吃雞全程開放主校，不縮圈、不限時，最後存活的玩家或小隊勝出。兩種戰役每四回合輪換一次區域。
 
 按**連線**建立最多四人的房間，分享邀請連結或房間代碼。好友申請、房主同意、好友準備好後即可開局。人數不足時自動補上電腦隊友，對手亦由電腦操控。
 
@@ -36,7 +36,7 @@
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;mode=campaign&amp;arena=canopy"><img width="32%" src="docs/readme/canopy.webp" alt="大學廣場"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;mode=campaign&amp;arena=switchyard"><img width="32%" src="docs/readme/switchyard.webp" alt="創新樓"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;mode=campaign&amp;arena=highrise"><img width="32%" src="docs/readme/highrise.webp" alt="李嘉誠樓"></a></p>
 
-降落天台後，在門口按 **E** 進入樓梯間，沿樓梯逐層落樓。33 處樓宇、樓翼和場館共有 209 個可玩室內樓層。出入口與室內佈局按遊戲需要設計。 日光隨香港時間變化。開局出現晴天、雨天或陰天的機會相同，整場天氣最多轉變一次。
+降落天台後，可以直接穿過門口行樓梯，亦可以跳落去。矮牆和課桌都可以跳上去。落差 3 米內安全，超過 3 米會受傷，達到 12 米直接淘汰。33 處樓宇、樓翼和場館共有 209 個可玩室內樓層。出入口與室內佈局按遊戲需要設計。日光隨香港時間變化。開局出現晴天、雨天或陰天的機會相同，整場天氣最多轉變一次。
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;mode=campaign&amp;arena=canopy"><img width="49%" src="docs/readme/library.webp" alt="樓宇一覽"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;mode=royale"><img width="49%" src="docs/readme/map-zh-Hant.webp" alt="地圖與標記"></a></p>
 
@@ -61,7 +61,7 @@
 | `Space` | 離機、開傘、落地後跳躍 |
 | `滑鼠` | 移動滑鼠瞄準，左鍵射擊，按住右鍵開鏡 |
 | `R` / `Q` / `B` | 換彈、換槍、裝備 |
-| `E` | 開門，在終端按住操作 |
+| `E` | 在終端按住操作 |
 | `V` / `M` / `滑鼠中鍵` | 切換視角、開啟地圖、標記準星位置 |
 | `Esc` / `Alt ⌥` / `H` | 釋放滑鼠、按住暫時釋放、設定與更改按鍵 |
 | `F` / `F3` | 全螢幕、顯示幀率 |
@@ -69,6 +69,8 @@
 ## 儲存進度
 
 網頁版只記住是否看過新手指引。要儲存與電腦對戰的進度、裝備和戰績，請完整解壓縮 [ZIP](https://github.com/ottonicolo/PolyU-Battleground/releases/latest/download/PolyU-Battleground.zip)，保留同一目錄的 data 資料夾，再用 Chrome 或 Edge 開啟 **开始.html** 或 **Start.html**。
+
+從 1.2 版匯入存檔可保留設定、衣櫃和戰績。舊版百人吃雞對局需重新開始。
 
 存檔保存在目前的瀏覽器中。移動遊戲或更換瀏覽器前，請在**戰績**中匯出存檔。連線房間需要網絡，對局結束後無法以本機存檔重開房間。
 

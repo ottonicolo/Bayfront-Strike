@@ -8,7 +8,7 @@ import {createFrames} from './frames.js'
 import {createFrameShadows} from './frame-shadows.js'
 import {createImpact} from './impact.js'
 import {gear,chamber} from './ordnance.js'
-import {createGame} from './battle.js'
+import {createGame,rules} from './battle.js'
 import {followCamera} from './perspective.js'
 import {freshLocker,matchLooks} from './wardrobe.js'
 import {maps,outfitMaps} from './maps.js'
@@ -24,12 +24,14 @@ import {building as findHouse,buildings} from './places.js'
 import {sameSpace,storey} from './storeys.js'
 import {createHalls} from './halls.js'
 import {createAccess} from './roof-access.js'
+import {doorView,opening} from './door-view.js'
 
-const slot=id=>id===0?99:id-1
+const capacity=rules.royale.players
+const slot=id=>id===0?capacity-1:id-1
 const live=a=>a?.alive&&!a.inactive&&a.active!==false
 
 export function participants(){
-  const roster=new Array(100),looks=new Array(100)
+  const roster=new Array(capacity),looks=new Array(capacity)
   const volume=new T.Sphere(new T.Vector3(),1.88)
   function update(game,frustum,third,defaults,house){
     roster.fill(null)
@@ -72,6 +74,7 @@ export function mountField(scene,fields,layout,previous,...moving){
 
 export function interiorStage(halls=createHalls()){
   const scene=new T.Scene(),basis=new T.Group(),stock=supplies(basis)
+  const batches=basis.children.slice()
   scene.name='Campus · indoor scene'
   scene.background=new T.Color(0x323c41)
   basis.name='Campus · interior origin'
@@ -128,7 +131,7 @@ export function interiorStage(halls=createHalls()){
     prepare(h,0)
     return !!h
   }
-  function update(field,game,eye,clip,bodies,effects){
+  function update(field,game,eye,clip,bodies,effects,door=null){
     align(field)
     const a=game.view,h=a.inside?findHouse(game.arena,a.place):null
     const parent=h?basis:field.group
@@ -141,6 +144,11 @@ export function interiorStage(halls=createHalls()){
       stock(game,eye,clip)
     }else{
       if(current){halls.reset();primed=null;next=0}
+      if(door){
+        cancel()
+        prepare(door.h,door.roof?door.h.floors:0)
+        for(const item of batches)item.visible=false
+      }
       level=-1
     }
     current=h
@@ -156,7 +164,7 @@ export function interiorStage(halls=createHalls()){
     next=0
     if(current){halls.reset();primed=current=null}
   }
-  return {scene,warm,update,visible,prefetch,reset,get floor(){return level}}
+  return {scene,basis,warm,update,visible,prefetch,reset,get floor(){return level}}
 }
 
 export async function flushUploads(gl,software=false,budget=1500){
@@ -216,10 +224,12 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
   r.shadowMap.autoUpdate=false
   if(reduced)r.shadowMap.enabled=false
   await yieldStage()
-  const bodies=createFrames(100),ensemble=participants()
+  const bodies=createFrames(capacity),ensemble=participants()
   await yieldStage()
   const weapon=createArsenal(),effects=createImpact(),rig=followCamera(),airlift=createAirlift()
   const indoors=interiorStage()
+  const passage=doorView(compact)
+  let door=null
   const clip=new T.Frustum(),matrix=new T.Matrix4(),projected=new T.Vector3()
   const fields=Object.create(null)
   let env,sky,building,shadows,wardrobe,selected,previewKey,shoulder=false,readyForPlay=false
@@ -284,6 +294,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
       }finally{r.setViewport(0,0,width,height)}
       progress(99)
     }catch(error){
+      passage.dispose()
       shadows.dispose()
       sky.dispose()
       if(active)scene.remove(active.group)
@@ -337,19 +348,20 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     const weather=weatherAt(game)
     stats.weather=weather.kind
     stats.light=weather.time
-    const house=indoors.update(active,game,pose.position,clip,bodies.group,effects.group)
+    door=opening(game,pose.position,clip)
+    const house=indoors.update(active,game,pose.position,clip,bodies.group,effects.group,door)
     stats.inside=!!house
     stats.place=a.place||0
     stats.floor=indoors.floor
-    if(house)r.toneMappingExposure=1.02
-    else{
+    if(!house||door){
       light.update(weather,game.time,pose.position.y)
       sky.update(game,pose.position)
       active.update(game,pose.position,clip)
       active.access.update(game.time,light.climate)
       airlift.update(game,pose.position,clip)
-      if(readyForPlay)indoors.prefetch(game)
+      if(readyForPlay&&!door)indoors.prefetch(game)
     }
+    if(house)r.toneMappingExposure=1.02
     stats.actors=ensemble.update(game,clip,shoulder,wardrobe,house)
     bodies.update(ensemble.roster,game.drop?.time??game.time,dt,ensemble.looks,pose.position,game.view)
     if(!house)shadows.update(active,game.arena,quality,pose.position,light.climate)
@@ -359,7 +371,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
       grounded:a.grounded,crouch:a.crouch,sprint:a.sprint,reload:a.reload,draw:a.draw,fire:a.fire,
       ammo:chamber(a)[0],maxAmmo:gear[a.weapon].mag,suit:ensemble.looks[slot(a.id)]
     })
-    if(!house)env.animate(game.time*1000)
+    if(!house||door)env.animate(game.time*1000)
   }
   function select(game,lineup=locker.roll||game.startingSeed||game.seed){
     selected=game
@@ -368,6 +380,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     rig.reset()
     airlift.reset()
     indoors.reset()
+    passage.reset()
     wardrobe=matchLooks(lineup,locker.worn)
     attach(game)
     timing.reset()
@@ -377,6 +390,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     else attach(game)
     r.info.reset()
     position(game,dt,events)
+    passage.render(r,camera,active,door,scene,indoors)
     r.render(stats.inside?indoors.scene:scene,camera)
     if(live(game.view)&&!shoulder&&!stats.flight){
       r.autoClear=false;r.clearDepth()
@@ -411,7 +425,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     suspendCity(){},
     configure(values,outfit=locker){
       options=values;locker=outfit;resize(values.quality)
-      if(wardrobe)wardrobe[99]=locker.worn
+      if(wardrobe)wardrobe[capacity-1]=locker.worn
     }
   }
 }

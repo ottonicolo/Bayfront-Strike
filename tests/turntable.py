@@ -52,8 +52,8 @@ def shoot(page, args, face, head, kind, errors):
 
 def blink(page, args, errors):
     elapsed = 0.
-    for face in (19, 18, 15, 14, 13, 12, 11, 10, 9, 8):
-        t = ((.53 - face * .067) % 1.) / .233
+    for face in range(19, 7, -1):
+        t = (.53 - .17) / .233
         while t < elapsed + .133:
             t += 1 / .233
         for index, offset in enumerate((-.127, -.064, 0., .069, .118)):

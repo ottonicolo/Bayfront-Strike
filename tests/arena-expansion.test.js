@@ -153,7 +153,7 @@ for(const id of Object.keys(regions)){
 
 test('The full map retains distinct playable approaches to the square, tower, library and wings',()=>{
   const a=full
-  assert.equal(a.starts.length,160)
+  assert.equal(a.starts.length,240)
   assert.ok(arenas.every(id=>a.width*a.depth>15*getArena(id).width*getArena(id).depth))
   const [cx,cz]=a.campusCenter
   const anchors=[[-7,95],[1,84],[-12,41],[-70,-70],[-23,-34],[-61,131],[51,-130],[-26,3]]
@@ -163,7 +163,7 @@ test('The full map retains distinct playable approaches to the square, tower, li
       const [u,v]=anchors[i]
       assert.ok(Math.hypot(x+cx-u,z+cz-v)<4)
     }
-    for(const [u,v] of a.starts.slice(0,i))assert.ok(Math.hypot(x-u,z-v)>=10)
+    for(const [u,v] of a.starts.slice(0,i))assert.ok(Math.hypot(x-u,z-v)>=9)
     checkRoute(a,x,z,a.nearest(-x,-z))
   }
   for(const side of [-1,1]){

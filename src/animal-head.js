@@ -225,18 +225,6 @@ export function makeAnimal(quality,id){
     if(form.horns)sweep(form.horns,3,right)
   }
   for(const lock of form.locks)sweep(lock,2)
-  if(form.tongue){
-    const points=form.tongue
-    wrap(tier(30,14,8),tier(21,10,5),(v,a)=>{
-      const t=v*(points.length-1),at=i=>spline(points,t,i)
-      const s=Math.sin(a),c=Math.cos(a),mid=at(1),z=at(2),r=at(3),d=at(4)
-      const cleft=6.7*Math.max(c,0)*Math.exp(-s*s*38)*Math.sin(v*pi)
-      const u=mid+r*s,y=at(0)
-      vertex(u,y,-z-d*c+cleft,1,0,0,.54,v*v,6)
-      uv[uv.length-2]=(col+unit((at(5)+s*at(7)-404)/1.004))/3
-      uv[uv.length-1]=1-(row+unit((at(6)-650)/1.004))/4
-    })
-  }
   if(form.wool&&!far){
     const curls=[[502,153,-97,123,127],[407,214,-201,106,99],[548,247,-219,106,113],[504,295,-256,78,74]]
     for(const s of [-1,1]){

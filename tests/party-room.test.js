@@ -36,7 +36,7 @@ function roomTest(test,hash='',lang='en'){
   }
   translate(lang)
   const peers=[],starts=[],routes=[],selections=[],channel=new EventEmitter()
-  Object.assign(channel,{open:true,reliable:true,serialization:'raw',label:'polyu-battleground-v1',peer:'remote',
+  Object.assign(channel,{open:true,reliable:true,serialization:'raw',label:'polyu-battleground-v2',peer:'remote',
     send(msg){selections.push(JSON.parse(msg))},close(){this.open=false}})
   const receive=(...args)=>channel.emit('data',JSON.stringify(args))
   const profile={options:{mode:'royale',level:'normal',arena:'canopy'},locker:freshLocker()}

@@ -4,14 +4,12 @@ import {outfitMaps} from './maps.js'
 import {clamp} from './arena.js'
 import {fxColors} from './suit-colors.js'
 import {isAnimal,species} from './species.js'
-import {animalAngle} from './animal-poses.js'
 
-const portraitZoom=[2.55,2.46,2.2,2.49,2.14,1.74,2.27,2.47,2.3,2.42,2.51,2.04]
+const portraitZoom=[2.44,2.36,2.16,2.26,2.08,1.7,2.21,2.35,2.22,2.28,2.41,2.02]
 
 export function mirrorLens(face,kind){
   const animal=isAnimal(face)
-  const aim=animal?animalAngle(face-8,kind):null
-  const angle=aim??(kind==='pack'?Math.PI+.22:kind==='face'?.021:kind==='head'?.694:.316)
+  const angle=kind==='pack'?Math.PI+.22:kind==='head'?.49:0
   if(animal){
     const rabbit=face===13
     if(kind==='face'||kind==='head')return {zoom:portraitZoom[face-8],focus:rabbit?1.642:1.555,angle}
@@ -172,7 +170,7 @@ export async function fitting(canvas){
     camera.lookAt(shift,focus,0)
     renderer.render(scene,camera)
     if(canvas.dataset.ready==='false'&&Math.abs(spin-target)+Math.abs(zoom-desired)+Math.abs(focus-to)<.013){
-      const phase=(tick*(isAnimal(face)?.233:.243)+face*.067)%1
+      const phase=(isAnimal(face)?tick*.233+.17:tick*.243+face*.067)%1
       if(phase<.396||phase>.564)canvas.dataset.ready='true'
     }
     frameId=requestAnimationFrame(loop)

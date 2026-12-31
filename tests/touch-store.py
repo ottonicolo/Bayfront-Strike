@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from player import check, local_site, root
-from portable import INTRO
+from portable import INTRO,flight
 
 SIZES = [(1024, 768), (1280, 720), (1280, 800), (1366, 768), (1440, 900), (900, 1200), (1200, 900)]
 HYBRID = """(()=>{
@@ -129,7 +129,7 @@ def review(page, host, lang, directory):
         tap('#play')
         tap('#veteran')
         check(page.evaluate("k=>localStorage.getItem(k)==='done'",INTRO),'Tutorial preference')
-        page.locator('#blue:text-is("100")').wait_for(state='attached')
+        flight(page,'plane')
         page.locator('#world[data-view=third]').wait_for(state='attached')
         frame('third')
         tap('#map')

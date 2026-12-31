@@ -1,24 +1,18 @@
 import {planSearch} from './patrol.js'
 import {sameSpace,surfaceAt,roomRay} from './storeys.js'
-import {building,buildings} from './places.js'
+import {building,buildings,indoorPoint} from './places.js'
 import {storeyHeight} from './floorplan.js'
 import {clamp,radius} from './arena.js'
 import {gear,loadout,mains,service} from './ordnance.js'
 import {thinkRoyale} from './royale-bots.js'
 import {beginDrop,dropRules,stepDrop} from './drop.js'
 
-export const phases=[
-  [220,220,117,1],[135,155,97,2],[100,130,77,3],
-  [80,110,57,4],[60,98,40,5],[44,85,28,6],
-  [34,77,18,8],[25,64,10,10],[18,45,0,14]
-]
-const seconds=phases.reduce((time,[wait,shrink])=>time+wait+shrink,0)
-export const royaleRules=Object.freeze({goal:1,time:seconds+dropRules.duration,players:100,grace:6,stages:phases.length,supplies:152})
+export const phases=Object.freeze([])
+export const royaleRules=Object.freeze({goal:1,time:0,players:dropRules.players,grace:6,stages:0,supplies:260})
 const slots=new WeakMap()
 const step=1/120
 const square=(x,z)=>x*x+z*z
-const tau=Math.PI*2
-const itemSpacing=9
+const itemSpacing=7.6
 
 function grid(arena){
   const size=24,columns=Math.ceil(arena.width*2/size),rows=Math.ceil(arena.depth*2/size)
@@ -127,8 +121,8 @@ function supplies(game,points){
   }
   let n=loot.length
   const insert=(h,i,x)=>{
-    if(n<=100)return
-    loot[--n]={place:h.id,inside:true,x:h.x+x,y:h.base+storeyHeight(h)*i,z:h.z+4.32,drop:false}
+    if(n<=royaleRules.players)return
+    loot[--n]={place:h.id,inside:true,...indoorPoint(h,x,4.32),y:h.base+storeyHeight(h)*i,drop:false}
   }
   for(const h of buildings(arena)){
     const index=(game.startingSeed+h.id*13)%h.floors
@@ -138,60 +132,19 @@ function supplies(game,points){
   return loot
 }
 
-function circles(game){
-  const {arena}=game
-  const zones=[{x:0,z:0,radius:Math.hypot(arena.width,arena.depth)+1}]
-  for(const [,,radius] of phases){
-    const last=zones.at(-1),distance=(last.radius-radius)*(.21+game.random()*.58)
-    const bearing=game.random()*tau
-    const x=clamp(last.x+distance*Math.cos(bearing),radius-arena.width,arena.width-radius)
-    const z=clamp(last.z+distance*Math.sin(bearing),radius-arena.depth,arena.depth-radius)
-    let best=Infinity,center=null
-    for(const node of arena.nodes){
-      const d=square(node.x-x,node.z-z)
-      if(d>=best||Math.abs(node.x)+radius>arena.width||Math.abs(node.z)+radius>arena.depth||
-        square(node.x-last.x,node.z-last.z)>(last.radius-radius)**2)continue
-      const cost=d+(radius?0:arena.safe(node.x,node.z,2)?0:22)
-      if(cost<best){best=cost;center=node}
-    }
-    if(!center)throw Error('No connected zone')
-    zones.push({x:center.x,z:center.z,radius})
-  }
-  return zones
-}
-
 export function refreshZone(game){
-  const {zone,circles}=game
-  const flight=Math.max(0,dropRules.duration-game.ticks/120)
-  let stage=0,elapsed=Math.max(0,game.ticks/120-dropRules.duration)
-  for(;stage<phases.length-1;stage++){
-    const seconds=phases[stage][0]+phases[stage][1]
-    if(elapsed<seconds)break
-    elapsed-=seconds
-  }
-  const [wait,shrink,,damage]=phases[stage],from=circles[stage],to=circles[stage+1]
-  const closing=elapsed>=wait,k=clamp((elapsed-wait)/shrink,0,1)
-  zone.stage=stage+1
-  zone.shrink=shrink
-  zone.damage=damage
-  zone.closing=closing
-  zone.seconds=k===1?game.remaining:flight+Math.max(0,(closing?wait+shrink:wait)-elapsed)
-  zone.x=from.x+(to.x-from.x)*k
-  zone.z=from.z+(to.z-from.z)*k
-  zone.radius=from.radius+(to.radius-from.radius)*k
-  zone.nextX=to.x;zone.nextZ=to.z;zone.nextRadius=to.radius
+  game.zone=null
+  game.circles=[]
 }
 export function startRoyale(game){
   game.startingSeed=game.seed
-  game.phase='live';game.remaining=royaleRules.time
+  game.phase='live';game.remaining=0
   game.round=1;game.route=0
   game.reason='';game.overtime=false
   game.linked=-1;game.linker=-1
   game.alive=game.actors.length;game.teams=game.alive/game.squadSize;game.placement=0
   const points=spread(game)
   game.loot=supplies(game,points)
-  game.circles=circles(game)
-  game.zone={}
   refreshZone(game)
   slots.set(game,grid(game.arena))
   beginDrop(game)
@@ -208,8 +161,8 @@ export function audible(hero,actor,kind){
 }
 
 function collect(game,a){
+  if(!a.alive||!a.grounded)return
   const p=a.position
-  if(!a.grounded)return
   for(let i=game.loot.length-1;i>=0;i--){
     const item=game.loot[i]
     if((item.place||0)!==a.place||!sameSpace(a,item))continue
@@ -267,22 +220,18 @@ export function evaluateRoyale(game){
   }
 }
 
-function storm(game){
-  const {x,z,radius,damage}=game.zone
-  const distance=a=>square(a.position.x-x,a.position.z-z)
-  const exposed=game.actors.filter(a=>a.alive&&(radius===0||distance(a)>radius*radius))
-  exposed.sort((a,b)=>a.hp-b.hp||distance(b)-distance(a)||a.kills-b.kills)
-  for(const a of exposed){
-    if(game.phase!=='live')break
-    const amount=game.remaining>0?Math.min(a.hp,damage):a.hp
-    a.hp-=amount
-    a.hit=0
-    if(!a.id||game.remotes.has(a.id))game.send('storm',a,{amount})
-    if(!a.hp){
-      game.send('out',a)
-      eliminateRoyale(game,a)
+function nudge(game,a,dx,dz){
+  const p=a.position,x=p.x,z=p.z
+  if(a.place&&!a.inside&&a.grounded){
+    const h=building(game.arena,a.place)
+    if(Math.abs(p.y-h.y)<.1){
+      if(Math.abs(x+dx-h.x)>h.width*.5-.14&&(x-h.x)*dx>0)dx=0
+      if(Math.abs(z+dz-h.z)>h.depth*.5-.14&&(z-h.z)*dz>0)dz=0
     }
   }
+  if(!dx&&!dz)return
+  p.x+=dx;p.z+=dz
+  game.separate(a,x,z)
 }
 
 function separate(game,bins){
@@ -301,12 +250,16 @@ function separate(game,bins){
         if(!b.alive||!sameSpace(a,b)||a.inside&&a.team===b.team||Math.abs(p.y-q.y)>1.54)continue
         const dx=p.x-q.x,dz=p.z-q.z,dist2=dx*dx+dz*dz
         if(dist2>=space*space)continue
-        const dist=Math.sqrt(dist2),push=Math.min(.22,space-dist)/Math.max(.001,dist)
+        const singleFile=a.team===b.team&&!a.place&&!b.place&&
+          (!game.arena.safe(p.x,p.z,.76)||!game.arena.safe(q.x,q.z,.76))
+        const gap=singleFile?.58:space
+        if(dist2>=gap*gap)continue
+        const dist=Math.sqrt(dist2),push=Math.min(.22,gap-dist)/Math.max(.001,dist)
         const u=dist<.001?.2:dx*push,v=dist<.001?0:dz*push
-        const px=p.x,pz=p.z,qx=q.x,qz=q.z
-        p.x+=u*.5;p.z+=v*.5;q.x-=u*.5;q.z-=v*.5
-        game.separate(a,px,pz)
-        game.separate(b,qx,qz)
+        const yieldToMate=singleFile&&a.id&&!game.remotes.has(a.id)&&game.remotes.has(b.id)
+        const share=singleFile?yieldToMate?1:0:.5
+        if(share)nudge(game,a,u*share,v*share)
+        if(share<1)nudge(game,b,-u*(1-share),-v*(1-share))
       }
     }
   }
@@ -315,8 +268,6 @@ function separate(game,bins){
 export function stepRoyale(game,input){
   game.ticks++
   game.time=game.ticks/120
-  game.remaining=Math.max(0,royaleRules.time-game.time)
-  refreshZone(game)
   const {actors}=game,bins=slots.get(game)
   if(game.drop&&!stepDrop(game,input,step)){
     delete game.drop
@@ -336,6 +287,5 @@ export function stepRoyale(game,input){
   if(game.phase!=='live')return
   separate(game,bins)
   if(!game.view.alive&&game.view.death>.82)game.spectate()
-  if(game.ticks%120===0)storm(game)
   evaluateRoyale(game)
 }

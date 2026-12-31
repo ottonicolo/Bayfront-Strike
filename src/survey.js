@@ -25,7 +25,6 @@ export function indicator(view,pin,arena,stage,width,height){
 
 export function survey(input){
   const canvas=$('radar'),mini=canvas.getContext('2d'),base=document.createElement('canvas')
-  const banner=$('course'),turn=banner.querySelector('svg'),distance=banner.querySelector('span')
   const waypoint=document.createElement('div')
   waypoint.id='waypoint'
   waypoint.hidden=true
@@ -35,7 +34,7 @@ export function survey(input){
   const hint=document.createElement('kbd')
   hint.id='mapKey';$('map').append(hint)
   const detail={texture:null}
-  let game,arena,board,report,interactive,overview,local,expires=0,quiet=0,touch
+  let game,arena,board,report,interactive,overview,local,expires=0,touch
   if(typeof Image!=='undefined'){
     const image=new Image()
     image.decoding='async'
@@ -58,10 +57,10 @@ export function survey(input){
     unmap()
     if(next.arena!==arena)paintAtlas(base,next.arena,detail.texture)
     const saved=next!==game&&next.waypoint
-    game=next;arena=next.arena;expires=quiet=0
+    game=next;arena=next.arena;expires=0
     game.waypoint=saved?pinAt(arena,saved.x,saved.z):null
     const solo=game.mode==='royale',layout=game.arena
-    $('pickup').hidden=$('storm').hidden=banner.hidden=waypoint.hidden=true
+    $('pickup').hidden=waypoint.hidden=true
     if(board){
       board.canvas.width=board.canvas.height=0
       board=report=overview=null
@@ -74,7 +73,7 @@ export function survey(input){
     if(!solo)return
     local.zoom=local.w/(110*local.fit)
     $('board').innerHTML='<div class="overview"><canvas width="1280" height="1280"></canvas><aside><h3>'+t('campus')+
-      '</h3><b></b><span>'+t('inRing')+'</span><span>'+t('nextRing')+'</span><span>'+t('pickups')+'</span><span>'+t('ping')+'</span></aside></div>'
+      '</h3><b></b><span>'+t('pickups')+'</span><span>'+t('ping')+'</span></aside></div>'
     board=$('board').querySelector('canvas').getContext('2d')
     report=$('board').querySelector('b')
     overview=new MapView(layout,690,690,25)
@@ -144,22 +143,8 @@ export function survey(input){
     expires=game.time+1.35
     $('pickup').textContent='+  '+t('resupplied')
   }
-  function update(sound){
-    const {time:now,zone:r,hero}=game
-    const p=hero.position
-    const outside=Math.hypot(p.x-r.x,p.z-r.z)>r.radius
-    const dx=r.nextX-p.x,dz=r.nextZ-p.z
-    const gap=Math.ceil(Math.hypot(dx,dz)-r.nextRadius)
-    banner.hidden=gap<=0||!!hero.drop&&hero.drop.stage!=='landed'
-    if(gap>0){
-      turn.style.transform='rotate('+(Math.atan2(dx,-dz)+hero.yaw)+'rad)'
-      write(distance,gap+' m')
-      banner.classList.toggle('urgent',outside)
-    }
-    if(outside&&now>quiet){sound.play('pulse');quiet=now+2.5}
-    $('storm').hidden=!outside
-    $('pickup').hidden=expires<=now
-    return outside
+  function update(){
+    $('pickup').hidden=expires<=game.time
   }
   return {init,map,full,loot,update,guide,open,unmap,pin,clear}
 }

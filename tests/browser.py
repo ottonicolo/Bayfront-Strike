@@ -216,7 +216,6 @@ def run(driver,args,engine):
             state('playing')
             flight(page,'plane')
             check(page.get_attribute('body','data-game-mode')==mode,'active mode '+mode)
-            page.locator('#blue:text-is("100")').wait_for(state='attached')
             squad=mode=='squad'
             page.locator('#squadmates').wait_for(state='visible' if squad else 'hidden')
             check(page.locator('#squadmates>div').count()==(3 if squad else 0),'squad display '+mode)

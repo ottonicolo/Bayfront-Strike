@@ -2,11 +2,29 @@ import {Vector3} from 'three'
 import {clamp} from './arena.js'
 import {angular,eye,look,trace} from './ordnance.js'
 import {spaceRay} from './storeys.js'
+import {building,buildings} from './places.js'
 
 const up=new Vector3(0,1,0)
 const pitchOf=a=>clamp(a.pitch+a.punch,-1.56,1.56)
 const centerOf=(a,p)=>p.copy(a.position).addScaledVector(up,eye(a))
 const edge=(d,x,w)=>d>0?(w-x)/d:d<0?(-w-x)/d:Infinity
+
+function doorwaySpace(arena,a){
+  const p=a.position
+  function range(h){
+    const gate=a.place&&Math.abs(p.y-h.y)<2?h.plan.hatch:h.door
+    if(Math.abs(p.y-gate.y)>2)return Infinity
+    const dx=p.x-gate.x,dz=p.z-gate.z
+    const side=Math.max(0,Math.abs(dx*h.plan.c-dz*h.plan.s)-1.1)
+    return Math.hypot(side,dx*h.plan.s+dz*h.plan.c)
+  }
+  if(a.place)return range(building(arena,a.place))
+  let nearest=Infinity
+  for(const h of buildings(arena)){
+    if(Math.abs(h.door.x-p.x)<5&&Math.abs(h.door.z-p.z)<5)nearest=Math.min(nearest,range(h))
+  }
+  return nearest
+}
 
 function sight(game,origin,forward){
   const {arena,actors,view}=game
@@ -84,7 +102,9 @@ export function followCamera(){
     const rise=clamp((pitch-.92)/.32,0,1)
     const tilt=down*down*(3-2*down)
     const blend=1-clamp(Math.max(a.ads/.618,(-pitch-.74)/.25,(pitch-1.18)/.25),0,1)
-    const hip=blend*blend*(3-2*blend)
+    const clearanceToDoor=clamp((doorwaySpace(arena,a)-.08)/2.4,0,1)
+    const shift=Math.min(blend,clearanceToDoor)
+    const hip=shift*shift*(3-2*shift)
     if(!hip)return pose
     const tangent=Math.tan(fov*Math.PI/360)
     const span=Math.max(1.041,.819/Math.max(.385,aspect))
@@ -151,6 +171,7 @@ export function followCamera(){
     travel=Math.min(room,travel+(room-travel)*recovery)
     let distance=travel*hip<room?visibleDistance(arena,target,travel*hip):room
     if(held&&hip===1&&(gap(distance)<safety+.008||distance*rear<.60))distance=travel=room
+    if(clearanceToDoor<1)distance=Math.min(distance,clearanceToDoor*2.4/Math.max(.001,Math.hypot(offset.x,offset.z)))
     pose.position.addScaledVector(offset,distance)
     pose.third=distance*rear>.589&&gap(distance)>safety
     line.subVectors(target,pose.position)

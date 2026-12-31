@@ -1,5 +1,7 @@
 import {clamp,radius,slabTime} from './arena.js'
-import {buildings,building} from './places.js'
+import {buildings,building,indoorLocal,indoorPoint,arenaFor} from './places.js'
+import {groundStep} from './terrain.js'
+import {exteriorLevel,roofStep} from './roof-walk.js'
 import {furnishings,storeyHeight} from './floorplan.js'
 
 const roofs=new WeakMap(),plans=new WeakMap()
@@ -11,14 +13,32 @@ export const sameSpace=(a,b)=>a.inside||b.inside?!!a.inside&&!!b.inside&&a.place
 export const storey=(h,p)=>clamp(Math.round((p.y-h.base)/storeyHeight(h)),0,h.floors)
 const level=(h,i)=>h.base+i*storeyHeight(h)
 export function stairProgress(h,p){
-  const u=p.x-h.x,v=p.z-h.z
+  const {u,v}=indoorLocal(h,p.x,p.z)
   const fraction=u>=-5.6||v>=2.5?0:v<=-2.5?.5:u<mid?(2.5-v)*.1:.5+(v+2.5)*.1
   return clamp(Math.round((p.y-h.base)/storeyHeight(h)-fraction)+fraction,0,h.floors)
 }
 export function surfaceAt(h,p,inside=true){
-  return inside?level(h,stairProgress(h,p)):h.y
+  if(!inside)return exteriorLevel(arenaFor(h),h,p)
+  const floor=stairProgress(h,p),base=level(h,floor)
+  if(!Number.isInteger(floor)||floor===h.floors||p.y-base<.24)return base
+  const {u,v}=indoorLocal(h,p.x,p.z)
+  if(u< -5.6)return base
+  let top=0
+  for(const b of furnishings(h,floor)){
+    if(b.h>top&&base+b.h<=p.y+.119&&b.h<=headroom(h)&&Math.abs(u-b.x)<b.w*.5+bodyWidth&&Math.abs(v-b.z)<b.d*.5+bodyWidth)top=b.h
+  }
+  return base+top
 }
-export function canStand(h,i,u,v,pad=bodyWidth){
+const headroom=h=>Math.min(storeyHeight(h)-1.91,storeyHeight(h)*.5-.16)
+export function canStand(h,i,u,v,pad=bodyWidth,feet=0){
+  if(!i&&h.plan&&v>9-pad){
+    const {entry,end,left,right}=h.plan
+    if(u<left+pad||u>right-pad||v>end+eps)return false
+    if(v<9+pad&&Math.abs(u-mid)>1.1-pad)return false
+    if(v>end-pad&&Math.abs(u-entry)>1.1-pad)return false
+    return true
+  }
+  if(i===h.floors&&v>6.6-pad)return Math.abs(u+6.7)<=1-pad&&v<=6.6+eps
   if(u< -10+pad||u>10-pad||v< -9+pad||v>9-pad)return false
   if(u< -5.6+pad&&v< -5.5+pad)return false
   if(Math.abs(u+5.6)<pad&&v<2.5+pad)return false
@@ -29,44 +49,106 @@ export function canStand(h,i,u,v,pad=bodyWidth){
   if(i===h.floors&&(u> -5.6-pad||v>6.6-pad))return false
   if(u>=-5.6&&i<h.floors){
     for(const b of furnishings(h,i)){
-      if(Math.abs(u-b.x)<b.w*.5+pad&&Math.abs(v-b.z)<b.d*.5+pad)return false
+      if(Math.abs(u-b.x)<b.w*.5+pad&&Math.abs(v-b.z)<b.d*.5+pad&&(b.h>feet||b.h>headroom(h)))return false
     }
   }
   return true
 }
-function onDeck(h,u,v,pad){
-  return Math.abs(u)<=h.width*.5-pad&&Math.abs(v)<=h.depth*.5-pad&&
-    (Math.abs(u)>=1.35+radius-eps||v<=h.depth*.5-.9-radius+eps)
-}
 export function validPlace(arena,a){
   const h=building(arena,a.place)
   if(!h)return false
-  const p=a.position,u=p.x-h.x,v=p.z-h.z
+  const p=a.position
   const delta=p.y-surfaceAt(h,p,a.inside)
-  if(delta<-.055||delta>(a.grounded?.085:1.7))return false
-  if(!a.inside)return onDeck(h,u,v,radius-.01)
-  if(!canStand(h,storey(h,p),u,v,bodyWidth-.01))return false
+  if(!Number.isFinite(delta)||delta<-.055)return false
+  if(!a.inside)return a.grounded?delta<=.085:p.y<=Math.max(h.y+2.5,p.y-delta)+1.7
+  if(delta>(a.grounded?.085:1.7))return false
+  const {u,v}=indoorLocal(h,p.x,p.z)
+  const floor=storey(h,p)
+  if(!canStand(h,floor,u,v,bodyWidth-.01,p.y-level(h,floor)+.055))return false
   const t=stairProgress(h,p)
   if(u<-5.6&&v<2.5&&(t===0||t===h.floors))return false
   return true
 }
-export function resolvePlace(arena,a,x,z){
-  const p=a.position,h=building(arena,a.place)
-  if(!h)return p.y
-  const u=p.x-h.x,v=p.z-h.z,ou=x-h.x,ov=z-h.z
-  if(!a.inside){
-    if(!onDeck(h,u,ov,radius+.03))p.x=x
-    if(!onDeck(h,p.x-h.x,v,radius+.03))p.z=z
-    return h.y
+const approaches=new WeakMap()
+const cell=(x,z)=>Math.floor(x/4)+Math.floor(z/4)*1024
+function nearbyDoor(arena,x,z){
+  let lanes=approaches.get(arena)
+  if(!lanes){
+    lanes=new Map()
+    for(const h of buildings(arena)){
+      const {x,z}=h.door
+      for(let i=Math.floor((x-2)/4);i<=Math.floor((x+2)/4);i++){
+        for(let j=Math.floor((z-2)/4);j<=Math.floor((z+2)/4);j++){
+          const k=i+j*1024
+          if(!lanes.has(k))lanes.set(k,[])
+          lanes.get(k).push(h)
+        }
+      }
+    }
+    approaches.set(arena,lanes)
   }
-  const i=storey(h,p)
-  if(!canStand(h,i,u,ov))p.x=x
-  if(!canStand(h,i,p.x-h.x,v))p.z=z
+  return lanes.get(cell(x,z))
+}
+function enterable(h,a,ox,oz,top){
+  const p=a.position,{c,s,hatch}=h.plan
+  const gate=top?hatch:h.door
+  if(Math.abs(p.y-gate.y)>.34)return false
+  const before=(ox-gate.x)*s+(oz-gate.z)*c
+  const after=(p.x-gate.x)*s+(p.z-gate.z)*c
+  if(before< -eps||after>=0||after>=before)return false
+  return Math.abs((p.x-gate.x)*c-(p.z-gate.z)*s)<=(top?1:1.1)-bodyWidth
+}
+function change(a,id,inside){
+  a.place=id;a.inside=inside
+  a.interact=-1;a.progress=0
+  if(a.bot){
+    a.bot.goal=a.bot.focus=-1
+    a.bot.active=a.bot.scan=a.bot.stuck=0
+    a.bot.route.length=0
+    a.bot.lastX=a.position.x;a.bot.lastZ=a.position.z
+  }
+}
+export function resolvePlace(arena,a,x,z,dt=1/120){
+  const p=a.position
+  if(!a.place){
+    const lanes=nearbyDoor(arena,p.x,p.z)
+    if(lanes&&a.alive&&(!a.drop||a.drop.stage==='landed')){
+      for(const h of lanes)if(enterable(h,a,x,z,false)){
+        change(a,h.id,true)
+        return h.base
+      }
+    }
+    return groundStep(arena,a,x,z,dt)
+  }
+  const h=building(arena,a.place)
+  if(!h)return p.y
+  if(!a.inside){
+    if(enterable(h,a,x,z,true)){
+      change(a,h.id,true)
+      return h.y
+    }
+    return roofStep(arena,h,a,x,z,dt)
+  }
+  const {u,v}=indoorLocal(h,p.x,p.z),{u:ou,v:ov}=indoorLocal(h,x,z)
+  const i=storey(h,p),top=i===h.floors,{entry,end}=h.plan
+  const threshold=top?6.6:end
+  if((top||!i)&&v>=threshold&&ov<=threshold+eps&&v>ov&&
+     Math.abs(u-(top?-6.7:entry))<=(top?1:1.1)-bodyWidth&&p.y-level(h,i)<.35){
+    change(a,top?h.id:0,false)
+    return top?h.y:groundStep(arena,a,x,z,dt)
+  }
+  const feet=p.y-level(h,i)+.115
+  const nextU=canStand(h,i,u,ov,bodyWidth,feet)?u:ou
+  const nextV=canStand(h,i,nextU,v,bodyWidth,feet)?v:ov
+  if(u!==nextU||v!==nextV){
+    const q=indoorPoint(h,nextU,nextV)
+    p.x=q.x;p.z=q.z
+  }
   return surfaceAt(h,p)
 }
 export function limitJump(arena,a,ground){
   const h=building(arena,a.place)
-  const max=ground+Math.min(storeyHeight(h)-2.02,storeyHeight(h)*.5-.18)
+  const max=Math.max(ground,level(h,stairProgress(h,a.position))+headroom(h))
   if(a.position.y<=max)return
   a.position.y=max
   a.vy=Math.min(0,a.vy)
@@ -78,9 +160,9 @@ export function entrance(arena,a){
   if(a.place){
     const h=building(arena,a.place)
     if(!h)return null
-    const u=p.x-h.x,v=p.z-h.z
-    if(!a.inside)return near(u,v-h.depth*.5+1,1.98)?{h,action:'down'}:null
-    if(Math.abs(p.y-h.base)<.21&&near(u-mid,v-8.75,2.08))return {h,action:'out'}
+    const {u,v}=indoorLocal(h,p.x,p.z)
+    if(!a.inside)return near(u+6.7,v-6.6,1.98)?{h,action:'down'}:null
+    if(Math.abs(p.y-h.base)<.21&&near(u-h.plan.entry,v-h.plan.end,2.08))return {h,action:'out'}
     if(Math.abs(p.y-h.y)<.21&&near(u+6.7,v-6.4,1.7))return {h,action:'roof'}
     return null
   }
@@ -93,29 +175,6 @@ export function entrance(arena,a){
   }
   return nearest?{h:nearest,action:'enter'}:null
 }
-export function crossDoor(arena,a,gate=entrance(arena,a)){
-  if(!gate)return false
-  const {h,action}=gate,p=a.position
-  a.inside=action==='down'||action==='enter'
-  a.place=action==='out'?0:h.id
-  a.yaw=0
-  if(action==='down')p.set(h.x-6.7,h.y,h.z+4.25)
-  if(action==='enter')p.set(h.x-8.9,h.base,h.z+6.05)
-  if(action==='roof')p.set(h.x,h.y,h.z+h.depth*.5-2.25)
-  if(action==='out'){
-    p.set(h.door.x,h.door.y,h.door.z)
-    a.yaw=h.door.yaw
-  }
-  if(action==='down'||action==='enter')a.pitch=-.18
-  else a.pitch=0
-  a.moveX=a.moveZ=a.vy=a.speed=a.progress=0
-  a.interact=-1;a.sprint=false;a.grounded=true
-  a.bot.goal=a.bot.focus=-1;a.bot.active=a.bot.scan=a.bot.stuck=0
-  a.bot.route.length=0
-  a.bot.lastX=p.x;a.bot.lastZ=p.z
-  return true
-}
-
 function box(x0,x1,y0,y1,z0,z1){
   return {x0,x1,y0,y1,z0,z1}
 }
@@ -124,12 +183,19 @@ function deck(h){
   const w=h.width*.5,d=h.depth*.5,y=h.y
   const obstacles=[
     box(-w,w,y-Math.max(.27,h.skirt??0),y,-d,d),
-    box(-1.35,1.35,y,y+2.5,d-.9,d),
-    box(-w,-w+.12,y,y+.95,-d,d),
-    box(w-.12,w,y,y+.95,-d,d),
-    box(-w,w,y,y+.95,-d,-d+.12),
-    box(-w,w,y,y+.95,d-.12,d)
+    box(-w,-w+.12,y,y+.14,-d,d),
+    box(w-.12,w,y,y+.14,-d,d),
+    box(-w,w,y,y+.14,-d,-d+.12),
+    box(-w,w,y,y+.14,d-.12,d)
   ]
+  const hatch=(u0,u1,v0,v1,lo,hi)=>{
+    const a=indoorPoint(h,u0-6.7,v0+6.6),b=indoorPoint(h,u1-6.7,v1+6.6)
+    obstacles.push(box(Math.min(a.x,b.x)-h.x,Math.max(a.x,b.x)-h.x,y+lo,y+hi,Math.min(a.z,b.z)-h.z,Math.max(a.z,b.z)-h.z))
+  }
+  hatch(-1.35,-1,-.9,0,0,2.5)
+  hatch(1,1.35,-.9,0,0,2.5)
+  hatch(-1,1,-.9,0,2.1,2.5)
+  hatch(-1,1,-.9,-.84,0,2.1)
   roofs.set(h,obstacles)
   return obstacles
 }
@@ -154,7 +220,24 @@ function room(h,i){
   const side=roof?-5.6:10,last=roof?6.6:9
   wall(-10.1,-9.96,-9,last)
   wall(side-.04,side+.1,-9,last)
-  wall(-10,side,last-.04,last+.1)
+  if(roof||!i){
+    const u=roof?-6.7:mid,w=roof?1:1.1
+    wall(-10,u-w,last-.04,last+.1)
+    wall(u+w,side,last-.04,last+.1)
+    add(u-w,u+w,bottom+2.1,top,last-.04,last+.1)
+    if(!i){
+      const {left,right,end,entry}=h.plan
+      wall(left-.1,left,9,end)
+      wall(right,right+.1,9,end)
+      wall(left,entry-1.1,end,end+.1)
+      wall(entry+1.1,right,end,end+.1)
+      wall(left,mid-1.1,8.96,9)
+      wall(mid+1.1,right,8.96,9)
+      add(entry-1.1,entry+1.1,bottom+2.1,top,end,end+.1)
+      add(left,right,bottom-.16,bottom,9,end)
+      add(left,right,top-.16,top,9,end)
+    }
+  }else wall(-10,side,last-.04,last+.1)
   wall(-10,-5.6,-5.57,-5.45)
   wall(-5.68,-5.53,-9,2.5)
   add(-10,side,bottom-.16,bottom,2.5,last)
@@ -185,7 +268,10 @@ export function roomRay(h,x,y,z,dx,dy,dz,limit=138){
   if(!h)return limit
   const step=storeyHeight(h)
   const first=clamp(Math.floor((y-h.base)/step),0,h.floors),dir=dy<0?-1:1
-  x-=h.x;z-=h.z
+  const {u,v}=indoorLocal(h,x,z),{c,s}=h.plan
+  x=u;z=v
+  const du=c*dx-s*dz
+  dz=s*dx+c*dz;dx=du
   for(let i=first;i>=0&&i<=h.floors;i+=dir){
     const bottom=level(h,i)
     if(dir>0&&bottom-.16>y+dy*limit||dir<0&&bottom+step<y+dy*limit)break

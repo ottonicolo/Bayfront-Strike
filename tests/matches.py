@@ -1,7 +1,6 @@
 import argparse
 import json
 from pathlib import Path
-import re
 import sys
 import tempfile
 import time
@@ -9,7 +8,7 @@ import time
 from playwright.sync_api import sync_playwright
 
 from picker import choose
-from portable import INTRO, MODES, PROFILE, choose_veteran, land, launch_button, mode_select, playing, require, unpack, wait_check
+from portable import CAMPUS_PLAYERS, CAMPUS_SQUADS, INTRO, MODES, PROFILE, campus_location, campus_roster, choose_veteran, land, launch_button, mode_select, playing, require, unpack, wait_check
 
 
 def exercise(page, args, location):
@@ -62,12 +61,10 @@ def exercise(page, args, location):
         else:
             page.keyboard.press('Space')
         page.locator('#world[data-phase=live]').wait_for(state='attached')
-        place = page.locator('#place').text_content()
         if campus:
-            require(page.get_attribute('#world', 'data-area') == 'campus', 'Wrong campus map')
-            require(re.fullmatch(r'(?:[A-E][1-7] · [A-Z][A-Za-z .-]*|[A-Z]{1,4} · Rooftop)', place),
-                    'Wrong campus sector or rooftop ' + repr(place))
+            campus_location(page)
         else:
+            place = page.locator('#place').text_content()
             require(place == area, f'Wrong starting area {place!r}, expected {area!r}')
         wait_check(page, "()=>Number(document.getElementById('ammo').textContent)>0")
         initial = int(page.locator('#ammo').text_content())
@@ -91,6 +88,8 @@ def exercise(page, args, location):
             }""", arg=PROFILE)
             data = saved()
             require(data['match']['options']['mode'] == mode, 'Wrong checkpoint mode')
+            if campus:
+                campus_roster(data['match'])
             require(data['serial'] == i+1, 'Expected a new session for each match')
         if args.opening_only:
             page.keyboard.press('Escape')
@@ -118,7 +117,7 @@ def exercise(page, args, location):
         score = page.locator('#finalScore').inner_text().strip()
         if campus:
             rank, count = map(int, score.lstrip('#').split('/'))
-            require(count == (25 if mode=='squad' else 100) and 1 <= rank <= count, 'Invalid placement')
+            require(count == (CAMPUS_SQUADS if mode=='squad' else CAMPUS_PLAYERS) and 1 <= rank <= count, 'Invalid placement')
         else:
             scores = sorted(map(int, score.split(':')))
             require(0 <= scores[0] <= 12 and (scores[1]==13 or scores==[12,12]), 'Invalid final score')

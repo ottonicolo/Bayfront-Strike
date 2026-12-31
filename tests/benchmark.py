@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
 from browser import AREAS, script, check, storage
-from portable import MODES, choose_veteran, land, launch_button, mode_select
+from portable import MODES, campus_location, choose_veteran, land, launch_button, mode_select
 
 def measure(page,duration):
     return page.evaluate("""async seconds=>{
@@ -92,7 +92,8 @@ def main():
                 finally:page.set_default_timeout(180000)
             else:page.keyboard.press('Space')
             page.locator('#world[data-phase=live]').wait_for(state='attached')
-            check(page.locator('#place').text_content()==name,'Incorrect active area')
+            if campus:campus_location(page)
+            else:check(page.locator('#place').text_content()==name,'Incorrect active area')
             page.wait_for_function("Number(document.getElementById('ammo').textContent)>0")
             page.wait_for_timeout(650)
             page.keyboard.down('w')

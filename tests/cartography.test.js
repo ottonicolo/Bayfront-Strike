@@ -131,7 +131,7 @@ test('All eight campus area and mode combinations draw colored maps with and wit
       if(game.mode==='relay')assert.ok(ctx.words.includes('A')&&ctx.words.includes('B'))
       if(game.mode==='royale'){
         assert.ok(ctx.words.includes('UNIVERSITY')||ctx.words.includes('LIBRARY')||ctx.words.includes('INNOVATION'))
-        game.zone.radius=game.zone.nextRadius=0
+        assert.equal(game.zone,null)
       }
       view.center(game.hero.position)
       draw(false);draw(true)

@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createProfile} from '../src/profile.js'
-import {createGame,rules} from '../src/battle.js'
+import {createGame} from '../src/battle.js'
+import {eliminateRoyale} from '../src/royale.js'
 import {skipDrop} from '../src/drop.js'
 import {starter,slots,sizes,looks,matchLooks,freshLocker,lockLocker,validLocker,equip,quote,cost,reward,previewLook} from '../src/wardrobe.js'
 
@@ -34,13 +35,13 @@ test('128 sets have distinct protective gear, with 124 animated and a static sta
   for(let seed=1;seed<=512;seed++){
     const pick=looks[seed%128]
     const group=matchLooks(seed,pick)
-    assert.equal(group.length,100)
-    assert.equal(group[99],pick)
-    assert.equal(new Set(group.map(kit)).size,100)
+    assert.equal(group.length,200)
+    assert.equal(group[199],pick)
+    assert.equal(new Set(group.map(kit)).size,200)
     assert.deepEqual(group,matchLooks(seed,pick))
     const custom={...pick,face:(pick.face+3)%8,dye:(pick.dye+1)%16,fx:(pick.fx+4)%8}
-    assert.equal(new Set(matchLooks(seed,custom).map(kit)).size,100)
-    assert.ok(group.filter(v=>v.fx).length>=96)
+    assert.equal(new Set(matchLooks(seed,custom).map(kit)).size,200)
+    assert.ok(group.filter(v=>v.fx).length>=190)
   }
 })
 test('The store charges only for missing pieces, supports mixing and rejects invalid purchases',()=>{
@@ -105,8 +106,7 @@ test('Offline credits, cosmetic choices, perspective and the same opponents surv
     assert.equal(r.exportText(),text)
   }
   const last=r.resume()
-  last.auto=true
-  for(let n=0;n<=rules.royale.time*120&&last.phase!=='end';n++)last.step()
+  for(const a of last.actors.slice(1))if(a.team!==0)eliminateRoyale(last,a)
   assert.equal(last.phase,'end')
   assert.ok(reward(last)>0)
   const before=r.locker.balance
@@ -139,8 +139,8 @@ test('Old profiles retain their bindings where map and view used to be free keys
 
 test('Placement rewards use the number of teams and are independent of campaign difficulty',()=>{
   const result=(mode,squadSize,placement,winner=1,kills=2)=>reward({phase:'end',mode,squadSize,placement,winner,hero:{kills}})
-  assert.equal(result('royale',1,100),123)
-  assert.equal(result('royale',4,25),123)
+  assert.equal(result('royale',1,200),123)
+  assert.equal(result('royale',4,50),123)
   assert.equal(result('royale',1,48),result('royale',4,12))
   assert.equal(result('royale',1,1,0),343)
   assert.equal(result('royale',4,1,0),343)

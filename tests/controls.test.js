@@ -99,6 +99,54 @@ test('temporary release and rapid return wait for unlock without pausing or leak
   assert.deepEqual(c.state(),['locked',2,1,0])
   assert.deepEqual(c.moves,[])
 })
+test('Browser Escape never relocks by itself and a single click survives the browser cooldown',()=>{
+  for(const native of [true,false]){
+    const c=fakeMouse()
+    c.capture.enter()
+    c.lock(true)
+    if(!native){c.capture.escape();c.capture.leave()}
+    c.lock(false)
+    c.send('focus')
+    c.wait(50)
+    assert.equal(c.capture.active,false)
+    assert.equal(c.state()[1],1)
+    c.capture.enter()
+    c.send('pointerlockerror')
+    c.send('webkitpointerlockerror')
+    c.wait(1150)
+    assert.equal(c.state()[1],2)
+    c.wait(150)
+    assert.equal(c.state()[1],3)
+    c.lock(true)
+    c.move(15,9,1900,200)
+    c.wait(900)
+    assert.deepEqual(c.moves,[[1900,200]])
+    assert.deepEqual(c.state(),['locked',3,native?0:1,native?1:0])
+  }
+})
+test('A cancelled cooldown cannot lock a menu or a tab that loses focus',()=>{
+  const c=fakeMouse()
+  c.capture.enter();c.lock(true);c.lock(false)
+  c.capture.enter();c.send('pointerlockerror')
+  c.capture.leave()
+  c.wait(1800)
+  c.send('focus')
+  assert.deepEqual(c.state(),[undefined,2,0,1])
+})
+test('Only a bounded retry follows Escape if the browser permanently refuses capture',async()=>{
+  const c=fakeMouse()
+  c.capture.enter();c.lock(true);c.lock(false)
+  let attempts=0
+  c.canvas.requestPointerLock=()=>{attempts++;return Promise.reject(new Error('denied'))}
+  c.capture.enter()
+  await Promise.resolve()
+  c.send('pointerlockerror')
+  c.wait(1400)
+  await Promise.resolve()
+  c.wait(2500)
+  assert.equal(c.capture.relative,true)
+  assert.equal(attempts,2)
+})
 test('missing, rejected and silent capture let a moving mouse aim immediately',async()=>{
   for(const ask of [undefined,()=>{throw new Error('blocked')},()=>Promise.reject(new Error('no focus')),()=>{}]){
     const c=fakeMouse()

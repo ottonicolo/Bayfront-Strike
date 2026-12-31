@@ -3,7 +3,7 @@ import {slots,sizes} from './wardrobe.js'
 
 const site='https://ottonicolo.github.io/PolyU-Battleground/'
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const label='polyu-battleground-v1'
+const label='polyu-battleground-v2'
 const limit=16384
 const connectTime=18000,approvalTime=60000,recoveryTime=12000,activeTimeout=28000
 const issue=new Set(['roomFull','roomBusy','declined','kicked','hostLeft','timeout','protocol','unavailable'])

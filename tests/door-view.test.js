@@ -1,0 +1,64 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {arenas,getArena} from '../src/arena.js'
+import {Battle} from '../src/battle.js'
+import {placement} from '../src/field.js'
+import {buildings} from '../src/places.js'
+import {body} from '../src/ordnance.js'
+import {opening,throughCamera} from '../src/door-view.js'
+import {validPlace} from '../src/storeys.js'
+import {travelBuilding} from '../src/indoor-ai.js'
+
+test('Both sides of every street and roof door preserve the view and clip only the near side',()=>{
+  for(const id of ['campus',...arenas]){
+    const arena=getArena(id),field=placement(arena),a=body(0,0,'Walker')
+    const basis=field.group.matrixWorld
+    for(const h of buildings(arena))for(const roof of [true,false])for(const inside of [true,false]){
+      const {c,s,yaw}=h.plan,gate=roof?h.plan.hatch:h.door
+      const at=(d,u=0)=>new T.Vector3(gate.x+d*s+u*c,gate.y,gate.z+d*c-u*s)
+      a.place=roof||inside?h.id:0
+      a.inside=inside
+      for(const distance of [1.85,.4,.025]){
+        const eye=new T.PerspectiveCamera(72,1.78,.065,2200)
+        a.position.copy(at(inside?-distance:distance))
+        const p=a.position.clone()
+        p.y+=1.6
+        eye.position.copy(p).applyMatrix4(basis)
+        eye.rotation.set(0,yaw+field.angle+(inside?Math.PI:0),0,'YXZ')
+        eye.updateMatrixWorld(true)
+        const vp=new T.Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse).multiply(basis)
+        const door=opening({arena,view:a},p,new T.Frustum().setFromProjectionMatrix(vp))
+        assert.ok(door&&door.h===h&&door.roof===roof,h.code)
+        const linked=throughCamera(eye,field,door)
+        assert.ok(linked&&linked.projectionMatrix.elements.every(Number.isFinite))
+        const point=at(inside?1:-1,.34)
+        point.y+=1.28
+        point.applyMatrix4(basis)
+        const original=point.clone().project(eye),other=point.project(linked)
+        assert.ok(Math.hypot(original.x-other.x,original.y-other.y)<1e-7)
+        assert.ok(Math.abs(other.z)<1)
+        assert.ok(at(0).applyMatrix4(basis).project(linked).z< -1)
+      }
+    }
+  }
+})
+
+test('An isolated rooftop patrol keeps moving along the ledge without walking into a wall or taking a lethal drop',()=>{
+  const arena=getArena('campus'),h=buildings(arena).find(b=>b.code==='AG')
+  const a=body(1,0,'Patrol'),guide=body(0,0,'Guide')
+  const game=Object.assign(Object.create(Battle.prototype),{arena,mode:'relay',phase:'live',squadSize:2,
+    actors:[guide,a],hero:guide,remotes:new Map(),time:0,send(){}})
+  a.position.set(-52,35.75,149)
+  a.place=h.id
+  const start=a.position.clone()
+  let travelled=0
+  for(let j=0;j<120*12;j++){
+    game.time=j/120
+    if(!(j%6))travelBuilding(game,a,.05)
+    game.move(a,1/120)
+    assert.ok(validPlace(arena,a)&&a.alive)
+    travelled=Math.max(travelled,a.position.distanceTo(start))
+  }
+  assert.ok(travelled>4)
+})

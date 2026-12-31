@@ -59,7 +59,8 @@ export function createHalls(){
       clear()
       current=house;lang=locale
       kit.height.value=h
-      group.position.set(house.x,house.base,house.z)
+      group.position.set(house.plan.x,house.base,house.plan.z)
+      group.rotation.y=house.plan.yaw
     }
     group.visible=true
     const i=Math.min(house.floors,Math.max(0,Number.isInteger(level)?level:Math.floor(elevation/h)))
@@ -299,25 +300,59 @@ const wording={
   up:['Up','上楼','上樓'],down:['Down','下楼','落樓'],street:['Exit','出口','出口'],
   roof:['Roof','天台','天台'],stairs:['Stairs','楼梯','樓梯']
 }
-function portal({box},sign,x,z,roof,lang){
-  const w=roof?1.84:2.25
-  box(x,1.19,z,w+.16,2.38,.09,ink)
-  box(x,2.54,z,w+.15,.32,.1,0x146655)
-  sign(wording[roof?'roof':'street'][lang],x,2.54,z-.058,1.14,.246,pi)
+function doorway({box},sign,x,z,w,h,left,right,label,back){
+  const a=x-w,b=x+w
+  for(const [u,v] of [[left,a],[b,right]])if(v>u)box((u+v)/2,h*.5,z,v-u,h,.12,white,'plaster')
+  box(x,(h+2.1)*.5,z,2*w,h-2.1,.12,white,'plaster')
+  box(x,2.281,z,2*w+.15,.357,.147,teal)
+  sign(label,x,2.29,z-.076,1.2,.263,pi)
+  if(back)sign(back,x,2.29,z+.076,1.58,.263)
+  box(x,2.111,z,2*w,.021,.177,ivory,'light')
   for(const side of [-1,1]){
-    const u=x+side*w*.25
-    box(u,1.17,z-.054,w*.5-.018,2.31,.044,alloy)
-    box(u,1.22,z-.08,w*.5-.12,2.03,.024,0xaecfcd,'light')
-    for(let j=0;j<8;j++)box(u,.4+.094*j,z-.095,w*.5-.12,.038,.012,0xd4e7df,'light')
-    box(u,1.33,z-.096,w*.5-.12,.084,.014,red)
-    box(u,.12,z-.097,w*.5-.05,.18,.012,steel)
-    const a=x+side*.114
-    box(a,1.06,z-.158,.033,.64,.044,steel)
-    for(const v of [.82,1.3])box(a,v,z-.122,.032,.032,.08,steel)
+    const u=x+side*(w+.03)
+    box(u,1.054,z,.091,2.1,.173,steel)
+    box(u,1.203,z,.027,1.44,.179,0xc2ffed,'light')
+    box(u,.129,z,.096,.258,.186,alloy)
   }
-  box(x,.012,z-.32,w,.023,.5,steel,'carpet')
+  box(x,.009,z-.275,w*2,.018,.48,steel,'carpet')
 }
-
+function passage(art,sign,building,h,lang){
+  const {box}=art,{left,right,end,entry}=building.plan
+  const w=right-left,d=end-9,x=(left+right)*.5,z=(9+end)*.5
+  doorway(art,sign,-7.8,9,1.1,h,Math.min(-10,left),Math.max(-5.6,right),wording.street[lang],building.code+'   '+wording.stairs[lang])
+  doorway(art,sign,entry,end,1.1,h,left,right,wording.street[lang])
+  box(x,-.08,z,w,.16,d,0xd1cbbc,'tile')
+  box(x,h-.08,z,w,.16,d,0xe1e6dc,'plaster')
+  const bands=Math.max(1,Math.round(d/3.37)),runs=Math.max(1,Math.round(w/3.65))
+  for(const side of [-1,1]){
+    const u=x+side*w*.5
+    box(u+side*.055,h*.5,z,.11,h,d,white,'plaster')
+    box(u-side*.013,.112,z,.031,.224,d,steel)
+    box(u-side*.024,1.065,z,.053,.083,d,oak,'wood')
+    box(u-side*.045,h-.45,z,.12,.13,d,steel)
+    box(u-side*.084,h-.528,z,.051,.035,d,ivory,'light')
+    box(u-side*.28,.004,z,.073,.008,d,teal)
+    for(let i=0;i<bands;i++){
+      const v=9+(i+.5)*d/bands
+      const feature=(i+side+1)%3===0
+      const length=d/bands-.48
+      box(u-side*.026,1.891,v,.059,1.286,length,feature?red:ash)
+      box(u-side*.063,1.893,v,.023,1.134,length-.165,feature?red:0xadc4c4)
+      if(feature)sign(building.code+'    G/F',u-side*.086,1.93,v,Math.min(1.72,length-.21),.422,-side*quarter)
+      else for(const m of [-1,0,1])box(u-side*.081,1.889,v+m*length*.236,.024,1.143,.037,0xd9e9ea)
+    }
+  }
+  for(let i=0;i<bands;i++)for(let j=0;j<runs;j++){
+    const u=left+(j+.5)*w/runs,v=9+(i+.5)*d/bands
+    const size=Math.min(1.88,d/bands-.38)
+    box(u,h-.207,v,.51,.088,size,alloy)
+    box(u,h-.257,v,.433,.024,size-.092,ivory,'light')
+  }
+  const inset=Math.min(d*.38,1.34)
+  const dx=entry+7.8,dz=d-2*inset
+  for(const [u,v] of [[-7.8,9+inset*.5],[entry,end-inset*.5]])box(u,.006,v,.133,.012,inset,teal)
+  box(x,.006,z,.133,.012,Math.hypot(dx,dz),teal,'enamel',Math.atan2(dx,dz))
+}
 function stairwell(art,sign,building,i,lang){
   const {box,rod}=art,h=storeyHeight(building),roof=i===building.floors
   const last=roof?6.6:9,top=roof?h-.18:h
@@ -328,7 +363,9 @@ function stairwell(art,sign,building,i,lang){
   box(-5.6,h*.5,(roof?1.1:-6.5)*.5,.14,h,roof?12.1:11.5,ash,'plaster')
   box(-9.946,1.12,(last-5.5)*.5,.039,.088,last+5.5,red)
   box(-9.944,.067,(last+2.5)*.5,.044,.134,last-2.5,steel)
-  box(-7.8,h*.5,last+.03,4.4,h,.14,white,'plaster')
+  if(!i)passage(art,sign,building,h,lang)
+  else if(roof)doorway(art,sign,-6.7,last,1,h,-10,-5.6,wording.roof[lang])
+  else box(-7.8,h*.5,last+.03,4.4,h,.14,white,'plaster')
   box(-7.8,top-.235,3.39,4.15,.16,.27,0xd5d6cc)
   box(-7.8,top-.321,3.39,3.95,.022,.19,ivory,'light')
   box(-7.8,h-.455,3.08,4.12,.42,.115,red)
@@ -341,8 +378,7 @@ function stairwell(art,sign,building,i,lang){
   box(-9.912,1.53,4.94,.08,2.86,1.78,red)
   sign(code,-9.864,2.2,4.94,1.18,.57,quarter)
   sign(deck,-9.864,1.29,4.94,1.45,.88,quarter)
-  if(!i||roof)portal(art,sign,roof?-6.7:-7.8,last-.085,roof,lang)
-  else{
+  if(i&&!roof){
     box(-7.8,1.51,last-.09,3.26,1.15,.085,ink)
     sign(code+'    '+deck,-7.8,1.73,last-.14,2.5,.46,pi)
     sign(roomName(building,i,lang),-7.8,1.28,last-.14,2.82,.32,pi)

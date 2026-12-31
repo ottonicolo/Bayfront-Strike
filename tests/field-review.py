@@ -1,5 +1,5 @@
 from picker import choose
-from portable import choose_veteran,land
+from portable import CAMPUS_PLAYERS,CAMPUS_SQUADS,OPENING_ROSTERS,choose_veteran,land
 import argparse
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -7,14 +7,39 @@ from player import bundle,check,local_site,root
 
 fixture="""
 import {looks as outfits} from './wardrobe.js'
-import {skipDrop as landActors} from './drop.js'
-import {buildings as allHouses} from './places.js'
+import {skipDrop as landActors,dropPlane,dropRules} from './drop.js'
+import {buildings as allHouses,indoorPoint} from './places.js'
 import {storeyHeight as spacing} from './floorplan.js'
 window.fieldSet=i=>profile.dress(outfits[i])
 window.fieldStats=()=>({state,look:document.body.dataset.look,view:$('world').dataset.view,
     count:game?.actors.length,alive:game?.alive,clock:game?.time,seed:game?.seed,yaw:game?.hero.yaw,shots:game?.hero.fired,
+    teams:game?.teams,remaining:game?.remaining,zone:!!game?.zone,
     kit:profile.locker,marker:!$('waypoint').hidden,stats:stage?.stats})
-window.fieldScene=({arena='canopy',mode='royale',seed=73,at,yaw,seconds=0,third=false,tilt,lang='en',detail='ultra',air='',house='',floor=0,u=-4,v=4.21,solar=4})=>{
+window.fieldDoors=()=>{
+  const g=createGame({mode:'royale',weapon:'rifle'},73),a=g.hero
+  landActors(g)
+  const verify=(ok,door)=>{if(!ok)throw Error('Discontinuous entrance '+door)}
+  let checked=0
+  for(const h of allHouses(g.arena))for(const roof of [false,true]){
+    const d=roof?h.plan.hatch:h.door,name=h.code+(roof?' · roof':' · ground')
+    a.moveX=a.moveZ=a.vy=0;a.yaw=h.plan.yaw;a.inside=false;a.place=roof?h.id:0;a.grounded=true
+    a.position.set(d.x+1.12*h.plan.s,d.y,d.z+1.12*h.plan.c)
+    let crossings=0
+    for(let n=0;n<125;n++){
+      const before=a.inside,{x,y,z}=a.position
+      g.control(a,1/120,n?{z:n<60?-1:1}:{use:true})
+      g.move(a,1/120)
+      verify(Math.hypot(a.position.x-x,a.position.z-z)<.042&&Math.abs(a.position.y-y)<.44,name)
+      if(!n)verify(!a.inside&&a.place===(roof?h.id:0),name)
+      if(n===59)verify(a.inside&&a.place===h.id,name)
+      if(before!==a.inside)crossings++
+    }
+    verify(crossings===2&&!a.inside&&a.place===(roof?h.id:0),name)
+    checked++
+  }
+  return checked
+}
+window.fieldScene=({arena='canopy',mode='royale',seed=73,at,yaw,seconds=0,third=false,tilt,lang='en',detail='ultra',air='',automatic=false,house='',floor=0,u=-4,v=4.21,solar=4})=>{
   stop()
   if(state==='tactical')display.unmap()
   input.leave()
@@ -31,11 +56,14 @@ window.fieldScene=({arena='canopy',mode='royale',seed=73,at,yaw,seconds=0,third=
   game.ready()
   const a=game.hero
   if(air){
+    if(dropRules.transit!==18||dropRules.autoExit!==16.2||dropRules.duration!==45)throw Error('Unexpected flight timing')
     for(let n=0;n<seconds*120;n++){
-      game.step(n===350||n===730?{jump:true}:{})
+      game.step({jump:!automatic&&(n===696||n===996)})
       game.drain()
     }
     if(a.drop?.stage!==air)throw Error('Unexpected flight stage '+a.drop?.stage)
+    if(Math.abs(dropPlane(game).progress-seconds/18)>.0001)throw Error('Wrong aircraft position')
+    if(automatic&&air==='fall'&&Math.abs(a.drop.exit-16.2)>1/120)throw Error('Missed automatic jump')
   }else landActors(game)
   const h=house&&allHouses(game.arena).find(f=>f.code===house)
   if(h){
@@ -43,10 +71,17 @@ window.fieldScene=({arena='canopy',mode='royale',seed=73,at,yaw,seconds=0,third=
       const d=h.door
       a.position.set(d.x-Math.sin(d.yaw)*u,d.y,d.z-Math.cos(d.yaw)*u)
       a.yaw=d.yaw+Math.PI
-    }else{
+    }else if(floor==='roof'){
       a.place=h.id
-      a.inside=floor!=='roof'
-      a.position.set(h.x+u,floor==='roof'||floor==='top'?h.y:h.base+floor*spacing(h),h.z+v)
+      a.position.set(h.x+u,h.y,h.z+v)
+    }else{
+      const hatch=floor==='hatch',exit=floor==='exit'
+      a.place=h.id
+      a.inside=!hatch
+      const point=hatch?indoorPoint(h,-6.7+u,6.6+v):exit?indoorPoint(h,h.plan.entry+u,h.plan.end+v):indoorPoint(h,u,v)
+      const y=hatch||floor==='top'?h.y:exit?h.base:h.base+floor*spacing(h)
+      a.position.set(point.x,y,point.z)
+      yaw=(yaw??0)+h.plan.yaw
     }
   }else if(house)throw Error('Missing location '+house)
   if(at)a.position.set(at[0],at[2]??game.arena.elevation(at[0],at[1]),at[1])
@@ -81,7 +116,7 @@ def screens(page,mode):
             ('covered-entrance',dict(house='M',floor='door',u=1.7,third=True)),
             ('grazing-roof',dict(house='M',floor='roof',u=1.3,v=-1.08,yaw=.48,tilt=-.23)),
             ('tower-roof',dict(house='M',floor='roof',u=0,v=-1.24,yaw=3.14)),
-            ('tower-entrance',dict(house='M',floor='roof',u=0,v=2.23,yaw=3.14,lang='zh-Hans')),
+            ('tower-entrance',dict(house='M',floor='hatch',u=0,v=1.7,lang='zh-Hans')),
             ('roof-city',dict(house='M',floor='roof',u=1,v=1,yaw=.18,tilt=-.44,third=True)),
             *[(sky+'-'+light,dict(at=[26,86],yaw=-.88,tilt=.13,seed=index+73,solar=h)) for index,sky in enumerate(['clear','rain','overcast']) for light,h in [('day',4),('night',14),('dusk',9.25)]],
             ('night',dict(at=[26,86],yaw=.25,tilt=.06,seed=74,solar=14)),
@@ -90,10 +125,12 @@ def screens(page,mode):
         'teams':[(area+('-third' if third else ''),dict(arena=area,mode='coop',third=third,seed=seed))
                 for area,seed in [('canopy',43),('highrise',86),('switchyard',35)] for third in [False,True]],
         'flight':[
-            ('aboard',dict(air='plane',seconds=1,mode='squad')),
-            ('jump',dict(air='fall',seconds=4.1,mode='royale')),
-            ('chute',dict(air='chute',seconds=8,mode='squad')),
-            ('steer',dict(air='chute',seconds=10,tilt=-.51,solar=9.12,seed=76))
+            ('aboard',dict(air='plane',seconds=1,mode='squad',automatic=True)),
+            ('midpoint',dict(air='plane',seconds=9,automatic=True)),
+            ('auto-jump',dict(air='fall',seconds=16.4,mode='squad',automatic=True)),
+            ('jump',dict(air='fall',seconds=7,mode='royale')),
+            ('chute',dict(air='chute',seconds=11,mode='squad')),
+            ('steer',dict(air='chute',seconds=13,tilt=-.51,solar=9.12,seed=76))
         ],
         'halls':[
             ('library',dict(house='L',floor=1,u=2.2,v=1.82,yaw=.01,tilt=-.14)),
@@ -107,7 +144,8 @@ def screens(page,mode):
             ('doorway',dict(house='BC',floor=1,u=2.16,v=4.65,yaw=1.59,tilt=-.03)),
             ('landing',dict(house='V',floor=4.5,u=-7.8,v=-4.1,yaw=3.1416)),
             ('foyer',dict(house='M',u=1.1,v=4.1,yaw=1.67,third=True)),
-            ('exit',dict(house='L',u=-7.8,v=6.97,yaw=3.14,lang='zh-Hans')),
+            ('entry-passage',dict(house='L',u=-7.8,v=6.97,yaw=3.14,lang='zh-Hans')),
+            ('exit',dict(house='L',floor='exit',u=0,v=-1.65,yaw=3.14,lang='zh-Hans')),
             ('office',dict(house='M',u=-2.8,v=1.82,tilt=-.18,yaw=-.45)),
             ('sport',dict(house='VS',u=.18,v=3.84)),
             ('lab',dict(house='W',u=2.2,v=1.82,tilt=-.14,yaw=0)),
@@ -116,6 +154,9 @@ def screens(page,mode):
             ('stage',dict(house='JCA',u=.3,v=1.82,tilt=-.14,yaw=-.23))
         ]
     }
+    if mode=='halls':
+        check(page.evaluate('fieldDoors()')==66,'Expected 33 ground and 33 rooftop crossings')
+        print('PASS  66 two-way entrances · walk through without interacting or teleporting',flush=True)
     for i,(name,values) in enumerate(views[mode]):
         print(name,page.evaluate('cfg=>fieldScene(cfg)',values),flush=True)
         frame(page,name)
@@ -195,10 +236,16 @@ def interactive(page):
         choose_veteran(page,expected=mode=='royale')
         aim()
         before=page.evaluate('fieldStats()')
-        check(before['count']=={'royale':100,'squad':100,'campaign':3,'coop':8}[mode],'Roster')
+        check(before['count']==OPENING_ROSTERS[mode],'Roster')
         if mode in ('royale','squad'):
-            check(before['alive']==100,'First tick')
+            check(before['alive']==CAMPUS_PLAYERS and before['teams']==(CAMPUS_SQUADS if mode=='squad' else CAMPUS_PLAYERS),'First tick')
+            check(not before['zone'] and before['remaining']==0,'Unexpected ring or time limit')
             land(page)
+            check(page.evaluate("""()=>{
+                const [m,s]=document.getElementById('time').textContent.split(':').map(Number)
+                const elapsed=fieldStats().clock-(60*m+s)
+                return elapsed>=0&&elapsed<1.2&&!document.getElementById('time').classList.contains('running')
+            }"""),'Campus timer must show elapsed time')
             page.keyboard.press('v')
             visibility('third')
             page.mouse.down(button='right')
@@ -207,7 +254,7 @@ def interactive(page):
             visibility('third')
             page.keyboard.press('v')
             visibility('first')
-            print('100 actors, over-the-shoulder view, optics and release verified',flush=True)
+            print(CAMPUS_PLAYERS,'actors, elapsed time, over-the-shoulder view, optics and release verified',flush=True)
         page.mouse.move(515,310)
         y=page.evaluate('fieldStats().yaw')
         page.mouse.move(574,310)

@@ -1,14 +1,14 @@
 import {clamp,getArena} from './arena.js'
 import {stride} from './podium.js'
-import {buildings,building,roofAt} from './places.js'
+import {buildings,building,roofAt,nearHatch,deckLanding} from './places.js'
 
 const from=Object.freeze({x:34,y:180,z:182}),to=Object.freeze({x:-8,y:180,z:-191})
-const transit=9,duration=30,tail=9.4
+const transit=18,duration=45,tail=9.4
 const vx=(to.x-from.x)/transit,vz=(to.z-from.z)/transit
 const yaw=Math.atan2(-vx,-vz),speed=Math.hypot(vx,vz)
 const originX=from.x-tail*vx/speed,originZ=from.z-tail*vz/speed
 const stages=Object.freeze(['plane','fall','chute','landed'])
-export const dropRules=Object.freeze({from,to,transit,duration,stages,tail,deck:1.55,open:73,autoExit:8.1})
+export const dropRules=Object.freeze({from,to,transit,duration,stages,tail,players:200,deck:1.55,open:73,autoExit:transit*.9})
 const fields=new WeakMap()
 const heights=new WeakMap()
 const sq=(x,z)=>x*x+z*z
@@ -25,7 +25,7 @@ function obstacles(arena){
     for(let j=Math.floor((h.z-d)*2);j<=Math.floor((h.z+d)*2);j++){
       for(let i=Math.floor((h.x-w)*2);i<=Math.floor((h.x+w)*2);i++){
         const x=i*.5+.25,z=j*.5+.25,k=arena.indexOf(x,z),u=Math.abs(x-h.x),v=z-h.z
-        const extra=v>=d-1.15&&u<=1.6?2.5:u>=w-.37||Math.abs(v)>=d-.37?.95:0
+        const extra=nearHatch(h,x,z,.25)?2.5:u>=w-.37||Math.abs(v)>=d-.37?.95:0
         grid[k]=Math.max(grid[k],Math.round((h.y+extra)*100))
       }
     }
@@ -89,11 +89,7 @@ function occupied(game,a,n,strict){
   }
   return false
 }
-export function deckSpot(h,x,z){
-  const u=clamp(x-h.x,1.05-h.width*.5,h.width*.5-1.05)
-  const v=clamp(z-h.z,1.05-h.depth*.5,h.depth*.5-(Math.abs(u)<2.3?2.05:1.05))
-  return {x:h.x+u,z:h.z+v,roof:h.id}
-}
+export const deckSpot=deckLanding
 function ontoDeck(game,a,h,x,z,initial=false){
   if(!h)return false
   const p=a.position,d=a.drop
@@ -131,7 +127,7 @@ function roofParty(game,a,lead,x,z){
   if(!a.team)return false
   if(a!==lead)return ontoDeck(game,a,building(game.arena,lead.drop.roof),x,z,true)
   const group=a.team+game.startingSeed
-  if(game.squadSize===1?group%4:group%5>=3)return false
+  if(game.squadSize===1?group%7:group%5>=3)return false
   const roof=freeDeck(game,x,z)
   return roof&&ontoDeck(game,a,roof,roof.x,roof.z,true)
 }
@@ -145,7 +141,7 @@ function reserve(game,h){
     const x=other.x+d.start[0]-lead.drop.start[0],z=other.z+d.start[2]-lead.drop.start[2]
     if(!ontoDeck(game,a,other,x,z,true))continue
     d.ax=d.x;d.az=d.z
-    d.exit=i?Math.min(8.76,lead.drop.exit+i*.07):exitTime(d.x,d.z)
+    d.exit=i?Math.min(transit-.24,lead.drop.exit+i*.07):exitTime(d.x,d.z)
   }
 }
 function select(game,a,x,z,initial=false){
@@ -177,7 +173,7 @@ function aboard(a,t){
   a.moveX=vx;a.moveZ=vz;a.vy=0;a.grounded=false;a.speed=0
 }
 function exitTime(x,z){
-  return clamp(((x-originX)*vx+(z-originZ)*vz)/(speed*speed),.62,8.55)
+  return clamp(((x-originX)*vx+(z-originZ)*vz)/(speed*speed),.95,transit-.55)
 }
 const marker=(game,a)=>a.id?game.remotes?.get(a.id)?.pin:game.waypoint
 function chooseLanding(game,a,teammate){
@@ -213,7 +209,7 @@ export function beginDrop(game){
       start:[x,y,z,a.yaw,a.pitch]
     }
     if(!roofParty(game,a,lead,tx,tz)&&!select(game,a,tx,tz,true))throw Error('Campus landing unavailable')
-    d.exit=!a.team?dropRules.autoExit:a===lead?exitTime(d.x,d.z):Math.min(8.76,lead.drop.exit+(a.id%game.squadSize)*.07)
+    d.exit=!a.team?dropRules.autoExit:a===lead?exitTime(d.x,d.z):Math.min(transit-.24,lead.drop.exit+(a.id%game.squadSize)*.07)
     a.yaw=yaw;a.pitch=-.55
     aboard(a,0)
   }
@@ -357,12 +353,12 @@ export function stepDrop(game,input={},dt=1/120){
 const actorKeys='stage elapsed exit x y z roof pin ax az turn pressed steering start'.split(' ')
 export function validDrop(snapshot){
   if(!exact(snapshot?.drop,['time','done'])||snapshot.drop.done!==false||!within(snapshot.drop.time,0,duration)||
-     !Array.isArray(snapshot.actors)||snapshot.actors.length!==100)return false
+     !Array.isArray(snapshot.actors)||snapshot.actors.length!==dropRules.players)return false
   const arena=getArena('campus'),now=snapshot.drop.time
   let active=false
   for(const a of snapshot.actors){
     const d=a?.drop,p=a?.position
-    if(!exact(d,actorKeys)||!stages.includes(d.stage)||!within(d.elapsed,0,now+1e-6)||!within(d.exit,0,9)||
+    if(!exact(d,actorKeys)||!stages.includes(d.stage)||!within(d.elapsed,0,now+1e-6)||!within(d.exit,0,transit)||
        !within(d.x,-128,128)||!within(d.z,-194,194)||!within(d.ax,-128,128)||!within(d.az,-194,194)||
        !within(d.turn,0,.3)||typeof d.pressed!=='boolean'||typeof d.steering!=='boolean'||
        !Array.isArray(d.start)||d.start.length!==5||!within(d.start[3],-7,7)||!within(d.start[4],-1.6,1.6))return false
@@ -371,7 +367,7 @@ export function validDrop(snapshot){
     if(d.pin!==null&&(!Array.isArray(d.pin)||d.pin.length!==2||!within(d.pin[0],-128,128)||!within(d.pin[1],-194,194)))return false
     if(d.roof!==0){
       const h=building(arena,d.roof)
-      if(!h||d.y!==h.y||roofAt(arena,d.x,d.z,1)!==h||Math.abs(d.x-h.x)<2.25&&d.z-h.z>h.depth*.5-2)return false
+      if(!h||d.y!==h.y||roofAt(arena,d.x,d.z,1)!==h||nearHatch(h,d.x,d.z,1.08))return false
     }else if(!openSpace(arena,d.x,d.z,2)||d.y!==arena.elevation(d.x,d.z))return false
     if(d.stage!=='plane'&&(d.exit>now+.001||d.elapsed>now-d.exit+.001))return false
     if(d.stage==='landed')continue

@@ -17,7 +17,7 @@ Choose a link on a computer to set the mode and starting area, then press **Play
 | Innovation Tower | V · VA | [Solo Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign&arena=switchyard) | [Squad Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop&arena=switchyard) |
 | Li Ka Shing Tower | M · R | [Solo Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign&arena=highrise) | [Squad Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop&arena=highrise) |
 
-**Royale** spans the main campus. Follow the flight path and mark a rooftop or open ground before jumping. You can change the landing target while you still have enough altitude. The solid mint ring shows the safe zone, the dashed white ring shows the next one and mint crosses mark nearby supplies.
+**Royale** spans the main campus. Follow the flight path and mark a rooftop or open ground before jumping. You can change the landing target while you still have enough altitude. The whole campus stays open. Mint crosses mark nearby supplies.
 
 **Campaign** rotates through the three smaller areas every four rounds. The A and B beacons mark terminals. Attackers hold **E** at either terminal to link it. Defenders hold **E** at the linked terminal to disconnect it.
 
@@ -37,7 +37,7 @@ Opening the map pauses a match against bots. Online matches keep running.
 
 - The **N** arrow points north. The white arrow shows which way you face, mint arrows show teammates and orange dots show recent gunfire.
 - Your **gold pin** shows distance in metres. The full map gives the bearing clockwise from north. Outdoors, an arrow at the screen edge points to a waypoint out of view. Online teammates’ pins appear as mint diamonds. Campaign clears markers at the start of each round.
-- On foot, zoom in to find entrances. Press **E** at a ground or rooftop door. Indoors, the minimap shows your floor and the **↑** and **↓** stairways.
+- On foot, zoom in to find entrances. Walk through ground or rooftop entrances. Indoors, the minimap shows your floor and the **↑** and **↓** stairways.
 
 ## 简体中文
 
@@ -54,7 +54,7 @@ Opening the map pauses a match against bots. Online matches keep running.
 | 创新楼 | V · VA | [战役单人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=campaign&arena=switchyard) | [战役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=coop&arena=switchyard) |
 | 李嘉诚楼 | M · R | [战役单人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=campaign&arena=highrise) | [战役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=coop&arena=highrise) |
 
-**吃鸡**覆盖整个主校区。跳伞前查看航线，标记天台或空地。高度足够时可以重新标记落点。薄荷绿实线圈是当前安全区，白色虚线圈是下一圈，绿色十字表示附近的补给。
+**吃鸡**覆盖整个主校区。跳伞前查看航线，标记天台或空地。高度足够时可以重新标记落点。全校区持续开放，绿色十字表示附近的补给。
 
 **战役**在三个分区之间轮换，每四回合换一次区域。A、B 两处信标指示终端位置。进攻方在任一终端长按 **E** 连接，防守方在已连接的终端长按 **E** 断开。
 
@@ -74,7 +74,7 @@ Opening the map pauses a match against bots. Online matches keep running.
 
 - **N** 箭头指向正北。白色箭头表示你的朝向，薄荷绿箭头表示队友，橙点表示近期枪声。
 - **金色标记**显示距离，单位为米。全图还显示从正北顺时针计算的方位角。在室外，标记超出视野时，屏幕边缘会出现方向箭头。联机队友的标记为薄荷绿菱形。战役每回合开始时会清除标记。
-- 在地面放大地图可以查看入口。靠近地面入口或天台门时按 **E** 进出。室内小地图显示当前楼层，**↑** 和 **↓** 分别指示上楼和下楼的楼梯。
+- 在地面放大地图可以查看入口。可直接走过地面入口或天台门。室内小地图显示当前楼层，**↑** 和 **↓** 分别指示上楼和下楼的楼梯。
 
 ## 繁體中文
 
@@ -91,7 +91,7 @@ Opening the map pauses a match against bots. Online matches keep running.
 | 創新樓 | V · VA | [戰役單人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=campaign&arena=switchyard) | [戰役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=coop&arena=switchyard) |
 | 李嘉誠樓 | M · R | [戰役單人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=campaign&arena=highrise) | [戰役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=coop&arena=highrise) |
 
-**吃雞**覆蓋整個主校園。跳傘前查看航線，標記天台或空地。高度足夠時可以重新標記降落點。薄荷綠實線圈是目前的安全區，白色虛線圈是下一圈，綠色十字表示附近的補給。
+**吃雞**覆蓋整個主校園。跳傘前查看航線，標記天台或空地。高度足夠時可以重新標記降落點。全校園持續開放，綠色十字表示附近的補給。
 
 **戰役**在三個分區之間輪換，每四回合更換一次區域。A、B 兩處信標指示終端位置。進攻方在任一終端按住 **E** 連線，防守方在已連線的終端按住 **E** 中斷連線。
 
@@ -111,4 +111,4 @@ Opening the map pauses a match against bots. Online matches keep running.
 
 - **N** 箭頭指向正北。白色箭頭表示你的朝向，薄荷綠箭頭表示隊友，橙點表示最近的槍聲。
 - **金色標記**顯示距離，單位為米。全圖亦顯示由正北順時針計算的方位角。在室外，標記超出視野時，螢幕邊緣會出現方向箭頭。連線隊友的標記為薄荷綠菱形。戰役每回合開始時會清除標記。
-- 在地面放大地圖可以查看入口。走近地面入口或天台門時按 **E** 進出。室內小地圖顯示目前樓層，**↑** 和 **↓** 分別指示上樓和下樓的樓梯。
+- 在地面放大地圖可以查看入口。可直接穿過地面入口或天台門。室內小地圖顯示目前樓層，**↑** 和 **↓** 分別指示上樓和下樓的樓梯。

@@ -5,7 +5,7 @@ import {arenas,getArena} from '../src/arena.js'
 import {gear} from '../src/ordnance.js'
 import {captureRoyale,restoreRoyale,validRoyale} from '../src/royale-save.js'
 import {phases,refreshZone} from '../src/royale.js'
-import {dropRules,skipDrop} from '../src/drop.js'
+import {skipDrop} from '../src/drop.js'
 import {buildings,building} from '../src/places.js'
 import {validPlace} from '../src/storeys.js'
 import {storeyHeight} from '../src/floorplan.js'
@@ -20,13 +20,12 @@ const step=(game,n,actions={})=>{for(let i=0;i<n;i++)game.step(actions)}
 const setTime=(game,s)=>{
   game.ticks=Math.round(s*120)
   game.time=game.ticks/120
-  game.remaining=rules.royale.time-game.time
+  game.remaining=0
   refreshZone(game)
 }
-const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-6,x+' vs '+y)
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 function leaveFinalists(game,n){
-  for(let i=n;i<100;i++){
+  for(let i=n;i<game.actors.length;i++){
     const b=game.actors[i]
     b.grace=0
     game.hero.fired++
@@ -35,7 +34,7 @@ function leaveFinalists(game,n){
   game.drain()
 }
 
-test('Every district choice launches one player and 99 independent rivals over the full campus',()=>{
+test('Every district choice launches one player and 199 independent rivals over the full campus',()=>{
   const origins=[]
   for(const arena of arenas){
     const g=match(2578,{arena,weapon:'marksman'})
@@ -43,21 +42,21 @@ test('Every district choice launches one player and 99 independent rivals over t
     assert.equal(g.options.arena,arena)
     assert.equal(g.phase,'live')
     assert.equal(g.round,1)
-    assert.equal(g.actors.length,100)
+    assert.equal(g.actors.length,200)
     assert.equal(g.hero,g.actors[0])
     assert.equal(g.hero.weapon,'marksman')
     assert.equal(g.placement,0)
-    assert.equal(g.alive,100)
-    assert.equal(new Set(g.actors.map(a=>a.name)).size,100)
+    assert.equal(g.alive,200)
+    assert.equal(new Set(g.actors.map(a=>a.name)).size,200)
     assert.equal(g.loot.length,rules.royale.supplies)
-    assert.equal(g.teams,100)
+    assert.equal(g.teams,200)
     assert.equal(g.drop.time,0)
     assert.ok(g.actors.every(a=>a.drop.stage==='plane'&&!a.grounded&&a.position.equals(g.hero.position)))
     assert.equal(g.fire(g.hero),false)
     assert.equal(g.select('pistol'),false)
     const entries=g.actors.map(a=>[a.drop.x,a.drop.y,a.drop.z,a.drop.roof])
     origins.push(entries)
-    assert.equal(new Set(entries.map(q=>q.join(','))).size,100)
+    assert.equal(new Set(entries.map(q=>q.join(','))).size,200)
     assert.ok(skipDrop(g))
     const base=getArena(arena)
     assert.ok(g.arena.width*g.arena.depth>base.width*base.depth*10)
@@ -71,71 +70,47 @@ test('Every district choice launches one player and 99 independent rivals over t
       assert.equal(a.position.y,g.arena.elevation(x,z))
       if(g.arena.clear(x,z,x-7*Math.sin(a.yaw),z-7*Math.cos(a.yaw)))clear++
       if(g.loot.some(q=>!q.place&&dist(q,a.position)<=14&&g.arena.clear(x,z,q.x,q.z)))supplies++
-      for(let j=0;j<i;j++)assert.ok(dist(a.position,g.actors[j].position)>=10)
+      for(let j=0;j<i;j++)assert.ok(dist(a.position,g.actors[j].position)>=9)
     }
-    assert.ok(clear>=85&&supplies>=85)
+    assert.ok(clear>=150&&supplies>=150)
   }
   assert.deepEqual(origins[0],origins[1])
   assert.deepEqual(origins[1],origins[2])
   assert.notDeepEqual(origins[0],match(2579).actors.map(a=>[a.drop.x,a.drop.y,a.drop.z,a.drop.roof]))
 })
 
-test('The 28 minute 50 second round reserves flight time before nine nested safe zones',()=>{
-  assert.equal(rules.royale.time,28*60+50)
-  assert.equal(rules.royale.stages,9)
-  assert.equal(phases.reduce((n,[wait,shrink])=>n+wait+shrink,dropRules.duration),rules.royale.time)
-  const finals=new Set()
-  for(let k=0;k<48;k++){
-    const g=onFoot(9147+3187*k)
-    assert.equal(g.circles.length,1+rules.royale.stages)
-    assert.ok(g.actors.every(a=>dist(a.position,g.zone)<g.zone.radius))
-    const first=g.circles[0]
-    assert.equal(g.zone.seconds,dropRules.duration+phases[0][0])
-    setTime(g,dropRules.duration)
-    assert.equal(g.zone.radius,first.radius)
-    assert.equal(g.zone.seconds,phases[0][0])
-    let start=dropRules.duration
-    for(let j=1;j<g.circles.length;j++){
-      const from=g.circles[j-1],to=g.circles[j]
-      const [wait,shrink,radius,damage]=phases[j-1]
-      assert.ok(g.arena.safe(to.x,to.z))
-      const target=g.arena.nearest(to.x,to.z)
-      assert.equal(g.arena.path(g.hero.position.x,g.hero.position.z,target).at(-1),target)
-      assert.ok(dist(from,to)+to.radius<=from.radius+1e-8)
-      assert.ok(Math.abs(to.x)+to.radius<=g.arena.width,'stage '+j+' exceeds campus width for seed '+g.startingSeed)
-      assert.ok(Math.abs(to.z)+to.radius<=g.arena.depth)
-      assert.equal(to.radius,radius)
-      setTime(g,start+wait-1/120)
-      assert.equal(g.zone.closing,false)
-      near(g.zone.seconds,1/120)
-      near(g.zone.radius,from.radius)
-      setTime(g,start+wait)
-      assert.equal(g.zone.stage,j)
-      assert.equal(g.zone.damage,damage)
-      assert.equal(g.zone.seconds,shrink)
-      assert.equal(g.zone.closing,true)
-      setTime(g,start+wait+shrink*.5)
-      for(const key of ['x','z','radius'])near(g.zone[key],(from[key]+to[key])*.5)
-      start+=wait+shrink
-    }
-    let prior=first.radius
-    const stages=new Set()
-    for(let s=1;s<rules.royale.time;s++){
-      setTime(g,s)
-      stages.add(g.zone.stage)
-      assert.ok(g.zone.radius>=0&&g.zone.radius<=prior)
-      assert.ok(g.zone.radius>=g.zone.nextRadius)
-      assert.ok(g.zone.seconds>0)
-      prior=g.zone.radius
-    }
-    assert.equal(stages.size,rules.royale.stages)
-    assert.ok(prior>0)
-    setTime(g,rules.royale.time)
-    assert.equal(g.zone.radius,0)
-    assert.equal(g.zone.seconds,0)
-    finals.add(g.zone.x+' '+g.zone.z)
+test('Every squad deploys with four teammates per group and independently reserved landing spots',()=>{
+  for(const seed of [1,704,1775,41346,0xffffffff]){
+    const g=match(seed,{mode:'squad'})
+    assert.equal(g.actors.length,200)
+    assert.equal(g.alive,200)
+    assert.equal(g.teams,50)
+    assert.equal(g.squadSize,4)
+    assert.equal(new Set(g.actors.map(a=>a.name)).size,200)
+    assert.equal(new Set(g.actors.map(a=>[a.drop.x,a.drop.z].join(','))).size,200)
+    for(let i=0;i<g.teams;i++)assert.equal(g.count(i),4)
+    assert.ok(g.actors.every((a,i)=>a.id===i&&a.team===Math.floor(i/4)))
   }
-  assert.ok(finals.size>20)
+})
+
+test('Open campus play has no closing zone, forced regrouping or countdown',()=>{
+  assert.equal(rules.royale.time,0)
+  assert.equal(rules.royale.stages,0)
+  assert.deepEqual(phases,[])
+  for(const mode of ['royale','squad']){
+    const g=onFoot(516,{mode})
+    for(const t of [60,1730,3612,43200]){
+      setTime(g,t)
+      assert.equal(g.zone,null)
+      assert.deepEqual(g.circles,[])
+      assert.equal(g.remaining,0)
+      assert.equal(g.phase,'live')
+      g.step()
+      assert.equal(g.phase,'live')
+      assert.equal(g.remaining,0)
+      assert.equal(g.time,t+1/120)
+    }
+  }
 })
 
 test('Spawn protection expires on firing, each primary has separate ammunition, and supplies replenish a hurt player',()=>{
@@ -168,13 +143,30 @@ test('Spawn protection expires on firing, each primary has separate ammunition, 
   assert.ok(full.actors.every(a=>a.grace===0))
 })
 
+test('A fatal fall onto supplies cannot restore health on the same pickup tick',()=>{
+  const g=onFoot(125),a=g.actors[199]
+  const item=g.loot.find(q=>!q.place)
+  a.position.set(item.x,item.y+.05,item.z)
+  a.vy=-24
+  a.grounded=false
+  a.grace=0
+  g.step()
+  const events=g.drain().filter(e=>e.id===a.id)
+  assert.equal(a.alive,false)
+  assert.equal(a.hp,0)
+  assert.equal(g.alive,199)
+  assert.ok(g.loot.includes(item))
+  assert.ok(events.some(e=>e.kind==='out'))
+  assert.equal(events.some(e=>e.kind==='loot'),false)
+})
+
 test('Every building carries indoor supplies that can only be picked up on the matching level',()=>{
   for(const mode of ['royale','squad']){
     const g=onFoot(917,{mode}),{arena,hero}=g
     const campus=buildings(arena)
     assert.equal(campus.length,33)
     assert.equal(g.loot.length,rules.royale.supplies)
-    assert.ok(g.loot.filter(q=>!q.place).length>=100)
+    assert.ok(g.loot.filter(q=>!q.place).length>=200)
     for(const h of campus){
       const items=g.loot.filter(q=>q.place===h.id)
       assert.equal(items.length,h.floors>=8?2:1)
@@ -211,7 +203,7 @@ test('Rivals eliminate each other, leave supplies and cannot respawn or receive 
   b.grace=0
   g.hit(c,b,25,'body')
   g.hit(a,b,155,'head')
-  assert.equal(g.alive,99)
+  assert.equal(g.alive,199)
   assert.equal(g.loot.filter(q=>q.drop).length,1)
   assert.equal(a.kills,1)
   assert.equal(a.heads,1)
@@ -221,7 +213,7 @@ test('Rivals eliminate each other, leave supplies and cannot respawn or receive 
   g.spawn(b,true)
   step(g,419)
   assert.ok(!b.alive)
-  assert.equal(g.alive,99)
+  assert.equal(g.alive,199)
   assert.ok(g.drain().some(e=>e.kind==='kill'&&e.id===77&&e.target===88))
 })
 
@@ -245,35 +237,37 @@ test('The player can win or place exactly once and the final state stays still',
   }
 })
 
-test('Circle damage bypasses armour and the final collapse resolves simultaneous knockouts fairly',()=>{
-  const g=onFoot()
+test('Distant survivors can stay at opposite ends after hours of play with no environmental countdown',()=>{
+  const g=onFoot(754)
   leaveFinalists(g,2)
-  g.loot=[]
-  setTime(g,dropRules.duration+phases[0][0]+phases[0][1]-1-1/120)
-  const hero=g.hero,last=g.actors[1],point=g.arena.starts.find(([x,z])=>Math.hypot(x-g.zone.nextX,z-g.zone.nextZ)>g.zone.radius+16)
-  hero.position.set(point[0],g.arena.elevation(...point),point[1])
-  last.position.set(g.zone.nextX,g.arena.elevation(g.zone.nextX,g.zone.nextZ),g.zone.nextZ)
-  g.step()
-  assert.equal(hero.hp,100-g.zone.damage)
-  assert.equal(hero.shield,15)
-  assert.ok(g.drain().some(e=>e.kind==='storm'&&!e.id))
-  setTime(g,rules.royale.time-1/120)
-  hero.hp=1;last.hp=10
-  g.step()
+  const ends=g.arena.starts.toSorted((a,b)=>a[1]-b[1])
+  for(const [a,spot] of [[g.hero,ends[0]],[g.actors[1],ends.at(-1)]]){
+    a.grace=0
+    a.position.set(spot[0],g.arena.elevation(...spot),spot[1])
+  }
+  assert.ok(dist(g.hero.position,g.actors[1].position)>300)
+  setTime(g,3600*3)
+  step(g,240)
+  assert.equal(g.phase,'live')
+  assert.equal(g.alive,2)
+  assert.equal(g.time,10802)
+  assert.ok(g.actors.slice(0,2).every(a=>a.hp===100))
+  assert.ok(!g.drain().some(e=>e.kind==='out'||e.kind==='storm'))
+  assert.ok(captureRoyale(g))
+  g.hero.fired++
+  g.hit(g.hero,g.actors[1],180,'body')
   assert.equal(g.phase,'end')
-  assert.equal(g.placement,2)
-  assert.equal(g.alive,1)
-  assert.ok(last.alive)
+  assert.equal(g.placement,1)
 })
 
-test('A live 100-player save restores the exact simulation and rejects invalid actors, item counts and paths',()=>{
+test('A live 200-player save restores the exact simulation and rejects invalid actors, item counts and paths',()=>{
   const game=match(741)
   game.auto=true
   step(game,1502)
   const snapshot=captureRoyale(game)
   assert.ok(validRoyale(snapshot))
   const text=JSON.stringify(snapshot)
-  assert.ok(text.length<230000)
+  assert.ok(text.length<310000)
   const copy=restoreRoyale(JSON.parse(text))
   assert.deepEqual(copy,game)
   step(copy,752);step(game,752)
@@ -283,7 +277,7 @@ test('A live 100-player save restores the exact simulation and rejects invalid a
     m=>m.actors[36].hp=200,m=>m.actors[77].position.x=990,m=>m.alive++,
     m=>m.actors[66].bot.focus=66,m=>m.actors[14].ammo[0][1]=-1,m=>m.actors[33].bot.post=254,
     m=>m.actors[18].name='<script>',m=>m.options.arena='campus',
-    m=>m.events.push({kind:'spawn',id:100,t:0}),m=>m.mode='relay',
+    m=>m.events.push({kind:'spawn',id:200,t:0}),m=>m.mode='relay',
     m=>m.loot[0].x=900,m=>m.loot=Array(270).fill(m.loot[0]),
     m=>m.startingSeed=-1,m=>m.remaining=1
   ]){
@@ -293,11 +287,11 @@ test('A live 100-player save restores the exact simulation and rejects invalid a
   }
 })
 
-test('A complete automated royale has 99 unique eliminations and a single survivor',()=>{
+test('A complete automated royale has 199 unique eliminations and a single survivor',()=>{
   const g=match(71253)
   g.auto=true
   const dead=new Set()
-  for(let n=0;n<120*rules.royale.time&&g.phase!=='end';n++){
+  for(let n=0;n<120*5400&&g.phase!=='end';n++){
     g.step()
     for(const e of g.drain()){
       if(e.kind!=='kill'&&e.kind!=='out')continue
@@ -308,7 +302,7 @@ test('A complete automated royale has 99 unique eliminations and a single surviv
   }
   assert.equal(g.phase,'end')
   assert.equal(g.alive,1)
-  assert.equal(dead.size,99)
-  assert.ok(g.placement>=1&&g.placement<=100)
+  assert.equal(dead.size,199)
+  assert.ok(g.placement>=1&&g.placement<=200)
   assert.ok(g.actors.every(a=>dead.has(a.id)!==a.alive))
 })
