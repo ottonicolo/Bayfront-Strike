@@ -7,10 +7,10 @@ from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[2]
-TITLE = 'Bayfront Strike'
-BUNDLE = 'io.github.ottonicolo.bayfront-strike'
-EXECUTABLE = 'BayfrontStrike'
-OFFICIAL = 'https://ottonicolo.github.io/Bayfront-Strike/'
+TITLE = 'PolyU Battleground'
+BUNDLE = 'io.github.ottonicolo.polyu-battleground'
+EXECUTABLE = 'PolyUBattleground'
+OFFICIAL = 'https://ottonicolo.github.io/PolyU-Battleground/'
 MINIMUM = '12.0'
 ARCHS = ('arm64', 'x86_64')
 
@@ -20,7 +20,7 @@ def run(*command):
 
 
 def make_icon(tmp, resources):
-    icons = tmp / 'Bayfront.iconset'
+    icons = tmp / 'PolyU.iconset'
     icons.mkdir()
     run('node', '-e', """
 const sharp=require('sharp')
@@ -34,7 +34,7 @@ for(const n of [16,32,128,256,512]){
 }
 Promise.all(jobs).catch(error=>{console.error(error);process.exitCode=1})
 """, icons)
-    run('iconutil', '-c', 'icns', icons, '-o', resources / 'Bayfront.icns')
+    run('iconutil', '-c', 'icns', icons, '-o', resources / 'PolyU.icns')
 
 
 def build(tmp):
@@ -48,7 +48,7 @@ def build(tmp):
     version = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))['version']
     info = dict(CFBundleName=TITLE, CFBundleDisplayName=TITLE, CFBundleIdentifier=BUNDLE,
                 CFBundleExecutable=EXECUTABLE, CFBundleInfoDictionaryVersion='6.0',
-                CFBundleIconFile='Bayfront.icns', CFBundlePackageType='APPL',
+                CFBundleIconFile='PolyU.icns', CFBundlePackageType='APPL',
                 CFBundleVersion=version, CFBundleShortVersionString=version,
                 CFBundleDevelopmentRegion='en', LSMinimumSystemVersion=MINIMUM,
                 LSApplicationCategoryType='public.app-category.games', LSUIElement=True)
@@ -103,7 +103,7 @@ def main():
         verify(app)
         local = tmp / 'release' / TITLE / 'Start.html'
         local.parent.mkdir(parents=True)
-        local.write_text('<!doctype html><title>Bayfront Strike</title>', encoding='utf-8')
+        local.write_text('<!doctype html><title>PolyU Battleground</title>', encoding='utf-8')
         verify(app)
         old = tmp / 'previous.app'
         if target.exists():

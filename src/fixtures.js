@@ -1,3 +1,4 @@
+import {emblemPath} from './gate.js'
 import {lettering,signGroup} from './lettering.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -300,32 +301,75 @@ function flagTexture(index){
   c.width=1536;c.height=1024
   const ctx=c.getContext('2d')
   ctx.scale(1.6,1.6)
-  const dark='#142431',mint='#65f9d2',hot='#ff663c'
-  ctx.fillStyle=[dark,hot,mint][index]
+  ctx.fillStyle=index===2?'#f8f7f3':index===0?'#e32629':'#db1d2c'
   ctx.fillRect(0,0,960,640)
-  ctx.fillStyle=[mint,'#fefff9',dark][index]
-  ctx.textAlign='center'
-  ctx.font='italic 950 142px Arial, sans-serif'
-  ctx.fillText(['STRIKE','EMBER','TIDAL'][index],480,403,790)
-  for(let i=0;i<3;i++){
+  function star(x,y,r,a){
     ctx.beginPath()
-    ctx.moveTo(276+i*110,222)
-    ctx.lineTo(382+i*110,102)
-    ctx.lineTo(456+i*110,102)
-    ctx.lineTo(350+i*110,222)
-    ctx.closePath()
-    ctx.fill()
+    for(let j=0;j<10;j++){
+      const b=a+j*Math.PI/5
+      const radius=r*(j%2?.382:1)
+      ctx.lineTo(x+Math.sin(b)*radius,y-Math.cos(b)*radius)
+    }
+    ctx.closePath();ctx.fill()
   }
-  ctx.fillRect(147,460,664,9)
-  ctx.font='700 53px Arial, sans-serif'
-  ctx.fillText('B A Y F R O N T',480,562)
+  if(index===0){
+    ctx.fillStyle='#ffda36'
+    star(160,160,96,0)
+    for(const [x,y] of [[10,2],[12,4],[12,7],[10,9]])star(x*32,y*32,32,Math.atan2(5-x,y-5))
+  }else if(index===1){
+    ctx.translate(480,320)
+    for(let i=0;i<5;i++){
+      ctx.rotate(tau/5)
+      ctx.fillStyle='#fff'
+      ctx.beginPath();ctx.moveTo(0,0)
+      ctx.bezierCurveTo(-89,-61,-49,-194,65,-186)
+      ctx.bezierCurveTo(18,-157,77,-83,7,-68)
+      ctx.bezierCurveTo(-8,-58,-17,-42,0,0);ctx.fill()
+      ctx.fillStyle=ctx.strokeStyle='#db1d2c'
+      star(-9,-106,20,.26)
+      ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-34,-51,-15,-78);ctx.stroke()
+    }
+  }else{
+    ctx.save()
+    ctx.translate(480,320)
+    ctx.fillStyle='#9a1641'
+    ctx.save()
+    ctx.scale(348,-348)
+    for(let j=0;j<4;j++){
+      ctx.beginPath()
+      emblemPath(ctx)
+      ctx.fill()
+      ctx.rotate(Math.PI/2)
+    }
+    ctx.restore()
+    ctx.fillStyle='#86898b'
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    function arc(text,font,radius,span,flip){
+      ctx.font=font
+      const steps=[...text].map(c=>ctx.measureText(c).width+2.5)
+      const unit=span/steps.reduce((a,b)=>a+b,0)
+      let a=-span/2
+      for(let j=0;j<steps.length;j++){
+        const half=steps[j]*unit*.5
+        ctx.save()
+        ctx.rotate((a+half)*flip)
+        ctx.fillText(text[j],0,-radius*flip)
+        ctx.restore()
+        a+=2*half
+      }
+    }
+    arc('THE HONG KONG POLYTECHNIC UNIVERSITY','600 23px Arial, sans-serif',218,3.18,1)
+    arc('香港理工大學','600 32px sans-serif',214,1.31,-1)
+    ctx.restore()
+  }
   ctx.fillStyle='rgba(247,244,232,.96)'
   ctx.fillRect(0,0,12,640)
   ctx.strokeStyle='rgba(46,25,18,.27)'
   ctx.lineWidth=.82
   ctx.strokeRect(13,5,941,630)
   ctx.strokeRect(15,7,937,626)
-  const t=new T.CanvasTexture(c);t.name=['Strike','Ember','Tidal'][index];t.colorSpace=T.SRGBColorSpace
+  const t=new T.CanvasTexture(c);t.name=['National flag','Regional flag','University colours'][index];t.colorSpace=T.SRGBColorSpace
   t.anisotropy=8
   return t
 }

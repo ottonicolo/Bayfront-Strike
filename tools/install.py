@@ -6,7 +6,7 @@ import tempfile
 from zipfile import ZipFile
 from distribution import ARCHIVE,CHECKSUMS,checksum,digest,replace_files,stage_pair
 
-TITLE='Bayfront Strike'
+TITLE='PolyU Battleground'
 HOME=Path(__file__).resolve().parents[1]
 
 def entry(target):
@@ -22,7 +22,7 @@ def install(archive,dest):
     game=area/TITLE
     record=area/'.installation.json'
     starts=[dest/'Start.html',dest/'开始.html']
-    html=entry('release/Bayfront%20Strike/Start.html')
+    html=entry('release/PolyU%20Battleground/Start.html')
     for page in starts:
         if page.is_symlink() or page.exists() and page.read_bytes()!=html:raise FileExistsError(page)
     if game.is_symlink() or record.is_symlink():raise ValueError('Unexpected link in output')
@@ -72,7 +72,7 @@ def install(archive,dest):
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
-    ap.add_argument('archive',type=Path,nargs='?',default=HOME/'target/archive/Bayfront-Strike.zip')
+    ap.add_argument('archive',type=Path,nargs='?',default=HOME/'target/archive/PolyU-Battleground.zip')
     ap.add_argument('--destination',type=Path,default=HOME)
     args=ap.parse_args()
     install(args.archive.resolve(),args.destination.resolve())

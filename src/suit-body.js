@@ -1,11 +1,11 @@
+import {fieldBody} from './suit-field.js'
 import {SuitPart,cloth,fold,panel,weave,patch,strap,shade,rubber,pip,skin,carbon,nickel,steel,reflector,amber,white,clay,pale,pine,tone,thread,zipper} from './suit-geometry.js'
 
 const signs=[-1,1],safety=tone(0xe57731,4),warm=tone(0xcabca1,4),hose=tone(0x272a2d,2)
-function armor(q,k){
-  const thick=k===3
-  const w=thick?367:316,h=thick?309:251,z=thick?-127:-119
-  q.pouch(thick?carbon:strap,0,49,z,w,h,86)
-  q.pouch(thick?panel:fold,0,61,z-26,w-26,h-25,55)
+function armor(q){
+  const w=367,h=309,z=-127
+  q.pouch(carbon,0,49,z,w,h,86)
+  q.pouch(panel,0,61,z-26,w-26,h-25,55)
   for(const s of signs){
     q.strap(weave,[[146*s,-15,z-31],[144*s,133,z-35],[138*s,194,-84],[128*s,202,81]],52)
     if(q.detail){
@@ -35,30 +35,15 @@ function armor(q,k){
       q.block(weave,0,y,z-58,256,18,8)
       for(let i=-3;i<=3;i++)q.block(shade,i*35,y,z-63,5,18,2)
     }
-    if(thick){
-      for(let i=0;i<4;i++){
-        const u=253-i*19,v=55-i*45
-        q.loft(i%2?weave:panel,[[v-26,u-19,31,z-74],[v-19,u,57,z-83],[v+9,u+18,62,z-85],[v+21,u-28,46,z-69]],q.tiny,.443,(p,t,j,x)=>{p.y-=10*Math.abs(x)})
-        q.block(i===1?pip:nickel,0,v+3,z-117,u*.62,4,5)
-        if(q.high)for(const s of signs)q.block(steel,s*(u*.5-17),v-11,z-109,8,8,6)
-      }
-      for(const s of signs){
-        q.pouch(weave,s*144,-32,z-61,43,169,58)
-        q.block(pip,s*145,-39,z-92,11,103,5)
-      }
-    }else for(const j of [-1,0,1]){
-      const u=j*88,front=z-77+6*j*j
-      q.pouch(j===0?weave:fold,u,-13,front,82,141,66)
-      q.block(strap,u,21,front-34,80,45,12)
-      q.block(weave,u,-33,front-34,18,60,9)
-      q.block(carbon,u,1,front-43,36,23,12)
-      if(q.high){
-        q.block(nickel,u,3,front-51,29,6,3)
-        for(const s of signs)q.stitch(thread,[[u+s*33,-61,front-34],[u+s*33,18,front-34]])
-        q.stitch(thread,[[u-32,35,front-41],[u+32,35,front-41]])
-        q.block(steel,u,-59,front-42,17,9,4)
-        q.pipe(shade,[[u-36,30,front-38],[u-36,-65,front-31],[u-29,-74,front-32],[u+29,-74,front-32],[u+36,-65,front-31],[u+36,30,front-38]],1.44,5)
-      }
+    for(let i=0;i<4;i++){
+      const u=253-i*19,v=55-i*45
+      q.loft(i%2?weave:panel,[[v-26,u-19,31,z-74],[v-19,u,57,z-83],[v+9,u+18,62,z-85],[v+21,u-28,46,z-69]],q.tiny,.443,(p,t,j,x)=>{p.y-=10*Math.abs(x)})
+      q.block(i===1?pip:nickel,0,v+3,z-117,u*.62,4,5)
+      if(q.high)for(const s of signs)q.block(steel,s*(u*.5-17),v-11,z-109,8,8,6)
+    }
+    for(const s of signs){
+      q.pouch(weave,s*144,-32,z-61,43,169,58)
+      q.block(pip,s*145,-39,z-92,11,103,5)
     }
   }
 }
@@ -171,8 +156,9 @@ function flight(q,dive){
   }
 }
 
-export function makeBody(quality,k){
+export function makeBody(quality,k=0){
   const q=new SuitPart(quality)
+  if(k===0)return fieldBody(q)
   q.loft(skin,[[147,186,146,3],[238,142,128,-12],[334,132,132,-6],[385,124,115,8]],q.tiny,.917)
   const fit=k===7,fill=k===4
   const rows=[[-213,368,229,4,0,.68],[-186,362,235,-2,0,.766],[-128,346,229,6],[-102,347,241,2],[-36,378,265,-2],[51,415,288,-5],[126,426,272,5],[173,441,228,2],[208,428,196,0],[232,319,176,7],[252,162,142,7]]
@@ -207,7 +193,7 @@ export function makeBody(quality,k){
       q.block(patch,149*s,214,-105,43,19,31,-32,8*s)
     }
   }
-  if(k===0||k===3)armor(q,k)
+  if(k===3)armor(q)
   if(k===1)lifeline(q)
   if(k===2||k===6)patrol(q,k)
   if(k===4)expedition(q)

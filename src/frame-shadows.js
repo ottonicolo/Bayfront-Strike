@@ -34,7 +34,7 @@ function directions(){
 
 function outline(source,basis,parts,hulls){
   const {position:p,travel}=source.geometry.attributes
-  const index=source.geometry.index.array,gun=travel.array.some(Boolean)
+  const index=source.geometry.index.array,gun=travel?.array.some(Boolean)??false
   const lists=new Map()
   for(let i=0;i<index.length;i+=3){
     const a=index[i],b=index[i+1],c=index[i+2]
@@ -58,7 +58,7 @@ function outline(source,basis,parts,hulls){
       }
       hulls.push(p.getX(at),p.getY(at),p.getZ(at),1)
     }
-    parts.push({source,row:parts.length,moving:travel.getZ(id),dy:travel.getX(id),dz:travel.getY(id)})
+    parts.push({source,row:parts.length,moving:travel?.getZ(id)??0,dy:travel?.getX(id)??0,dz:travel?.getY(id)??0})
   }
 }
 
@@ -122,7 +122,7 @@ const castFragment=`
 const receive=`
   #include <lights_fragment_end>
   if(framePower>0.&&all(greaterThan(frameCoord,vec3(0.)))&&all(lessThan(frameCoord,vec3(1.)))){
-    vec3 uvh=frameCoord-vec3(0.,0.,.0014);
+    vec3 uvh=frameCoord-vec3(0.,0.,.00035);
     vec3 ox=vec3(framePixel.x,0.,0.);
     vec3 oy=vec3(0.,framePixel.y,0.);
     float light=texture(frameDepth,uvh+ox)+texture(frameDepth,uvh-ox)
@@ -141,7 +141,14 @@ function install(material,uniforms){
     const varying='varying vec3 frameCoord;\n'
     shader.vertexShader='uniform mat4 frameProject;\n'+varying+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
-      frameCoord=(frameProject*modelMatrix*vec4(transformed,1.)).xyz;`)
+      vec4 framePosition=vec4(transformed,1.);
+      #ifdef USE_BATCHING
+        framePosition=batchingMatrix*framePosition;
+      #endif
+      #ifdef USE_INSTANCING
+        framePosition=instanceMatrix*framePosition;
+      #endif
+      frameCoord=(frameProject*modelMatrix*framePosition).xyz;`)
     shader.fragmentShader='uniform highp sampler2DShadow frameDepth; uniform vec2 framePixel; uniform float framePower;\n'+varying+
       shader.fragmentShader.replace('#include <lights_fragment_end>',receive)
   }
@@ -172,19 +179,33 @@ export function createFrameShadows(renderer,scene,fields,bodies,compact=false){
     frameProject:{value:surface},framePower:{value:0}
   }
   const receiving=new Set()
+  const names=new Set([
+    'University Square · lawn','University Square · grass blades','University Square · two granite steps',
+    'Stair flights','Eastern wings · limestone/solid','CDEF Court · paving/solid','CDEF Court · brick/solid',
+    'J west / walkway','Li Ka Shing Tower · podium hall · finish/solid','Shaw / arcade paving'
+  ])
   function collect(o){
     if(!o.isMesh||!o.receiveShadow)return
-    if(o.name==='Arena · structure'||o.name==='Arena · deck'||o.name==='University Square · lawn'||
-      o.name==='University Square · grass blades')receiving.add(o.material)
+    const name=o.name||o.parent?.name||''
+    if(!names.has(name)&&!/^B(?:3655618355|3659318508|3662618344)/.test(name))return
+    for(const material of [o.material].flat()){
+      if(material.isMeshStandardMaterial||material.isMeshLambertMaterial||material.isMeshPhongMaterial)receiving.add(material)
+    }
   }
   scene.traverse(collect)
   for(const field of Object.values(fields))field.group.traverse(collect)
   const restore=Array.from(receiving,m=>install(m,uniforms))
+  function attach(group){
+    const material=group.getObjectByName('Roof · decks')?.material
+    if(!material||receiving.has(material))return
+    receiving.add(material)
+    restore.push(install(material,uniforms))
+  }
   const shadows=new T.Scene(),camera=new T.Camera(),body=silhouette(bodies,cast)
   shadows.add(body.proxy)
   const inverse=new T.Matrix4(),dir=new T.Vector3(),target=new T.Vector3()
   let ready=false,disposed=false
-  function update(active,layout,quality){
+  function update(active,layout,quality,observer,climate){
     const enabled=quality!=='performance'&&bodies.group.visible
     uniforms.framePower.value=0
     if(disposed||!enabled&&ready)return
@@ -192,8 +213,12 @@ export function createFrameShadows(renderer,scene,fields,bodies,compact=false){
     inverse.copy(active.group.matrixWorld).invert()
     sun.getWorldPosition(dir).sub(sun.target.getWorldPosition(target)).transformDirection(inverse)
     if(dir.y<.08)return
-    const u=.5/(layout.width+2.8),v=.5/(layout.depth+2.8)
-    cast.set(u,-dir.x*u/dir.y,0,.5,0,-dir.z*v/dir.y,v,.5,0,-.08,0,.96,0,0,0,1)
+    const u=.5/(Math.min(42,layout.width)+2.8),v=.5/(Math.min(58,layout.depth)+2.8)
+    const focus=layout.id==='campus'?observer:null
+    const reference=observer?.y??12
+    const x=(focus?.x??0)-dir.x*reference/dir.y,z=(focus?.z??0)-dir.z*reference/dir.y
+    const offsetX=.5-Math.round(x*u*width)/width,offsetZ=.5-Math.round(z*v*height)/height
+    cast.set(u,-dir.x*u/dir.y,0,offsetX,0,-dir.z*v/dir.y,v,offsetZ,0,-.008,0,.96,0,0,0,1)
     surface.multiplyMatrices(cast,inverse)
     bodies.group.updateMatrix()
     cast.multiply(bodies.group.matrix)
@@ -207,7 +232,8 @@ export function createFrameShadows(renderer,scene,fields,bodies,compact=false){
       renderer.clear(false,true,false)
       renderer.render(shadows,camera)
       ready=true
-      uniforms.framePower.value=enabled&&count?1:0
+      const power=climate?1-.43*climate.x-.27*climate.y-.19*climate.w:1
+      uniforms.framePower.value=enabled&&count?power:0
     }finally{
       renderer.autoClear=clear
       renderer.setRenderTarget(previous,face,mip)
@@ -220,5 +246,5 @@ export function createFrameShadows(renderer,scene,fields,bodies,compact=false){
     body.dispose()
     buffer.dispose()
   }
-  return {enabled:true,update,dispose}
+  return {enabled:true,update,attach,dispose}
 }

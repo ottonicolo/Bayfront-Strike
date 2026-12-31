@@ -2,11 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {arenas,getArena,radius,slabTime} from '../src/arena.js'
-import {createGame,duration,rules} from '../src/battle.js'
+import {createGame,duration,rules,modes} from '../src/battle.js'
 import {body,chamber,damage,equip,eye,gear,loadout,look,reload,service,trace} from '../src/ordnance.js'
 import {visible} from '../src/squad.js'
+import {eliminateRoyale} from '../src/royale.js'
+import {skipDrop} from '../src/drop.js'
 
-const match=(mode='relay',options={})=>createGame({mode,...options},174)
+const match=(mode='coop',options={})=>{
+  const game=createGame({mode,...options},174)
+  if(game.drop)skipDrop(game)
+  return game
+}
 const dt=1/120
 const step=(game,n,input={})=>{for(let j=0;j<n;j++)game.step(input)}
 const events=(game,kind)=>game.drain().filter(e=>e.kind===kind)
@@ -41,16 +47,18 @@ test('every spawn reaches either objective with enough clearance for the actor',
 
 test('crowd separation at a cover seam cannot trap or teleport a teammate',()=>{
   for(const [arena,x,z,u,v] of [
-    ['highrise',-6.028,16.525,-6.03,16.525],
-    ['canopy',-.13815,-19.25423,-.14,-19.255]
+    ['highrise',37.68,-27.25,37.682,-27.25],
+    ['canopy',-22.75,-10.32,-22.75,-10.322]
   ]){
-    const g=match('clash',{arena})
+    const g=match('coop',{arena})
     const pair=g.actors.slice(0,2)
-    pair[0].position.set(x,0,z)
-    pair[1].position.set(u,0,v)
+    pair[0].position.set(x,g.arena.elevation(x,z),z)
+    pair[1].position.set(u,g.arena.elevation(u,v),v)
+    assert.ok(pair.every(a=>g.arena.walkable(a.position.x,a.position.z)))
     for(const a of pair)g.arena.resolve(a.position)
     const before=pair.map(a=>a.position.clone())
     g.avoid()
+    assert.ok(pair[0].position.distanceTo(pair[1].position)>.05)
     for(const [i,{position:p}] of pair.entries()){
       assert.ok(g.arena.safe(p.x,p.z,radius-.0001),p.toArray().join(','))
       assert.ok(g.arena.nearest(p.x,p.z)>=0)
@@ -59,37 +67,47 @@ test('crowd separation at a cover seam cannot trap or teleport a teammate',()=>{
   }
 })
 
-test('bots can path back from both outer Highrise ledges',()=>{
-  const arena=getArena('highrise')
-  for(const sign of [-1,1]){
-    const p=new Vector3(sign*20.64,2.32,sign*4.72)
-    arena.resolve(p)
-    const goal=arena.markers[0]
-    assert.equal(arena.path(p.x,p.z,goal).at(-1),goal)
+test('Bots on both landings of the central staircase can reach either objective',()=>{
+  const arena=getArena('highrise'),z=-34.75
+  const upper=-26.25,lower=-21.25
+  assert.ok(arena.elevation(upper,z)-arena.elevation(lower,z)>2)
+  for(const x of [upper,lower]){
+    assert.ok(arena.safe(x,z))
+    for(const goal of arena.markers)assert.equal(arena.path(x,z,goal).at(-1),goal)
   }
 })
 
-test('rays parallel to a slab and the vertical ramp probes respect solid boundaries',()=>{
+test('Parallel rays, tread heights and overhead clearance respect the campus geometry',()=>{
   const box={x0:-1,x1:1,y0:0,y1:2,z0:-1,z1:1}
   assert.equal(slabTime(0,1,3,0,0,-1,box),2)
   assert.equal(slabTime(1.01,1,3,0,0,-1,box),Infinity)
   assert.equal(slabTime(0,1,3,0,0,1,box),Infinity)
   assert.equal(slabTime(0,1,0,1,0,0,box),0)
   const arena=getArena('highrise')
-  for(const bank of arena.ridges)for(const end of [-1,1]){
-    const x=bank.x,z=end*(bank.d-bank.ramp)/2
-    near(arena.elevation(x,z),bank.h/2)
-    near(arena.wallDistance(new Vector3(x,8,z),new Vector3(0,-1,0)),8-bank.h/2)
+  let previous=Infinity
+  for(let j=0;j<=10;j++){
+    const x=-26.25+j*.5,z=-34.75,h=arena.elevation(x,z)
+    assert.ok(h>0&&h<previous)
+    if(j)assert.ok(previous-h<=.43)
+    near(arena.wallDistance(new Vector3(x,h+1.5,z),new Vector3(0,-1,0)),1.5)
+    previous=h
   }
+  const covered=getArena('switchyard'),x=18.25,z=-13.75
+  const ceiling=covered.ceiling[covered.indexOf(x,z)]*.01
+  const eyeLevel=covered.elevation(x,z)+1.6
+  assert.ok(ceiling>eyeLevel)
+  near(covered.wallDistance(new Vector3(x,eyeLevel,z),new Vector3(0,1,0)),ceiling-eyeLevel)
 })
 
-test('trace chooses the first live enemy, handles crouch and respects a tower',()=>{
+test('Visibility selects the nearest live opponent, handles crouch and stops at a campus wall',()=>{
   const arena=getArena('canopy')
-  const [hero,ally,dead,close,far]=[0,1,5,6,7].map(i=>body(i,i<5?0:1,''))
+  const [hero,ally,dead,close,far]=[0,1,5,6,7].map(i=>body(i,i<4?0:1,''))
   const actors=[far,dead,ally,hero,close]
-  for(const [i,a] of [hero,ally,dead,close,far].entries())a.position.set(0,0,26-i*.9)
+  const x=-27.75,z=-36.75,y=arena.elevation(x,z)
+  assert.ok(arena.clear(x,z,x,z-4))
+  for(const [i,a] of [hero,ally,dead,close,far].entries())a.position.set(x,y,z-i*.9)
   dead.alive=false
-  const fire=y=>trace(arena,actors,hero,new Vector3(0,y,26),look(0,0))
+  const fire=h=>trace(arena,actors,hero,new Vector3(x,y+h,z),look(0,0))
   for(const [height,part] of [[eye(close),'head'],[1,'body'],[.25,'legs']]){
     const hit=fire(height)
     assert.equal(hit.target,close)
@@ -98,12 +116,16 @@ test('trace chooses the first live enemy, handles crouch and respects a tower',(
   close.crouch=1
   assert.equal(fire(eye(hero)).target,far)
   assert.equal(fire(eye(close)).part,'head')
-  hero.position.set(0,0,3);close.position.set(0,0,-3)
+  close.crouch=0
+  for(const [a,v] of [[hero,-9.25],[close,-13.25]]){
+    assert.ok(arena.safe(-22.75,v))
+    a.position.set(-22.75,arena.elevation(-22.75,v),v)
+  }
   const from=hero.position.clone();from.y+=eye(hero)
   const obstruction=trace(arena,[hero,close],hero,from,look(0,0))
   assert.ok(obstruction.solid)
   assert.equal(obstruction.target,null)
-  assert.ok(obstruction.distance<3)
+  near(obstruction.distance,1.25)
   assert.equal(visible(arena,hero,close),false)
 })
 
@@ -156,9 +178,10 @@ test('prepare allows fair trades, freezes movement and locks the shop on ready',
   assert.equal(g.value(),budget)
 })
 
-test('automatic and semi-automatic triggers, empty magazines and range ammo differ',()=>{
+test('Automatic fire, deliberate taps and empty magazines respect finite reserves',()=>{
   for(const key of ['rifle','smg','marksman','pistol']){
-    const g=match('range'),a=g.hero
+    const g=match('campaign',{weapon:key==='pistol'?'rifle':key}),a=g.hero
+    g.ready()
     if(a.weapon!==key)assert.ok(g.select(key))
     step(g,60)
     const [mag,reserve]=chamber(a)
@@ -171,7 +194,7 @@ test('automatic and semi-automatic triggers, empty magazines and range ammo diff
     assert.equal(a.fired,prior+1)
     chamber(a)[0]=0
     step(g,Math.ceil((gear[key].reload+.6)/dt))
-    assert.deepEqual(chamber(a),[mag,reserve])
+    assert.deepEqual(chamber(a),[mag,reserve-mag])
     chamber(a)[0]=chamber(a)[1]=0
     g.drain()
     g.step({fire:true})
@@ -181,10 +204,11 @@ test('automatic and semi-automatic triggers, empty magazines and range ammo diff
 })
 
 test('A held trigger fires once after drawing a semi-automatic while a released tap stays cancelled',()=>{
-  for(const mode of ['relay','clash','range','royale']){
+  for(const mode of modes){
     for(const held of [true,false]){
       const g=match(mode),a=g.hero
-      if(mode==='relay')g.ready()
+      for(const actor of g.actors.slice(1))g.remotes.set(actor.id,{input:{},held:false})
+      g.ready()
       assert.ok(g.select('pistol'))
       step(g,8,{fire:true})
       assert.equal(a.fired,0)
@@ -236,7 +260,8 @@ test('a live link survives elimination of attackers and can only be cut at its s
   assert.deepEqual(g.score,[0,1])
   step(g,Math.ceil(g.remaining/dt)+1)
   assert.equal(g.phase,'prepare')
-  assert.equal(g.attack,b.team)
+  assert.equal(g.attack,0)
+  assert.equal(g.chapter,0)
   assert.equal(g.linked,-1)
   assert.ok(g.actors.every(a=>a.alive&&!a.progress&&a.hp===100))
 })
@@ -260,56 +285,86 @@ test('relay timeout awards the correct side and ends exactly once at the goal',(
   }
 })
 
-test('Clash overtime stops at the first lead and grants each assist only once',()=>{
-  const g=match('clash'),a=g.hero,b=g.actors[5],ally=g.actors[1]
-  g.remaining=dt/2
-  g.step()
-  assert.ok(g.overtime)
-  assert.equal(g.phase,'live')
+test('Cooperative combat counts assists once and ignores friendly fire',()=>{
+  const g=match(),a=g.hero,b=g.actors[5],ally=g.actors[1]
+  g.ready()
   g.hit(a,ally,200,'head')
   assert.equal(ally.hp,100)
   g.hit(ally,b,22,'body')
   g.hit(a,b,200,'head')
   g.hit(a,b,200,'head')
-  assert.equal(g.phase,'end')
-  assert.deepEqual(g.score,[1,0])
+  assert.equal(g.phase,'live')
   assert.equal(ally.assists,1)
   assert.equal(a.kills,1)
   assert.equal(a.heads,1)
   assert.equal(events(g,'kill').length,1)
+  assert.equal(g.fire(b),false)
+  assert.equal(g.reload(b),false)
+  for(const enemy of g.actors.filter(a=>a.team===1&&a.alive))g.hit(a,enemy,200,'body')
+  assert.equal(g.phase,'between')
+  assert.deepEqual(g.score,[1,0])
+  step(g,Math.ceil(g.remaining/dt)+1)
+  assert.equal(g.chapter,0)
+  assert.equal(g.attack,0)
+  assert.equal(g.actors.length,8)
+  assert.ok(b.alive&&b.attackers.every(d=>d===0))
+  assert.equal(ally.assists,1)
+  for(let round=2;round<=12;round++){
+    g.ready()
+    g.finish(round%2,'eliminated')
+    step(g,Math.ceil(g.remaining/dt))
+    assert.equal(g.round,round+1)
+    assert.equal(g.chapter,Math.floor((round%12)/4))
+    assert.equal(g.actors.length,round<4||round===12?8:9)
+    assert.equal(g.attack,Number(round===12))
+    assert.equal(ally.assists,1)
+  }
 })
 
-test('Clash respawn resets damage history and firing ends spawn protection',()=>{
-  const g=match('clash'),a=g.hero,b=g.actors[5]
-  g.hit(b,a,200,'body')
-  assert.equal(g.fire(a),false)
-  assert.equal(g.select('smg'),false)
-  assert.equal(g.reload(),false)
-  step(g,Math.ceil(a.respawn/dt)+1)
-  assert.ok(a.alive&&a.grace>0&&a.attackers.every(d=>d===0))
-  g.hit(b,a,200,'head')
-  assert.equal(a.hp,100)
-  assert.ok(g.fire(a))
-  assert.equal(a.grace,0)
-  g.hit(b,a,200,'head')
-  assert.equal(a.deaths,2)
+test('Opening fire cancels royale protection and teammates remain immune',()=>{
+  for(const mode of ['royale','squad']){
+    const g=match(mode),a=g.hero,b=g.actors[5]
+    assert.ok(a.grace>0)
+    g.hit(b,a,200,'body')
+    assert.equal(a.hp,100)
+    assert.ok(g.fire(a))
+    assert.equal(a.grace,0)
+    if(mode==='squad')g.hit(g.actors[1],a,200,'head')
+    assert.equal(a.hp,100)
+    g.hit(b,a,200,'head')
+    assert.equal(a.deaths,1)
+    assert.equal(g.fire(a),false)
+    assert.equal(g.select('smg'),false)
+    assert.equal(g.reload(),false)
+    assert.equal(g.phase,mode==='squad'?'live':'end')
+    assert.equal(g.placement,mode==='squad'?0:100)
+    if(mode==='squad'){
+      step(g,130)
+      assert.ok(!a.alive&&g.view.alive&&g.view.team===0)
+    }
+  }
 })
 
-test('range freezes all actors at the exact timer boundary',()=>{
-  const g=match('range')
-  step(g,Math.round(rules.range.time/dt)-1)
-  assert.equal(g.phase,'live')
-  g.step({fire:true})
-  assert.equal(g.phase,'end')
-  near(g.time,rules.range.time)
-  assert.equal(events(g,'result').length,1)
+test('Campaign timeout is evaluated before movement and freezes the final result',()=>{
+  const g=match('campaign')
+  g.ready()
+  g.score[1]=rules.relay.goal-1
+  g.remaining=dt
   const before=g.actors.map(a=>a.position.clone())
+  g.step({fire:true,x:1})
+  assert.equal(g.phase,'end')
+  assert.equal(g.winner,1)
+  assert.equal(g.hero.fired,0)
+  assert.equal(events(g,'result').length,1)
+  const ticks=g.ticks
   step(g,60,{fire:true,jump:true})
+  assert.equal(g.ticks,ticks)
   assert.ok(g.actors.every((a,i)=>a.position.equals(before[i])))
 })
 
 test('diagonal input is normalized, crouch bars sprint and an airborne jump cannot stack',()=>{
-  const g=match('range'),a=g.hero,b=body(100,0,'')
+  const g=match('campaign'),a=g.hero,b=body(100,0,'')
+  g.ready()
   g.control(a,dt,{x:1,z:-1,boost:true})
   g.control(b,dt,{z:-1,boost:true})
   near(Math.hypot(a.moveX,a.moveZ),Math.hypot(b.moveX,b.moveZ))
@@ -337,7 +392,7 @@ test('relay spectating skips eliminated allies and the next round restores the p
     assert.ok(g.view.alive&&g.view.team===a.team)
     seen.add(g.view.id)
   }
-  assert.equal(seen.size,4)
+  assert.equal(seen.size,3)
   g.hit(foe,g.view,200,'body')
   g.spectate()
   assert.ok(g.view.alive)
@@ -349,46 +404,63 @@ test('relay spectating skips eliminated allies and the next round restores the p
   assert.ok(a.alive)
 })
 
-test('a final Clash kill ends the game before respawns or later input',()=>{
-  const g=match('clash')
-  g.score[0]=rules.clash.goal-1
-  g.hit(g.hero,g.actors[5],200,'body')
-  step(g,400,{fire:true})
-  assert.equal(g.phase,'end')
-  assert.equal(g.winner,0)
-  assert.equal(g.score[0],rules.clash.goal)
-  assert.equal(g.hero.fired,0)
-  assert.equal(events(g,'spawn').length,0)
-})
-test('high platforms allow stepping off and leaping across the entire exposed edge',()=>{
-  for(const side of [-1,1])for(const jump of [true,false])for(const z of [0,9*side,-16*side]){
-    const game=match('range',{arena:'highrise'}),hero=game.hero
-    const height=game.arena.elevation(16.1*side,z)
-    assert.ok(height>1)
-    hero.position.set(16.1*side,height,z)
-    hero.yaw=0
-    let highest=height
-    for(let i=0;i<115;i++){
-      const x=hero.position.x
-      game.step({x:-side,jump:jump&&i===5})
-      highest=Math.max(highest,hero.position.y)
-      assert.ok(Math.abs(x-hero.position.x)<.065)
-    }
-    assert.ok(hero.position.x*side<14.5)
-    const landing=jump&&z===0?game.arena.blocks.find(b=>b.style==='bulk'&&b.x*side>10&&Math.abs(b.z)<1).y1:0
-    assert.equal(hero.position.y,landing)
-    assert.equal(hero.grounded,true)
-    assert.equal(highest>height+.5,jump)
+test('The last rival team ends the match before any further input',()=>{
+  for(const mode of ['royale','squad']){
+    const g=match(mode)
+    for(const opponent of g.actors.slice(g.squadSize+1))eliminateRoyale(g,opponent)
+    assert.equal(g.teams,2)
+    assert.equal(g.phase,'live')
+    const rival=g.actors[g.squadSize]
+    rival.grace=0
+    g.hit(g.hero,rival,200,'body')
+    step(g,400,{fire:true})
+    assert.equal(g.phase,'end')
+    assert.equal(g.winner,0)
+    assert.equal(g.teams,1)
+    assert.equal(g.placement,1)
+    assert.equal(g.hero.fired,0)
+    assert.equal(events(g,'result').length,1)
   }
 })
 
-test('the retaining wall still blocks players approaching from below',()=>{
-  for(const side of [-1,1]){
-    const game=match('range',{arena:'highrise'}),hero=game.hero
-    hero.position.set(14*side,0,0)
+test('Steps can be traversed in either direction with or without jumping',()=>{
+  for(const [arena,x,z] of [['highrise',-26.25,-34.75],['switchyard',30.75,13.75]]){
+    for(const direction of [-1,1])for(const jump of [true,false]){
+      const game=match('campaign',{arena}),hero=game.hero
+      game.ready()
+      const u=direction===1?x:x+5
+      const height=game.arena.elevation(u,z)
+      hero.position.set(u,height,z)
+      hero.yaw=0
+      let air=0
+      for(let i=0;i<125;i++){
+        const prev=hero.position.x
+        game.step({x:direction,jump:jump&&i===5})
+        if(!hero.grounded)air++
+        assert.ok(Math.abs(prev-hero.position.x)<.065)
+      }
+      assert.ok(direction*(hero.position.x-u)>4.5)
+      assert.ok(direction*(height-hero.position.y)>1.8)
+      assert.equal(hero.grounded,true)
+      near(hero.position.y,game.arena.surface(hero.position))
+      assert.equal(air>5,jump)
+    }
+  }
+})
+
+test('Campus walls block a sprinting jump on both approach directions',()=>{
+  for(const [side,x,z] of [[-1,38.75,-27.25],[1,18.75,-27.25]]){
+    const game=match('campaign',{arena:'highrise'}),hero=game.hero
+    game.ready()
+    const y=game.arena.elevation(x,z)
+    hero.position.set(x,y,z)
     hero.yaw=0
+    const distance=game.arena.wallDistance(new Vector3(x,y+1.6,z),new Vector3(side,0,0))
+    assert.ok(distance>.5&&distance<2)
     step(game,120,{x:side,boost:true,jump:true})
-    assert.ok(hero.position.x*side<15.1)
-    assert.ok(hero.position.y<1)
+    assert.ok((hero.position.x-x)*side>.5)
+    assert.ok((hero.position.x-x)*side<distance)
+    assert.ok(game.arena.walkable(hero.position.x,z))
+    assert.ok(hero.position.y<y+1)
   }
 })

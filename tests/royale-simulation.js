@@ -1,82 +1,158 @@
 import assert from 'node:assert/strict'
 import {createGame,rules} from '../src/battle.js'
 import {levels} from '../src/squad.js'
+import {clamp} from '../src/arena.js'
+import {angular} from '../src/ordnance.js'
+import {phases} from '../src/royale.js'
+import {dropRules} from '../src/drop.js'
+import {validPlace} from '../src/storeys.js'
 import {captureRoyale,restoreRoyale} from '../src/royale-save.js'
+import {matchFrame,readFrame} from '../src/match-wire.js'
 
-const rounds=Number(process.argv[2]||8)
-assert.ok(Number.isSafeInteger(rounds)&&rounds>0)
-const start=Number(process.argv[3]||1),records=[]
-const sample=[10,20,40,60,90,120,150,180,210]
-const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
-
-function walk(game){
-  const a=game.hero,zone=game.zone,p=a.position
-  const heading=Math.atan2(p.x-zone.nextX,p.z-zone.nextZ)
-  let yaw=heading+.7*Math.cos(game.time*.63)
-  if(game.time%11>8)yaw+=3.14
-  a.yaw+=clamp(Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw)),-.04,.04)
-  const n=game.ticks
+const [runs='1',start='8921',difficulty='normal',match='all',style='auto']=process.argv.slice(2)
+const repeat=Number(runs),first=Number(start),clock=rules.royale
+assert.ok(Number.isSafeInteger(repeat)&&repeat>0&&Number.isSafeInteger(first)&&first>0&&first+repeat<=2**32)
+function select(key,options){
+  if(key==='all')return options
+  assert.ok(options.includes(key),'Expected one of '+options.join(', '))
+  return [key]
+}
+const modes=select(match,['royale','squad']),choices=select(difficulty,levels),styles=select(style,['auto','idle','walk'])
+const ends=[dropRules.duration]
+for(const [wait,shrink] of phases)ends.push(ends.at(-1)+wait+shrink)
+assert.equal(ends.at(-1),clock.time)
+assert.equal(phases.length,clock.stages)
+const samples=[...new Set([...ends,60,120,240,360,600])].sort((a,b)=>a-b)
+const round=v=>Math.round(v*100)/100
+const mean=values=>values.length?round(values.reduce((a,v)=>a+v,0)/values.length):null
+function walk(g){
+  const a=g.hero,p=a.position,z=g.zone
+  if(!a.alive)return {}
+  if(a.drop&&a.drop.stage!=='landed')return {jump:g.ticks===528}
+  const yaw=Math.atan2(p.x-z.nextX,p.z-z.nextZ)+.7*Math.cos(g.time*.63)+(g.time%11>8?Math.PI:0)
+  a.yaw+=clamp(angular(yaw-a.yaw),-.04,.04)
+  const n=g.ticks
   return {x:Math.floor(n/457)%3-1,z:-1,jump:n%151===0,crouch:n%701<80,boost:n%360>195,fire:n%360<130}
 }
-
-for(const play of ['auto','idle','walk'])for(const level of levels){
-  const row={play,level,games:0,seconds:0,rank:0,wins:0,kills:0,storm:0,shots:0,snapshots:0,bytes:0,remaining:sample.map(()=>0)}
-  for(let n=start;n<rounds+start;n++){
-    const seed=54127+n*11261
-    const game=createGame({mode:'royale',level},seed)
-    game.auto=play==='auto'
-    const label=()=>JSON.stringify({play,level,seed,ticks:game.ticks,alive:game.alive})
-    assert.equal(game.alive,100,label())
-    const reached=new Set()
-    let eliminated=0
-    while(game.phase!=='end'){
-      game.step(play==='walk'?walk(game):{})
-      for(const e of game.drain()){
-        if(e.kind==='kill'||e.kind==='out'){
-          const victim=e.kind==='out'?e.id:e.target
-          assert.ok(!game.actors[victim].alive&&!reached.has(victim),label())
-          reached.add(victim)
-          eliminated++
-          if(e.kind==='out')row.storm++
-          else row.kills++
-        }
+function verify(g,summary,label){
+  const save=captureRoyale(g)
+  assert.ok(save,label())
+  const text=JSON.stringify(save)
+  summary.snapshots++
+  summary.maxBytes=Math.max(summary.maxBytes,Buffer.byteLength(text))
+  const copy=restoreRoyale(JSON.parse(text))
+  assert.equal(JSON.stringify(captureRoyale(copy)),text,label())
+  return copy
+}
+function simulate(summary,seed){
+  const {mode,level,play}=summary
+  const g=createGame({mode,level},seed)
+  g.auto=play==='auto'
+  const label=()=>JSON.stringify({mode,level,play,seed,ticks:g.ticks,teams:g.teams,alive:g.alive})
+  const dropped=new Set(),startTeams=clock.players/g.squadSize
+  assert.equal(g.alive,clock.players)
+  assert.equal(g.teams,startTeams)
+  assert.ok(g.actors.every(a=>a.drop.stage==='plane'))
+  const record={seed,firstShot:null,firstKill:null,finalFour:null,finalTwo:null,checkpoints:{}}
+  const positions=g.actors.map(a=>({place:0,change:null,anchor:a.position.clone(),still:0}))
+  let copy=null,until=0
+  while(g.phase!=='end'&&g.ticks<clock.time*120){
+    if(copy)copy.step(play==='walk'?walk(copy):{})
+    g.step(play==='walk'?walk(g):{})
+    if(copy){
+      if(copy.ticks===until||g.phase==='end'){
+        assert.equal(copy.seed,g.seed,label())
+        assert.equal(JSON.stringify(copy.actors),JSON.stringify(g.actors),label())
+        assert.equal(copy.phase,g.phase,label())
+        copy=null
+      }else if(copy.events.length)copy.drain()
+    }
+    if(mode==='squad'&&(g.ticks%1800===0||g.phase==='end')){
+      const wire=matchFrame(g,g.events),frame=readFrame(wire,mode,1+summary.frames%3)
+      assert.ok(frame,label())
+      assert.equal(frame.state.alive,g.alive)
+      assert.equal(frame.state.teams,g.teams)
+      summary.frames++
+      summary.maxFrame=Math.max(summary.maxFrame,wire.byteLength)
+    }
+    if(g.events.length)for(const e of g.drain()){
+      if(e.kind!=='kill'&&e.kind!=='out')continue
+      const storm=e.kind==='out',victim=storm?e.id:e.target
+      assert.ok(!g.actors[victim].alive&&!dropped.has(victim),label())
+      dropped.add(victim)
+      if(storm)summary.storm++
+      else{
+        summary.kills++
+        record.firstKill??=round(g.time)
       }
-      if(game.alive!==100-eliminated)assert.fail(label())
-      if(game.ticks>rules.royale.time*120)assert.fail(label())
-      if(game.ticks%120===0){
-        const index=sample.indexOf(game.time)
-        if(index!==-1)row.remaining[index]+=game.alive
+      summary.eliminations[g.zone.stage-1]++
+    }
+    if(g.alive!==clock.players-dropped.size)assert.fail(label())
+    if(record.firstShot===null&&g.ticks%12===0&&g.actors.some(a=>a.fired))record.firstShot=round(g.time)
+    if(g.teams<=4)record.finalFour??=round(g.time)
+    if(g.teams<=2)record.finalTwo??=round(g.time)
+    if(g.ticks%120!==0)continue
+    let indoors=0,roofs=0
+    const teams=new Set()
+    for(const a of g.actors){
+      if(!a.alive)continue
+      teams.add(a.team)
+      if(a.drop&&a.drop.stage!=='landed')continue
+      const p=a.position,b=positions[a.id]
+      if(a.place){
+        if(!validPlace(g.arena,a))assert.fail(label()+' invalid building position '+a.id)
+        if(a.inside)indoors++
+        else roofs++
+      }else if(!g.arena.fits(p.x,p.z))assert.fail(label()+' invalid outdoor position '+a.id)
+      if(a.place!==b.place){
+        if(b.place)summary.exits++
+        if(a.place)summary.entries++
+        if(b.change!==null&&g.time-b.change<6)summary.quickReturns++
+        b.change=g.time;b.place=a.place
       }
-      if((game.ticks+n*47)%1973===0&&game.phase!=='end'){
-        const snapshot=captureRoyale(game)
-        assert.ok(snapshot,label())
-        row.snapshots++
-        row.bytes=Math.max(row.bytes,JSON.stringify(snapshot).length)
-        assert.ok(row.bytes<256000,label())
-        if(row.snapshots%7===1){
-          const copy=restoreRoyale(snapshot)
-          assert.deepEqual(copy,game,label())
-        }
+      if(a.speed>1&&a.bot.focus<0&&p.distanceToSquared(b.anchor)<.25){
+        summary.maxBlockedSeconds=Math.max(summary.maxBlockedSeconds,++b.still)
+      }else{
+        b.still=0;b.anchor.copy(p)
       }
     }
-    const alive=game.actors.filter(a=>a.alive)
-    assert.equal(alive.length,game.alive,label())
-    if(game.auto)assert.equal(game.alive,1,label())
-    else assert.equal(game.placement,game.hero.alive?1:game.alive+1,label())
-    assert.equal(game.winner,Number(!game.hero.alive),label())
-    assert.ok(game.placement>=1&&game.placement<=100,label())
-    row.games++
-    row.seconds+=game.time
-    row.rank+=game.placement
-    row.wins+=Number(game.winner===0)
-    row.shots+=game.actors.reduce((sum,a)=>sum+a.fired,0)
+    assert.equal(g.teams,teams.size,label())
+    if(samples.includes(g.time))record.checkpoints[g.time]={alive:g.alive,teams:g.teams,indoors,roofs}
+    if(g.phase==='live'&&(g.time===10||g.time===30||g.time%90===0)){
+      copy=verify(g,summary,label)
+      until=g.ticks+120
+    }
   }
-  const mean=v=>Number((v/row.games).toFixed(1))
-  row.seconds=mean(row.seconds)
-  row.rank=mean(row.rank)
-  row.remaining=row.remaining.map(mean)
-  console.log(JSON.stringify(row))
-  records.push(row)
+  assert.equal(g.phase,'end',label())
+  const alive=g.actors.filter(a=>a.alive)
+  const won=alive.some(a=>a.team===0)
+  assert.equal(alive.length,g.alive)
+  assert.equal(g.winner,Number(!won))
+  assert.equal(g.reason,won?'survived':'eliminated')
+  assert.ok(g.placement>=1&&g.placement<=startTeams)
+  if(g.auto||won){
+    assert.equal(g.teams,1)
+    assert.ok(g.alive>=1&&g.alive<=g.squadSize)
+  }
+  if(!g.auto)assert.equal(g.placement,won?1:g.teams+1)
+  summary.shots+=g.actors.reduce((n,a)=>n+a.fired,0)
+  summary.wins+=Number(won)
+  return {...record,seconds:round(g.time),rank:g.placement,stage:g.zone.stage}
 }
-const sum=k=>records.reduce((n,r)=>n+r[k],0)
-console.log(JSON.stringify({games:sum('games'),toLast:sum('games')/3,kills:sum('kills'),storm:sum('storm'),shots:sum('shots'),snapshots:sum('snapshots'),maxBytes:Math.max(...records.map(r=>r.bytes)),sample}))
+for(const mode of modes)for(const level of choices)for(const play of styles){
+  const summary={mode,level,play,firstSeed:first,games:repeat,wins:0,shots:0,kills:0,storm:0,snapshots:0,maxBytes:0,
+    frames:0,maxFrame:0,entries:0,exits:0,quickReturns:0,maxBlockedSeconds:0,eliminations:phases.map(()=>0)}
+  const records=Array.from({length:repeat},(_,i)=>simulate(summary,first+i))
+  for(const k of ['firstShot','firstKill','finalFour','finalTwo','seconds','rank'])summary[k]=mean(records.map(x=>x[k]).filter(x=>x!==null))
+  summary.averageMinutes=mean(records.map(x=>x.seconds/60))
+  summary.durations=records.map(x=>x.seconds)
+  summary.finalStages=records.map(x=>x.stage)
+  summary.timeline={}
+  for(const t of samples){
+    const at=records.map(x=>x.checkpoints[t]).filter(Boolean)
+    if(!at.length)continue
+    summary.timeline[t]={games:at.length}
+    for(const key of ['alive','teams','indoors','roofs'])summary.timeline[t][key]=mean(at.map(x=>x[key]))
+  }
+  console.log(JSON.stringify(summary))
+}

@@ -14,6 +14,12 @@ export const thread=tone(0x86918c,2,.04,.846),zipper=tone(0x87908e,10,.31,.586)
 const unit=(t,p)=>Math.sign(t)*Math.pow(Math.abs(t)<1e-8?0:Math.abs(t),p)
 const front=new T.Vector3(0,0,1),right=new T.Vector3(1,0,0)
 
+function portraitU(x){
+  const u=Math.abs(x)*(1-.185*(x/94)**2)
+  const edge=Math.max(0,u-58)
+  return Math.sign(x)*(u-edge*edge/(6.2+edge))
+}
+
 export class SuitPart{
   constructor(quality){
     this.high=quality>0
@@ -30,7 +36,7 @@ export class SuitPart{
     this.p.push(x*.001,y*.001,z*.001)
     this.col.push(c[0]*v,c[1]*v,c[2]*v)
     this.mat.push(c[3],c[4],c[5],c[6])
-    this.tex.push(x,y,c[7],pos.blend??1)
+    this.tex.push(c===portrait?portraitU(x):x,y,c[7],pos.blend??1)
     return this.p.length/3-1
   }
   face(c,poly,v=1){

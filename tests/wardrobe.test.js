@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createProfile} from '../src/profile.js'
-import {createGame} from '../src/battle.js'
+import {createGame,rules} from '../src/battle.js'
+import {skipDrop} from '../src/drop.js'
 import {starter,slots,sizes,looks,matchLooks,freshLocker,lockLocker,validLocker,equip,quote,cost,reward,previewLook} from '../src/wardrobe.js'
 
 test('Public outfit numbers preview only existing sets',()=>{
@@ -15,7 +16,7 @@ test('Public outfit numbers preview only existing sets',()=>{
 function disk(t){
   let saved=null
   const store={getItem(){return saved},setItem(k,value){saved=value}}
-  const fields={BAYFRONT_RELEASE:true,location:{protocol:'file:'},localStorage:store}
+  const fields={POLYU_RELEASE:true,location:{protocol:'file:'},localStorage:store}
   for(const [key,value] of Object.entries(fields)){
     const old=Object.getOwnPropertyDescriptor(globalThis,key)
     Object.defineProperty(globalThis,key,{value,configurable:true})
@@ -28,7 +29,7 @@ test('128 sets have distinct protective gear, with 124 animated and a static sta
   assert.deepEqual(looks[0],starter)
   const kit=v=>[v.body,v.pack,v.pants,v.head].join('.')
   assert.equal(new Set(looks.map(kit)).size,128)
-  for(const key of slots)assert.equal(new Set(looks.map(v=>v[key])).size,sizes[key])
+  for(const key of slots)assert.equal(new Set(looks.map(v=>v[key])).size,key==='face'?8:sizes[key])
   for(const look of looks)assert.ok(Number.isFinite(quote(freshLocker(),look)))
   for(let seed=1;seed<=512;seed++){
     const pick=looks[seed%128]
@@ -67,6 +68,7 @@ test('Web purchases last for the page and match rewards are issued once',()=>{
   const p=createProfile()
   assert.ok(p.dress(looks[13]))
   const g=createGame({mode:'royale'},231)
+  assert.ok(skipDrop(g))
   assert.equal(p.settle(g),0)
   g.placement=2
   g.finish(1,'eliminated')
@@ -76,7 +78,8 @@ test('Web purchases last for the page and match rewards are issued once',()=>{
   assert.equal(p.settle(g),0)
   assert.equal(p.locker.balance,reward(g)+coins)
   assert.equal(p.exportText(),'')
-  assert.deepEqual(createProfile().locker,freshLocker())
+  const reset=createProfile().locker
+  assert.deepEqual(reset,freshLocker(reset.worn.face))
 })
 test('Offline credits, cosmetic choices, perspective and the same opponents survive a match reload and an export',t=>{
   disk(t)
@@ -103,7 +106,9 @@ test('Offline credits, cosmetic choices, perspective and the same opponents surv
   }
   const last=r.resume()
   last.auto=true
-  for(let n=0;n<28000&&last.phase!=='end';n++)last.step()
+  for(let n=0;n<=rules.royale.time*120&&last.phase!=='end';n++)last.step()
+  assert.equal(last.phase,'end')
+  assert.ok(reward(last)>0)
   const before=r.locker.balance
   assert.equal(r.settle(last),reward(last))
   assert.equal(createProfile().locker.balance,before+reward(last))
@@ -111,18 +116,36 @@ test('Offline credits, cosmetic choices, perspective and the same opponents surv
 })
 test('Old profiles retain their bindings where map and view used to be free keys',t=>{
   disk(t)
-  const p=createProfile(),g=createGame({mode:'relay'},76)
-  assert.ok(p.save(g))
+  const p=createProfile()
   const data=JSON.parse(p.exportText())
+  data.version=1
+  data.options.mode='range'
+  const row=data.stats.legacy
+  data.stats.byMode={relay:row,clash:row,range:row}
+  data.stats.rangeBest=0
   delete data.locker
-  delete data.stats.byMode.royale
+  delete data.stats.legacy
   data.options.bindings={KeyW:'KeyM',KeyR:'KeyV'}
   const copy=createProfile()
   assert.ok(copy.importText(JSON.stringify(data)))
-  assert.ok(copy.hasMatch())
+  assert.equal(copy.hasMatch(),false)
+  assert.equal(copy.options.mode,'campaign')
   assert.equal(copy.options.bindings.KeyW,'KeyM')
   assert.equal(copy.options.bindings.KeyR,'KeyV')
   assert.notEqual(copy.options.bindings.KeyM,'KeyM')
   assert.notEqual(copy.options.bindings.KeyV,'KeyV')
-  assert.deepEqual(copy.locker,freshLocker())
+  assert.deepEqual(copy.locker,freshLocker(copy.locker.worn.face))
+})
+
+test('Placement rewards use the number of teams and are independent of campaign difficulty',()=>{
+  const result=(mode,squadSize,placement,winner=1,kills=2)=>reward({phase:'end',mode,squadSize,placement,winner,hero:{kills}})
+  assert.equal(result('royale',1,100),123)
+  assert.equal(result('royale',4,25),123)
+  assert.equal(result('royale',1,48),result('royale',4,12))
+  assert.equal(result('royale',1,1,0),343)
+  assert.equal(result('royale',4,1,0),343)
+  assert.equal(result('relay',4,1,0),223)
+  assert.equal(result('relay',1,1,0),223)
+  assert.equal(result('royale',4,1,0,35),result('royale',4,1,0,70))
+  assert.equal(reward({phase:'live'}),0)
 })

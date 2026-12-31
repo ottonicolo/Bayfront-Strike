@@ -4,7 +4,7 @@ import {Vector3} from 'three'
 import {createImpact} from '../src/impact.js'
 import {createGame} from '../src/battle.js'
 
-function fixture(mode='clash',arena='switchyard'){
+function fixture(mode='coop',arena='switchyard'){
   const game=createGame({mode,arena},420),fx=createImpact()
   game.ready()
   game.drain()
@@ -56,7 +56,7 @@ test('Remote streaks use the frame muzzle, observed streaks start below the eye'
 })
 
 test('Shield, delayed fragments and relay pulses expire and reset between rounds',()=>{
-  const {game,fx,geo}=fixture('relay')
+  const {game,fx,geo}=fixture('coop')
   game.hit(game.hero,game.actors[5],200,'head')
   fx.update(game,game.drain(),0)
   assert.ok(geo.instanceCount>=2)
@@ -74,7 +74,7 @@ test('Shield, delayed fragments and relay pulses expire and reset between rounds
 })
 
 test('All modes retain bounded finite buffers through rapid events',()=>{
-  for(const [mode,arena] of [['clash','switchyard'],['relay','canopy'],['range','highrise']]){
+  for(const [mode,arena] of [['coop','switchyard'],['campaign','canopy'],['royale','canopy'],['squad','highrise']]){
     const {game,fx,geo,mesh}=fixture(mode,arena)
     const {data}=geo.attributes.origin
     const stress=Array.from({length:150},(_,i)=>({kind:'shot',id:1,weapon:'marksman',
@@ -94,4 +94,36 @@ test('All modes retain bounded finite buffers through rapid events',()=>{
     fx.update(game,[],2)
     assert.equal(geo.instanceCount,0)
   }
+})
+
+test('Pulses and fragments follow real terrain height on every campaign objective',()=>{
+  for(const area of ['canopy','switchyard','highrise']){
+    const {game,fx,geo}=fixture('coop',area)
+    const {arena}=game
+    for(const [node,[x,z]] of arena.goals.entries()){
+      fx.reset()
+      fx.update(game,[{kind:'link',id:0,node}],0)
+      const {origin}=geo.attributes
+      assert.ok(Math.abs(origin.getY(0)-(arena.elevation(x,z)+.101))<.0001)
+      assert.ok(geo.instanceCount>0)
+      for(let i=0;i<geo.instanceCount;i++)assert.ok(origin.getY(i)>arena.elevation(x,z)-.25)
+    }
+  }
+})
+
+test('Ground impacts use the podium normal and invisible area limits never emit sparks',()=>{
+  const {game,fx,geo}=fixture('coop','highrise')
+  const {arena}=game,start=game.hero.position.clone()
+  start.y+=1.61
+  const point=game.hero.position.clone()
+  const shot={kind:'shot',start,point,id:0,weapon:'rifle',target:-1,solid:true}
+  fx.update(game,[shot],0)
+  const {axis}=geo.attributes
+  const wave=geo.instanceCount-1
+  assert.equal(axis.getW(wave),3)
+  assert.equal(axis.getY(wave),1)
+  fx.reset()
+  point.copy(start);point.x=arena.width
+  fx.update(game,[shot],0)
+  assert.equal(geo.instanceCount,1)
 })

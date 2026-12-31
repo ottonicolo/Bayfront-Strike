@@ -1,3 +1,5 @@
+from picker import choose
+from portable import choose_veteran,land
 import argparse
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -5,11 +7,14 @@ from player import bundle,check,local_site,root
 
 fixture="""
 import {looks as outfits} from './wardrobe.js'
+import {skipDrop as landActors} from './drop.js'
+import {buildings as allHouses} from './places.js'
+import {storeyHeight as spacing} from './floorplan.js'
 window.fieldSet=i=>profile.dress(outfits[i])
 window.fieldStats=()=>({state,look:document.body.dataset.look,view:$('world').dataset.view,
     count:game?.actors.length,alive:game?.alive,clock:game?.time,seed:game?.seed,yaw:game?.hero.yaw,shots:game?.hero.fired,
     kit:profile.locker,marker:!$('waypoint').hidden,stats:stage?.stats})
-window.fieldScene=({arena='canopy',mode='royale',seed=73,at,yaw,seconds=0,third=false,tilt,lang='en',detail='ultra'})=>{
+window.fieldScene=({arena='canopy',mode='royale',seed=73,at,yaw,seconds=0,third=false,tilt,lang='en',detail='ultra',air='',house='',floor=0,u=-4,v=4.21,solar=4})=>{
   stop()
   if(state==='tactical')display.unmap()
   input.leave()
@@ -17,31 +22,40 @@ window.fieldScene=({arena='canopy',mode='royale',seed=73,at,yaw,seconds=0,third=
   translate(lang)
   setView(third)
   game=createGame({arena,mode,weapon:'rifle'},seed)
+  game.serverTime=Date.UTC(2026,11,31,solar|0,(solar%1)*60)
   profile.lineup(game.seed)
   body.dataset.gameMode=mode
   stage.configure(profile.options,profile.locker)
   stage.select(game)
   setState('playing')
   game.ready()
-  if(seconds>0){
-    game.auto=true
-    for(let n=0;n<seconds*120&&game.phase!=='end';n++){
-      game.step()
-      if(n+4<seconds*120)game.drain()
-    }
-    game.auto=false
-  }
   const a=game.hero
-  if(!a.alive||game.phase==='end')throw Error('Inactive player')
-  if(at){
-    a.position.set(at[0],at[2]??game.arena.elevation(at[0],at[1]),at[1])
-  }
+  if(air){
+    for(let n=0;n<seconds*120;n++){
+      game.step(n===350||n===730?{jump:true}:{})
+      game.drain()
+    }
+    if(a.drop?.stage!==air)throw Error('Unexpected flight stage '+a.drop?.stage)
+  }else landActors(game)
+  const h=house&&allHouses(game.arena).find(f=>f.code===house)
+  if(h){
+    if(floor==='door'){
+      const d=h.door
+      a.position.set(d.x-Math.sin(d.yaw)*u,d.y,d.z-Math.cos(d.yaw)*u)
+      a.yaw=d.yaw+Math.PI
+    }else{
+      a.place=h.id
+      a.inside=floor!=='roof'
+      a.position.set(h.x+u,floor==='roof'||floor==='top'?h.y:h.base+floor*spacing(h),h.z+v)
+    }
+  }else if(house)throw Error('Missing location '+house)
+  if(at)a.position.set(at[0],at[2]??game.arena.elevation(at[0],at[1]),at[1])
   if(yaw!=null)a.yaw=yaw
-  if(tilt!=null||!seconds)a.pitch=tilt??-.065
+  if(tilt!=null||!air)a.pitch=tilt??-.065
   const ev=game.drain()
   stage.render(game,1/60,ev)
   display.paint(game,stage,ev)
-  return fieldStats()
+  return {stats:stage.stats,state,place:a.place,inside:a.inside,point:a.position}
 }
 window.fieldMap=()=>{
   openMap()
@@ -60,19 +74,49 @@ def frame(page,name,delay=105):
 def screens(page,mode):
     views={
         'campus':[
-            ('arrival',{}),
-            ('green',dict(at=[2,32],yaw=.12,third=True,seed=285)),
-            ('library',dict(at=[4,-56],yaw=.073,tilt=.21,seed=74)),
-            ('station',dict(at=[-131,12],yaw=1.26,third=True,seed=63)),
-            ('stadium',dict(at=[163,26],yaw=0,tilt=-.08,seed=115)),
-            ('deep',dict(seconds=38,third=True,seed=14)),
-            ('circle',dict(seconds=129,seed=3,third=True)),
+            ('library-square',dict(at=[26,86],yaw=-.88,tilt=.13)),
+            ('clock',dict(at=[25,101],yaw=.28,tilt=.095,third=True,seed=76,solar=9.27)),
+            ('library-door',dict(house='L',floor='door',u=1.36,lang='zh-Hans')),
+            ('de-entry',dict(house='DE',floor='door',u=1.6)),
+            ('covered-entrance',dict(house='M',floor='door',u=1.7,third=True)),
+            ('grazing-roof',dict(house='M',floor='roof',u=1.3,v=-1.08,yaw=.48,tilt=-.23)),
+            ('tower-roof',dict(house='M',floor='roof',u=0,v=-1.24,yaw=3.14)),
+            ('tower-entrance',dict(house='M',floor='roof',u=0,v=2.23,yaw=3.14,lang='zh-Hans')),
+            ('roof-city',dict(house='M',floor='roof',u=1,v=1,yaw=.18,tilt=-.44,third=True)),
+            *[(sky+'-'+light,dict(at=[26,86],yaw=-.88,tilt=.13,seed=index+73,solar=h)) for index,sky in enumerate(['clear','rain','overcast']) for light,h in [('day',4),('night',14),('dusk',9.25)]],
+            ('night',dict(at=[26,86],yaw=.25,tilt=.06,seed=74,solar=14)),
+            ('overcast',dict(at=[26,86],yaw=-.88,tilt=.13,seed=75,solar=9.3))
         ],
-        'teams':[(level+('-third' if third else ''),dict(arena=level,mode='clash',third=third,seed=seed))
-                for level,seed in [('canopy',43),('highrise',86),('switchyard',35)] for third in [False,True]]
+        'teams':[(area+('-third' if third else ''),dict(arena=area,mode='coop',third=third,seed=seed))
+                for area,seed in [('canopy',43),('highrise',86),('switchyard',35)] for third in [False,True]],
+        'flight':[
+            ('aboard',dict(air='plane',seconds=1,mode='squad')),
+            ('jump',dict(air='fall',seconds=4.1,mode='royale')),
+            ('chute',dict(air='chute',seconds=8,mode='squad')),
+            ('steer',dict(air='chute',seconds=10,tilt=-.51,solar=9.12,seed=76))
+        ],
+        'halls':[
+            ('library',dict(house='L',floor=1,u=2.2,v=1.82,yaw=.01,tilt=-.14)),
+            ('library-study',dict(house='L',floor=2,u=-2.8,v=1.82,yaw=-.42,tilt=-.14)),
+            ('studio',dict(house='V',floor=1,u=-2.8,v=1.82,tilt=-.16,yaw=-.46)),
+            ('classroom',dict(house='BC',u=2.2,v=1.82,tilt=-.14,yaw=.01,lang='zh-Hant')),
+            ('lecture',dict(house='BC',floor=2,u=5.1,v=1.82,tilt=-.14,yaw=.36,lang='zh-Hans')),
+            ('stairs-down',dict(house='M',floor='top',u=-6.7,v=4.25,tilt=-.48)),
+            ('stairs-up',dict(house='L',u=-8.9,v=5.55,tilt=.1)),
+            ('stairs-mid',dict(house='M',floor=3.25,u=-8.9,v=0,tilt=.14,third=True)),
+            ('doorway',dict(house='BC',floor=1,u=2.16,v=4.65,yaw=1.59,tilt=-.03)),
+            ('landing',dict(house='V',floor=4.5,u=-7.8,v=-4.1,yaw=3.1416)),
+            ('foyer',dict(house='M',u=1.1,v=4.1,yaw=1.67,third=True)),
+            ('exit',dict(house='L',u=-7.8,v=6.97,yaw=3.14,lang='zh-Hans')),
+            ('office',dict(house='M',u=-2.8,v=1.82,tilt=-.18,yaw=-.45)),
+            ('sport',dict(house='VS',u=.18,v=3.84)),
+            ('lab',dict(house='W',u=2.2,v=1.82,tilt=-.14,yaw=0)),
+            ('cafe',dict(house='GHX',u=.14,v=4.9,third=True)),
+            ('gallery',dict(house='UG',u=5.9,v=4.6,yaw=.26)),
+            ('stage',dict(house='JCA',u=.3,v=1.82,tilt=-.14,yaw=-.23))
+        ]
     }
     for i,(name,values) in enumerate(views[mode]):
-        if name=='green':check(page.evaluate('fieldSet(45)'),'Unlock suit for third-person play')
         print(name,page.evaluate('cfg=>fieldScene(cfg)',values),flush=True)
         frame(page,name)
         if i==0 or mode=='teams' and i%2==0:
@@ -88,12 +132,18 @@ def screens(page,mode):
                     frame(page,name+'-map-'+lang)
 
 def fitting(page):
-    frame(page,'title')
+    choose(page,'#species','0')
+    page.wait_for_function("document.body.dataset.cover==='panda'")
+    frame(page,'title',640)
     page.locator('[data-mode="royale"]').click()
     frame(page,'lobby',410)
     page.locator('#store').click()
     page.locator('#suitLoading').wait_for(state='hidden')
     frame(page,'store',430)
+    page.locator('[data-category=face]').click()
+    page.locator('.merchTile[data-choice="9"]').click()
+    frame(page,'animal-preview',750)
+    page.locator('[data-category=sets]').click()
     for index in [2,3,4,6]:
         page.locator('.merchTile[data-choice="'+str(index)+'"]').click()
         frame(page,'sample-'+str(index),490)
@@ -111,17 +161,23 @@ def fitting(page):
     page.locator('#spin').click()
     frame(page,'rear',1240)
     page.locator('#undoLook').click()
+    check(page.locator('#inventory').is_hidden(),'Animal has no locked sets')
+    page.locator('#exitStore').click()
+    choose(page,'#avatar','female')
+    page.locator('#store').click()
+    page.locator('.merchTile[data-choice="13"]').click()
+    page.locator('#unlock').click()
     page.locator('#inventory').click()
     frame(page,'owned')
     page.locator('#exitStore').click()
-    page.locator('#language').select_option('zh-Hans')
-    frame(page,'chinese')
-    for w,h in [(390,844),(844,390),(320,568)]:
-        page.set_viewport_size(dict(width=w,height=h))
-        frame(page,'lobby-'+str(w))
-        page.locator('#store').click()
-        frame(page,'store-'+str(w),360)
-        page.locator('#exitStore').click()
+    choose(page,'#avatar','animal')
+    choose(page,'#language','zh-Hans')
+    page.wait_for_function("document.body.dataset.cover==='red-panda'")
+    frame(page,'chinese',720)
+    choose(page,'#language','zh-Hant')
+    choose(page,'#species','11')
+    page.wait_for_function("document.body.dataset.cover==='koala'")
+    frame(page,'traditional',720)
 
 def interactive(page):
     def state(s):
@@ -132,15 +188,17 @@ def interactive(page):
         check(page.locator('#world').evaluate('e=>getComputedStyle(e).cursor')=='none','Cursor visible')
     def visibility(view):
         page.wait_for_function("v=>document.getElementById('world').dataset.view===v",arg=view)
-    for mode in ['royale','range','relay','clash']:
+    for mode in ['royale','squad','campaign','coop']:
         print('Starting',mode,flush=True)
         page.locator('[data-mode="'+mode+'"]').click()
         page.locator('#play').click()
+        choose_veteran(page,expected=mode=='royale')
         aim()
         before=page.evaluate('fieldStats()')
-        check(before['count']==(100 if mode=='royale' else 10),'Roster')
-        if mode=='royale':
+        check(before['count']=={'royale':100,'squad':100,'campaign':3,'coop':8}[mode],'Roster')
+        if mode in ('royale','squad'):
             check(before['alive']==100,'First tick')
+            land(page)
             page.keyboard.press('v')
             visibility('third')
             page.mouse.down(button='right')
@@ -181,7 +239,7 @@ def interactive(page):
         state('paused')
         page.locator('#resume').click()
         aim()
-        if mode=='relay':page.keyboard.press('Space')
+        if mode in ('campaign','coop'):page.keyboard.press('Space')
         page.mouse.down()
         try:page.wait_for_function('fieldStats().shots>0')
         finally:page.mouse.up()
@@ -190,11 +248,9 @@ def interactive(page):
         page.locator('#leave').click()
         state('menu')
         print(mode,'capture, view, mark, map, resume, fire, menu passed',flush=True)
-        if mode=='range':page.locator('#following').click()
-        if mode=='relay':page.locator('#following').click()
 
 parser=argparse.ArgumentParser()
-parser.add_argument('mode',choices=['teams','campus','closet','input'])
+parser.add_argument('mode',choices=['teams','campus','closet','input','flight','halls'])
 parser.add_argument('--width',type=int,default=1344)
 parser.add_argument('--output',type=Path,default=root/'test-output')
 args=parser.parse_args()
@@ -207,13 +263,13 @@ with local_site(test_script()) as url,sync_playwright() as driver:
     flags=['--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-background-networking','--mute-audio']
     browser=driver.chromium.launch(channel='chrome',headless=True,args=flags)
     page=browser.new_page(viewport=dict(width=args.width,height=round(args.width*9/16)),service_workers='block')
-    page.set_default_timeout(110000)
+    page.set_default_timeout(360000 if args.mode=='input' else 150000)
     page.add_init_script('globalThis.AudioContext=globalThis.webkitAudioContext=undefined')
     page.on('pageerror',lambda e:error(e.stack or e))
     page.on('console',lambda line:error(line.text) if line.type=='error' else None)
     page.on('response',lambda r:error([r.status,r.url]) if r.status>=400 else None)
     try:
-        base={'campus':'?mode=royale&quality=ultra','teams':'?quality=ultra','input':'?mode=royale'}.get(args.mode,'')
+        base='?mode=royale&quality='+('performance' if args.mode=='input' else 'ultra')
         page.goto(url+base,wait_until='domcontentloaded')
         page.wait_for_function("document.body.dataset.loaded==='true'||document.body.dataset.state==='error'",timeout=180000)
         check(page.evaluate("document.body.dataset.loaded==='true'"),'Scene load failed')

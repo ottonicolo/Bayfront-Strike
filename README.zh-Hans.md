@@ -1,66 +1,79 @@
-<h1 align="center"><img src="site/icon.svg" width="34" height="34" align="absmiddle" alt=""> &nbsp;Bayfront Strike</h1>
 <p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <b>简体中文</b> &nbsp;·&nbsp; <a href="README.zh-Hant.md">繁體中文</a></p>
 
-<p align="center">滨海单人射击游戏。在三座场地展开 5 对 5，或到滨海校园与 99 名电脑对手争夺第一。</p>
-<p align="center"><a href="https://ottonicolo.github.io/Bayfront-Strike/?lang=zh-Hans"><img src="docs/readme/play-zh-Hans.svg" alt="在线玩" height="42"></a> &nbsp; <a href="https://github.com/ottonicolo/Bayfront-Strike/releases/latest/download/Bayfront-Strike.zip"><img src="docs/readme/download-zh-Hans.svg" alt="下载离线版" height="42"></a></p>
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans"><img width="100%" src="site/cover.jpg" alt="理大战场"></a></p>
 
-<p align="center">
-  <a href="https://ottonicolo.github.io/Bayfront-Strike/?mode=royale&amp;lang=zh-Hans"><img width="100%" src="docs/readme/lobby.webp" alt="游戏主菜单"></a>
-</p>
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans"><img src="docs/readme/play-zh-Hans.svg" alt="开始" height="42"></a> &nbsp; <a href="https://github.com/ottonicolo/PolyU-Battleground/releases/latest/download/PolyU-Battleground.zip"><img src="docs/readme/download-zh-Hans.svg" alt="下载 Windows 和 macOS 版" height="42"></a></p>
 
-## 开始
+<p align="center"><b>飞越红磡，落在图书馆天台，再到大学广场和队友会合。</b></p>
 
-[打开游戏](https://ottonicolo.github.io/Bayfront-Strike/?lang=zh-Hans)，也可以[直接进入百人生存](https://ottonicolo.github.io/Bayfront-Strike/?mode=royale&view=third&lang=zh-Hans)。选择难度，点击**开始**，移动鼠标即可控制准星。刷新网页后重置本次进度。
+在电脑上等载入完成，选好角色后点**开始**。首次进入可跟着按键指引练习，也可直接开局。手机和平板显示宣传页，可以复制链接。
 
-- **[百人生存](https://ottonicolo.github.io/Bayfront-Strike/?mode=royale&lang=zh-Hans)** · 一人一条命，安全区收缩七次。靠近补给箱补充生命、护甲和弹药，最后存活者获胜。
-- **[攻防](https://ottonicolo.github.io/Bayfront-Strike/?mode=relay&lang=zh-Hans)** · 进攻方在 A 或 B 长按 **E** 连接终端，保护上传 25 秒。防守方可长按 **E** 断开连接。每回合交换攻守，先赢 4 回合获胜。
-- **[团战](https://ottonicolo.github.io/Bayfront-Strike/?mode=clash&lang=zh-Hans)** · 自动重生，先击破 30 名对手获胜。时间结束时平分则进入决胜时刻。
-- **[靶场](https://ottonicolo.github.io/Bayfront-Strike/?mode=range&lang=zh-Hans)** · 60 秒内挑战移动靶，备弹不限。
+## 选择模式
 
-<p align="center">
-  <a href="https://ottonicolo.github.io/Bayfront-Strike/?arena=canopy&amp;lang=zh-Hans"><img width="32%" src="docs/readme/canopy.webp" alt="林荫广场"></a> <a href="https://ottonicolo.github.io/Bayfront-Strike/?arena=switchyard&amp;lang=zh-Hans"><img width="32%" src="docs/readme/switchyard.webp" alt="转运站"></a> <a href="https://ottonicolo.github.io/Bayfront-Strike/?arena=highrise&amp;lang=zh-Hans"><img width="32%" src="docs/readme/highrise.webp" alt="云顶平台"></a>
-</p>
-
-## 视角与地图
-
-<p align="center">
-  <a href="https://ottonicolo.github.io/Bayfront-Strike/?mode=royale&amp;view=third&amp;lang=zh-Hans"><img src="docs/readme/campus.webp" alt="滨海校园第三人称视角" width="48%"></a> &nbsp; <a href="https://ottonicolo.github.io/Bayfront-Strike/?mode=royale&amp;lang=zh-Hans"><img src="docs/readme/map.webp" alt="校园全图与标记" width="48%"></a>
-</p>
-
-按 **V** 切换第一、第三人称。按住鼠标右键开镜，松开恢复原视角。身后靠墙时，镜头会自动拉近。
-
-任意模式按 **M** 展开[地图](docs/maps.md#简体中文)。单击标点，滚轮缩放，拖动平移，再按 **M** 返回。对局中也能按鼠标中键标记准星所指的位置。触屏用左摇杆移动，右侧滑动转向，点小地图展开，双指缩放。
-
-## 商城
-
-<p align="center">
-  <a href="https://ottonicolo.github.io/Bayfront-Strike/?outfit=003&amp;lang=zh-Hans"><img src="docs/readme/store.webp" alt="七套防护服与七种动态特效" width="48%"></a> &nbsp; <a href="https://ottonicolo.github.io/Bayfront-Strike/?outfit=014&amp;lang=zh-Hans"><img src="docs/readme/effects.webp" alt="试穿特效" width="48%"></a>
-</p>
-
-[试穿套装](https://ottonicolo.github.io/Bayfront-Strike/?outfit=003&lang=zh-Hans)，或在**商城**自由搭配面容、头部装备、上装、下装、背包、配色和特效。初始装为静态，128 套预设中有 124 套带动效。 [查看全部 128 套](docs/outfits.zh-Hans.md)
-
-初次游戏赠送 **1,200 CR**，完成对局还能赚取积分。购买套装只扣缺少部件的价格。服装只改变外观，全部用游戏积分解锁。攻防模式购买武器和护甲另用局内余额。
-
-## 离线版
-
-[下载 ZIP](https://github.com/ottonicolo/Bayfront-Strike/releases/latest/download/Bayfront-Strike.zip)。Windows 右键选择**全部提取**，macOS 双击解压。保留同一目录下的 **data** 文件夹，用支持 WebGL 2 的 Chrome 或 Edge 打开 **开始.html** 或 **Start.html**。两个入口共用存档。
-
-对局、战绩、积分、服装、视角和设置自动保存在当前浏览器中。移动文件夹、更换浏览器或清理浏览数据前，进入**战绩 → 导出存档**。在新位置选择**导入存档**，打开备份的 JSON 文件即可继续。隐私窗口或浏览器限制存储时，请在关闭前导出。
-
-## 键位
-
-| 操作 | 默认键位 |
+| 模式 | 玩法 |
 | --- | --- |
-| 移动、冲刺、蹲下、跳跃 | **W A S D** · **Shift** · **Ctrl** · **空格** |
-| 转向、开火、瞄准 | 移动鼠标 · 左键 · 按住右键 |
-| 切换视角、地图、标点、清除 | **V** · **M** · 鼠标中键 · **Delete** 或 **Backspace** |
-| 装备、跳过准备、操作终端 | **B** · **空格** · 长按 **E** |
-| 换弹、切换武器、主武器、副武器 | **R** · **Q** 或滚轮 · **1** · **2** |
-| 计分板、暂停、暂时释放鼠标 | 按住 **Tab** · **Esc** · 按住左 **Alt** 或 **Option** |
-| 设置、全屏、帧率 | **H** · **F** · **F3** |
+| [**吃鸡单人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=royale) | 与 99 名电脑玩家一起跳伞，搜集补给，在九次缩圈中坚持到最后。 |
+| [**吃鸡多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=squad) | 四人一队，共 25 队。标出落点，与队友一起行动。 |
+| [**战役单人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=campaign) | 独自迎战两至四名对手。进攻方连接 A 或 B 点，防守方守住两处终端。 |
+| [**战役多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=coop) | 四人协作攻防。打完 12 回合换边，先赢 13 回合获胜，12 比 12 平局。 |
 
-按 **H** 修改键位、灵敏度、视野和画质。浏览器限制鼠标锁定时，仍可移动鼠标转向，靠近左右边缘持续旋转。单击画面可重试锁定。
+默认是**吃鸡单人**和**普通**难度，共五档。吃鸡最长 28 分 50 秒。两种战役每四回合轮换一次区域。
 
-[构建与运行](docs/development.md) · [测试](docs/verification.md) · [版本下载](https://github.com/ottonicolo/Bayfront-Strike/releases) · [鸣谢与数据来源](site/NOTICE.txt)
+点**联机**创建最多四人的房间，分享邀请链接或房间码。好友申请、房主同意、好友准备好后即可开局。人数不足时自动补齐电脑队友，对手也由电脑操控。
 
-游戏使用 [Three.js](https://github.com/mrdoob/three.js) 和 [Yuka](https://github.com/Mugen87/yuka)。四张对战地图均为虚构，周边城市景观改编自香港地政总署的数据。详见[资料声明](site/NOTICE.txt)和 [CSDI 使用条款](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC)。
+<details>
+<summary>关于联机</summary>
+
+房间使用 PeerJS 和 WebRTC。请只与信任的人联机，连接时对方可能看到你的 IP 地址。对局由房主的电脑运行。
+
+</details>
+
+## 理大主校区
+
+吃鸡覆盖整个主校区。战役从大学广场、创新楼或李嘉诚楼一带开始。两种玩法共用同一套校园模型。
+
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=squad"><img width="49%" src="docs/readme/flight.webp" alt="吃鸡多人"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=royale&amp;view=third"><img width="49%" src="docs/readme/campus.webp" alt="理大主校区"></a></p>
+
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=canopy"><img width="32%" src="docs/readme/canopy.webp" alt="大学广场"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=switchyard"><img width="32%" src="docs/readme/switchyard.webp" alt="创新楼"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=highrise"><img width="32%" src="docs/readme/highrise.webp" alt="李嘉诚楼"></a></p>
+
+落到天台后，在门口按 **E** 进入楼梯间，沿楼梯逐层下楼。33 处楼宇、楼翼和场馆共有 209 个可玩室内楼层。出入口和室内布局为游戏设计。 日光随香港时间变化。开局等概率出现晴天、雨天或阴天，整场最多变天一次。
+
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=canopy"><img width="49%" src="docs/readme/library.webp" alt="楼宇一览"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=royale"><img width="49%" src="docs/readme/map-zh-Hans.webp" alt="地图与标记"></a></p>
+
+[地图与标记](docs/maps.md#简体中文) · [楼宇一览](docs/campus-buildings.md#简体中文)
+
+## 选择角色
+
+新玩家会随机获得一只小动物，也可点下方名字直接选择。小动物免费穿戴全部 128 套造型。人类角色用对局积分解锁服饰。两类角色分别保留各自的搭配。
+
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=red-panda&amp;outfit=014"><img width="82%" src="docs/readme/store.webp" alt="选择角色"></a></p>
+
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=panda">大熊猫</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=red-panda">小熊猫</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=dog">狗</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=cat">猫</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=fox">狐狸</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=rabbit">兔子</a><br>
+<a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=wolf">狼</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=ox">牛</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=sheep">绵羊</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=lion">狮子</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=tiger">老虎</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=koala">考拉</a></p>
+
+[查看全部 128 套造型](docs/outfits.zh-Hans.md)
+
+## 操作
+
+| 按键 | 操作 |
+| --- | --- |
+| `W A S D` / `Shift` / `Ctrl` | 移动、冲刺、蹲下 |
+| `Space` | 离机、开伞、落地后跳跃 |
+| `鼠标` | 移动鼠标瞄准，左键射击，按住右键开镜 |
+| `R` / `Q` / `B` | 换弹、切枪、装备 |
+| `E` | 开门，在终端长按操作 |
+| `V` / `M` / `鼠标中键` | 切换视角、打开地图、标记准星位置 |
+| `Esc` / `Alt ⌥` / `H` | 释放鼠标、按住临时释放、设置与改键 |
+| `F` / `F3` | 全屏、显示帧率 |
+
+## 保存进度
+
+网页版只记住是否看过新手指引。要保存与电脑对局的进度、装备和战绩，请完整解压 [ZIP](https://github.com/ottonicolo/PolyU-Battleground/releases/latest/download/PolyU-Battleground.zip)，保留同目录下的 data 文件夹，用 Chrome 或 Edge 打开 **开始.html** 或 **Start.html**。
+
+存档保存在当前浏览器中。移动游戏或更换浏览器前，请在**战绩**中导出存档。联机房间需要网络，对局结束后无法通过本地存档重开房间。
+
+---
+
+[开发](docs/development.md) · [测试](docs/verification.md) · [版本](https://github.com/ottonicolo/PolyU-Battleground/releases) · [鸣谢与数据来源](site/NOTICE.txt)
+
+独立制作的校园游戏，与香港理工大学无隶属关系。场景采用香港地政总署提供的地理数据并作游戏化调整。 [CSDI](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC)

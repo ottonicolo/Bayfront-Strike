@@ -1,28 +1,37 @@
 import {initStage} from './renderer.js'
 import {controls} from './controls.js'
-import {createProfile} from './profile.js'
+import {createProfile,maxSize} from './profile.js'
 import {createSound} from './sound.js'
 import {hud,accuracy,measure} from './hud.js'
 import {createGame} from './battle.js'
-import {arenas} from './arena.js'
 import {gear,loadout,mains} from './ordnance.js'
-import {languages,t,translate} from './language.js'
+import {t,translate} from './language.js'
+import {bindLobby,isRoyale,lobbyLink,paintLobby} from './lobby-menu.js'
 import {aimPoint} from './perspective.js'
 import {store} from './store.js'
-import {previewLook} from './wardrobe.js'
+import {previewLook,forFace} from './wardrobe.js'
+import {avatarKind,characterArt,humans,isAnimal,portraitCell,species} from './species.js'
+import {partyRoom} from './party-room.js'
+import {createSession} from './session.js'
+import {firstVisit,remember,practice,lesson} from './intro.js'
+
+import {progressTrack} from './loading.js'
 
 const $=id=>document.getElementById(id)
 const body=document.body,profile=createProfile(),audio=createSound()
 const external=new URLSearchParams(location.search)
-const overrides={}
-for(const key of ['arena','mode','level','weapon','lang','quality']){
+const overrides={...lobbyLink(external),...$('front').pendingLobby}
+for(const key of ['weapon','quality']){
   if(external.has(key))overrides[key]=external.get(key)
 }
 if(Object.keys(overrides).length)profile.configure(overrides)
+const featuredAnimal=species.indexOf(external.get('animal'))
+if(!profile.offline&&featuredAnimal>=0)profile.dress(forFace(profile.locker,humans+featuredAnimal))
 if(['first','third'].includes(external.get('view')))profile.viewpoint(external.get('view')==='third')
 
-let stage,game,state='menu',frame=0,previous=0,accumulator=0,savedAt=0,loading=0,lineup=0
-let accept=null,returnTo='',lastAction='',selection=0
+let stage,game,state='menu',frame=0,previous=0,accumulator=0,savedAt=0,lineup=0
+let preload=-1
+let accept=null,returnTo='',lastAction='',selection=0,translated=''
 const input=controls(profile,{
   state:()=>state,game:()=>game,release:pause,
   full,options:openSettings,shop:openKit,resume,escape,hold,map:openMap,viewpoint:toggleView,
@@ -31,15 +40,113 @@ const input=controls(profile,{
 })
 const display=hud(input,audio)
 const shop=store(profile,()=>{stage?.configure(profile.options,profile.locker)})
+let session=null,networkTimer=0
+const room=partyRoom(profile,{
+  start({seed},snapshot){
+    room.close()
+    begin(()=>{
+      session=createSession(room.link,snapshot,seed)
+      body.dataset.self=snapshot.self
+      body.dataset.partySize=snapshot.members.length
+      return session.game
+    })
+  },
+  changed(snapshot){
+    if(!session||snapshot.phase==='idle'||snapshot.phase==='error')return
+    body.dataset.partySize=snapshot.members.length
+    session.roster(snapshot)
+    statusLine()
+  },
+  data(payload,from){session?.data(payload,from)},
+  leave(reason,id){if(!id&&session)toRoom()},
+  back(){setState('menu');showMenu()},
+  end(){if(session)toRoom()}
+})
+function statusLine(){
+  const line=$('connection')
+  const s=room.link.state
+  const message=!session?'':s.phase==='reconnecting'||session.stale?t('partyStatus_reconnecting'):session.waiting?t('syncPlayers'):''
+  if(line.textContent!==message){line.textContent=message;line.hidden=!message}
+}
+function openRoom(){
+  if(state!=='menu')return
+  setState('room')
+  room.open()
+}
+function shutdown(){
+  stop()
+  clearInterval(networkTimer);networkTimer=0
+  session?.close();session=null
+  delete body.dataset.self
+  delete body.dataset.partySize
+  statusLine()
+  game=null
+  input.leave();audio.pause()
+}
+function toRoom(){
+  selection++
+  shutdown()
+  showMenu()
+  setState('room')
+  room.open()
+}
+function returnRoom(){
+  if(!session)return
+  if(!room.link.end())toRoom()
+}
+let follow=null,exitLesson=null,practising=false
+function choose(next){
+  if(!firstVisit()){next();return}
+  follow=next
+  setState('welcome')
+}
+function cancelWelcome(){
+  follow=null
+  setState('menu')
+  showMenu()
+}
+function learn(){
+  practising=true
+  $('introSkip').hidden=false
+  $('introSkip').classList.add('available')
+  begin(practice)
+}
+function next(){
+  const action=follow
+  follow=null
+  remember()
+  if(practising){
+    selection++
+    exitLesson?.();exitLesson=null
+    practising=false
+    $('introSkip').classList.remove('available')
+    shutdown()
+  }
+  setState('menu')
+  showMenu()
+  action?.()
+}
+$('online').onclick=()=>choose(openRoom)
+$('welcomeClose').onclick=cancelWelcome
+$('beginner').onclick=learn
+$('veteran').onclick=next
+$('introSkip').onclick=next
+$('replayIntro').onclick=()=>{
+  if(returnTo!=='menu')return
+  input.quit()
+  follow=openSettings
+  learn()
+}
 function setState(next){
   if(state==='tactical'&&next!=='tactical')display.unmap()
   if(state==='outfitter'&&next!=='outfitter')shop.close()
   state=next;body.dataset.state=state
   const front=!game||state==='starting'
-  const sheet=!['menu','starting','playing'].includes(state)
+  const sheet=!['menu','starting','playing','tutorial'].includes(state)
+  $('lesson').hidden=state!=='tutorial'&&!(state==='starting'&&practising)
   $('front').hidden=!front
   $('front').inert=sheet||state==='starting'
-  $('hud').hidden=front||state==='summary'
+  $('hud').hidden=front||state==='summary'||state==='tutorial'
   $('overlay').hidden=!sheet
   for(const el of $('overlay').children)el.hidden=el.id!==state
   if(sheet){
@@ -52,18 +159,48 @@ function storageStatus(){
   const status=profile.status
   return t(status==='memory'||status==='invalid'?status:'savedLocal')
 }
+function showAvatar(){
+  const face=profile.locker.worn.face,avatar=avatarKind(face),pet=isAnimal(face)
+  const ready=body.dataset.loaded==='true'
+  $('avatarChoice').hidden=!ready
+  $('speciesChoice').hidden=!ready||!pet
+  $('avatar').value=avatar
+  $('avatar').dataset.face=face
+  $('avatarName').dataset.t=avatar
+  $('avatarName').textContent=t(avatar)
+  $('world').dataset.face=face
+  if(pet){
+    $('species').value=String(face-humans)
+    $('speciesName').dataset.t=characterArt(face)
+    $('speciesName').textContent=t(characterArt(face))
+    portraitCell($('speciesArt'),face)
+  }
+  const key=pet?'wardrobe':'store',button=$('store'),label=button.querySelector('span')
+  label.dataset.t=key
+  label.textContent=t(key)
+  button.dataset.label=key
+  button.title=t(key)
+  button.setAttribute('aria-label',t(key))
+  if(ready)$('portraits').slides?.select(characterArt(face))
+}
+function changeAvatar(){
+  if(state!=='menu'||body.dataset.loaded!=='true')return
+  const {worn,other}=profile.locker,category=$('avatar').value,pet=isAnimal(worn.face)
+  const person=pet?other:worn
+  const next=category==='animal'?(pet?humans+Number($('species').value):other.face):
+    person.face%4+(category==='female'?4:0)
+  if(worn.face!==next&&profile.dress(forFace(profile.locker,next)))stage?.configure(profile.options,profile.locker)
+  showAvatar()
+}
+for(const id of ['avatar','species'])$(id).oninput=$(id).onchange=changeAvatar
 function showMenu(){
   const p=profile.options
-  const royale=p.mode==='royale'
-  body.dataset.menuMode=p.mode
-  translate(p.lang)
-  $('language').value=p.lang
-  for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.mode===p.mode)
-  $('details').textContent=t(p.mode+'Info')
-  $('arena').textContent=t(royale?'campus':p.arena)
-  $('previous').hidden=$('following').hidden=$('location').disabled=royale
-  $('level').value=p.level
-  $('difficulty').textContent=t(p.level)
+  if(translated!==p.lang){
+    translate(p.lang)
+    translated=p.lang
+  }
+  paintLobby(p,t)
+  showAvatar()
   $('web').hidden=$('nosave').hidden=profile.offline
   $('portable').hidden=$('career').hidden=!profile.offline
   $('leave').textContent=t(profile.offline?'saveMenu':'menu')
@@ -74,27 +211,19 @@ function showMenu(){
   $('play').querySelector('svg').style.display=saved?'none':''
   if(saved){
     const opts=profile.savedOptions
-    $('continue').title=t(opts.mode)+' · '+t(opts.mode==='royale'?'campus':opts.arena)
+    $('continue').title=t(opts.mode)+' · '+t(isRoyale(opts.mode)?'campus':opts.arena)
   }
   $('storageNote').hidden=!profile.offline||profile.status==='saved'
   $('storageNote').textContent=storageStatus()
   if(!document.fullscreenEnabled&&!document.documentElement.webkitRequestFullscreen)$('full').hidden=true
   audio.setVolume(p.volume)
+  if(state==='menu'&&stage&&!game&&body.dataset.loaded!=='true'&&preload!==selection)enter()
 }
 function configure(patch){
   profile.configure(patch)
   if(state==='menu')showMenu()
-  if(patch.mode&&stage&&!game)enter()
 }
-function cycle(d){
-  if(profile.options.mode==='royale')return
-  configure({arena:arenas[(arenas.indexOf(profile.options.arena)+d+arenas.length)%arenas.length]})
-}
-$('previous').onclick=()=>cycle(-1)
-$('following').onclick=$('location').onclick=()=>cycle(1)
-$('language').onchange=e=>{if(languages.includes(e.target.value))configure({lang:e.target.value})}
-$('level').onchange=e=>configure({level:e.target.value})
-for(const button of $('modes').children)button.onclick=()=>configure({mode:button.dataset.mode})
+bindLobby(()=>profile.options,configure)
 async function full(){
   try{
     if(document.fullscreenElement)await document.exitFullscreen()
@@ -105,7 +234,7 @@ async function full(){
 }
 $('full').onclick=full
 function save(){
-  if(game&&state!=='starting'&&state!=='error'&&game.phase!=='end'&&profile.offline){
+  if(game&&!session&&!practising&&state!=='starting'&&state!=='error'&&game.phase!=='end'&&profile.offline){
     if(profile.save(game))savedAt=game.time
   }
 }
@@ -115,11 +244,11 @@ function stop(){
 }
 function hold(value){
   display.release(value)
-  if(value){stop();audio.pause();save()}
+  if(value){if(!session)stop();audio.pause();save()}
   else if(state==='playing'){audio.resume();startLoop()}
 }
 function freeze(next){
-  stop()
+  if(!session)stop()
   setState(next)
   input.leave()
   display.release(false)
@@ -153,25 +282,29 @@ function openStore(outfit){
 $('store').onclick=()=>openStore()
 $('exitStore').onclick=dismiss
 function pause(){
+  if(practising)return
   if(state==='starting'){
+    if(session){leave();return}
     selection++
-    if(stage)body.dataset.loaded='true'
     game=null;setState('menu');input.leave();showMenu();audio.pause()
   }else if(state==='playing'){
-    $('resumeNote').textContent=t(game.arena.id)+' · '+t(game.mode)
+    $('resumeNote').textContent=t(game.arena.id)+' · '+t(game.options.mode)+(session?' · '+t('ongoing'):'')
     freeze('paused')
   }
 }
 function leave(){
   save()
-  game=null
-  stop();input.leave();audio.pause()
+  selection++
+  const online=!!session
+  shutdown()
+  if(online)room.link.leave()
   setState('menu');showMenu()
 }
 function openSettings(){
   if(state==='playing')pause()
   if(!['paused','menu'].includes(state))return
   returnTo=state
+  $('replayIntro').hidden=returnTo!=='menu'
   refreshOptions()
   input.keys()
   setState('options')
@@ -201,28 +334,30 @@ function dismiss(){
   setState(state==='options'?returnTo:'menu')
   if(state==='menu')showMenu()
   if(fitted){
-    if(stage)enter()
-    else load()
+    if(!stage)load()
   }
 }
 function escape(){
-  if(state==='playing'||state==='starting')pause()
+  if(state==='welcome')cancelWelcome()
+  else if(practising)next()
+  else if(state==='room')room.cancel()
+  else if(state==='playing'||state==='starting')pause()
   else if(['options','shop','record','ask','tactical','outfitter'].includes(state))dismiss()
 }
-for(const button of document.querySelectorAll('.close'))button.onclick=dismiss
+for(const button of document.querySelectorAll('.close:not(#welcomeClose)'))button.onclick=dismiss
 $('overlay').onclick=e=>{if(e.target===$('overlay')&&['options','record','ask'].includes(state))dismiss()}
 $('settings').onclick=$('adjust').onclick=openSettings
 $('resume').onclick=resume
 $('leave').onclick=$('home').onclick=leave
 function openKit(){
-  if(!game?.hero.alive||game.mode==='relay'&&game.phase!=='prepare')return
+  if(!game?.hero.alive||game.hero.drop&&game.hero.drop.stage!=='landed'||game.mode==='relay'&&game.phase!=='prepare')return
   freeze('shop')
   fillKit()
 }
 function fillKit(){
   const a=game.hero,relay=game.mode==='relay'
   $('kit').replaceChildren()
-  $('balance').textContent=relay?t('credits')+'   '+a.credits+' CR':t(game.mode)
+  $('balance').textContent=relay?t('credits')+'   '+a.credits+' CR':t(game.options.mode)
   $('trade').textContent=t(relay?'refunded':'chooseKit')
   for(const k of relay?[...loadout,'shield']:mains){
     const b=document.createElement('button')
@@ -263,7 +398,7 @@ function data(id,rows){
 }
 function career(message=''){
   const s=profile.stats
-  data('careerGrid',['matches','wins','kills','deaths','assists','best','objectives','heads','rangeBest'].map(k=>[k,s[k]]))
+  data('careerGrid',['matches','wins','kills','deaths','assists','best','objectives','heads','rounds'].map(k=>[k,s[k]]))
   $('localNote').textContent=storageStatus()
   $('transfer').textContent=message
   setState('record')
@@ -272,7 +407,7 @@ $('career').onclick=()=>career()
 $('export').onclick=()=>{
   if(!profile.offline)return
   const link=document.createElement('a')
-  link.download='Bayfront-Strike-'+new Date().toISOString().slice(0,10)+'.json'
+  link.download='PolyU-Battleground-'+new Date().toISOString().slice(0,10)+'.json'
   link.href=URL.createObjectURL(new Blob([profile.exportText()],{type:'application/json'}))
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),10000)
@@ -282,7 +417,7 @@ $('saveFile').onchange=async e=>{
   const file=e.target.files?.[0]
   e.target.value=''
   if(!file||!profile.offline)return
-  const content=file.size<=262144?await file.text().catch(()=>''):''
+  const content=file.size<=maxSize?await file.text().catch(()=>''):''
   if(state!=='record')return
   ask('importAsk','import',file.name,()=>{
     if(!profile.importText(content)){career(t('importFail'));return}
@@ -297,40 +432,60 @@ function finish(){
   $('earned').textContent=t('reward')+'   +'+income+' CR'
   $('earned').hidden=income===0
   const a=game.hero
-  const training=game.mode==='range'
+  clearInterval(networkTimer);networkTimer=0
   const solo=game.mode==='royale'
-  $('winner').textContent=t(training?'training':solo?game.winner===0?'survivor':'knockedOut':game.winner===0?'win':'lose')
-  $('winner').className=game.winner===0?'ally':'foe'
-  $('summaryMode').textContent=t(game.arena.id)+'   /   '+t(game.mode)
+  $('winner').textContent=t(solo?game.winner===0?'survivor':'knockedOut':game.winner===2?'draw':game.winner===0?'win':'lose')
+  $('winner').className=game.winner===2?'':game.winner===0?'ally':'foe'
+  $('summaryMode').textContent=t(game.arena.id)+'   /   '+t(game.options.mode)
   if(solo){
-    $('finalScore').textContent='#'+game.placement+' / '+game.actors.length
+    $('finalScore').textContent='#'+game.placement+' / '+game.actors.length/game.squadSize
     data('records',[['eliminations',a.kills],['survivedTime',measure(game.time)],['accuracy',accuracy(a)],['heads',a.heads],['damage',a.damage],['shots',a.fired]])
   }else{
-    $('finalScore').innerHTML=training?a.kills+' '+t('kills'):'<span>'+game.score[0]+'</span>  :  <span>'+game.score[1]+'</span>'
-    data('records',[training?['hits',a.hits]:['kills',a.kills],[training?'heads':'deaths',training?a.heads:a.deaths],['accuracy',accuracy(a)],['best',a.best],['damage',a.damage],game.mode==='relay'?['objectives',a.objectives]:game.mode==='clash'?['assists',a.assists]:['shots',a.fired]])
+    $('finalScore').textContent=game.score.join('  :  ')
+    data('records',[['kills',a.kills],['deaths',a.deaths],['accuracy',accuracy(a)],['best',a.best],['damage',a.damage],['objectives',a.objectives]])
   }
+  $('again').textContent=t(session?'returnRoom':'again')
+  $('home').textContent=t(session?'partyLeave':'menu')
   setState('summary');input.leave()
 }
-function tick(now){
-  frame=0
-  if(state!=='playing'||input.free)return
-  const elapsed=previous?(now-previous)/1000:0
-  const dt=Math.max(0,Math.min(elapsed,.135))
+function update(now,render){
+  if(!game||state==='summary'||state==='error'||state==='starting')return
+  const active=state==='playing'&&!input.free
+  if(!session&&!active)return
+  const elapsed=previous?Math.max(0,(now-previous)/1000):0
+  const airborne=game.hero.drop&&game.hero.drop.stage!=='landed'
+  const dt=Math.min(elapsed,session||airborne ? .48 : .135)
   previous=now
   accumulator+=dt
   const phase=game.phase
-  for(;accumulator>=1/120;accumulator-=1/120)game.step(input.read())
-  const events=game.drain()
-  stage.measure(elapsed)
-  stage.render(game,dt,events)
-  display.paint(game,stage,events)
-  if(game.phase==='end'){finish();return}
-  if(profile.offline&&(game.time-savedAt>=5||phase!==game.phase||events.some(e=>e.kind==='link')))save()
-  if(state==='playing')frame=requestAnimationFrame(tick)
+  for(;accumulator>=1/120;accumulator-=1/120){
+    const sample=active?input.read():{}
+    if(session)session.step(sample,accumulator<2/120)
+    else game.step(sample)
+  }
+  if(session){
+    statusLine()
+    if(state==='shop'&&game.mode==='relay'&&game.phase!=='prepare'&&game.phase!=='end')resume()
+  }
+  const linked=game.events.some(e=>e.kind==='link')
+  if(render&&(active||session&&state==='playing')){
+    const events=game.drain()
+    stage.measure(elapsed)
+    stage.render(game,dt,events)
+    display.paint(game,stage,events)
+  }else if(!active)game.drain()
+  if(game.phase==='end'){stop();finish();return}
+  if(!session&&profile.offline&&(game.time-savedAt>=5||phase!==game.phase||linked))save()
 }
-function startLoop(){
+function tick(now){
+  frame=0
+  update(Math.max(now,previous),true)
+  if(!frame&&(state==='playing'||session&&game?.phase!=='end'&&state!=='error'))frame=requestAnimationFrame(tick)
+}
+function startLoop(immediate=false){
   stop()
-  frame=requestAnimationFrame(tick)
+  if(immediate)tick(performance.now())
+  else frame=requestAnimationFrame(tick)
 }
 function resume(){
   if(!game||!['shop','paused','tactical'].includes(state))return
@@ -341,12 +496,14 @@ function resume(){
 async function enter(){
   if(!stage||state==='error'||state==='outfitter'||game&&state!=='starting')return
   const pending=game,target=game?.options??profile.options,ticket=++selection
+  if(!pending)preload=ticket
   const cancelled=()=>ticket!==selection||pending!==game||pending&&state!=='starting'||state==='error'
   try{
     if(!stage.prepared(target.mode)){
-      if(body.dataset.loaded==='true')loading=0
       body.dataset.loaded='false'
-      progress(26)
+      $('play').disabled=$('continue').disabled=true
+      $('avatarChoice').hidden=$('speciesChoice').hidden=true
+      progress(1)
       await stage.prepareCity()
       if(cancelled())return
     }
@@ -354,50 +511,73 @@ async function enter(){
     stage.configure(profile.options,profile.locker)
     if(pending){
       stage.select(pending,lineup)
-      profile.lineup(lineup)
+      if(!session&&!practising)profile.lineup(lineup)
     }else stage.preview(target)
-    progress(100)
+    await progress(100)
+    if(cancelled())return
+    clearTimeout($('portraits').timer)
     body.dataset.loaded='true'
+    room.progress(100)
+    showAvatar()
+    $('play').disabled=$('continue').disabled=false
   }catch(e){
     if(cancelled())return
-    if(!pending&&!stage.prepared(target.mode)){
-      body.dataset.loaded='true'
-      return
-    }
     console.error(e)
     fail(profile.offline?'localFailed':'failed')
     return
   }
   if(!pending)return
+  if(practising){
+    setState('tutorial')
+    exitLesson=lesson(game,stage,input,profile,audio,next)
+    return
+  }
   setState('playing')
-  if(document.hidden){pause();return}
+  if(session){
+    session.start()
+    statusLine()
+    networkTimer=setInterval(()=>{
+      const now=performance.now()
+      if(session&&now-previous>46)update(now,false)
+    },32)
+  }
+  if(document.hidden){pause();if(!session)return}
   save()
-  startLoop()
+  startLoop(true)
 }
-function begin(next,continuing=false){
-  audio.unlock()
-  game=next
-  lineup=continuing&&profile.locker.roll||game.seed||game.startingSeed||1
-  $('viewTouch').textContent=profile.locker.third?'1P':'3P'
-  body.dataset.gameMode=game.mode
-  $('showScore').setAttribute('aria-label',t(game.mode==='royale'?'overview':'score'))
-  savedAt=game.time
+function begin(build,continuing=false){
   setState('starting')
   $('action').textContent=t('loading')
-  input.enter()
+  if(!practising)input.enter()
+  audio.unlock()
+  try{
+    game=typeof build==='function'?build():build
+    if(!game){pause();return}
+  }catch(e){
+    console.error(e)
+    fail(profile.offline?'localFailed':'failed')
+    return
+  }
+  lineup=continuing&&profile.locker.roll||game.seed||game.startingSeed||1
+  $('viewTouch').textContent=profile.locker.third?'1P':'3P'
+  body.dataset.gameMode=game.options.mode
+  $('leave').textContent=t(session?'partyLeave':profile.offline?'saveMenu':'menu')
+  $('showScore').setAttribute('aria-label',t(game.mode==='royale'?'overview':'score'))
+  savedAt=game.time
   enter()
 }
 $('play').onclick=()=>{
-  if(profile.hasMatch())ask('startOver','newGame',t('continueText'),()=>begin(createGame(profile.options)))
-  else begin(createGame(profile.options))
+  if(body.dataset.loaded!=='true')return
+  const start=()=>choose(()=>begin(()=>createGame(profile.options)))
+  if(profile.hasMatch())ask('startOver','newGame',t('continueText'),start)
+  else start()
 }
-$('continue').onclick=()=>{
-  const next=profile.resume()
-  if(next)begin(next,true)
-}
-$('again').onclick=()=>begin(createGame(game.options))
+$('continue').onclick=()=>{if(body.dataset.loaded==='true')choose(()=>begin(()=>profile.resume(),true))}
+$('again').onclick=()=>session?returnRoom():begin(()=>createGame(game.options))
 function fail(key){
   stop()
+  if(practising){exitLesson?.();exitLesson=null;practising=false;follow=null;shutdown()}
+  if(session){shutdown();room.link.leave()}
   save()
   setState('error')
   input.leave()
@@ -406,17 +586,21 @@ function fail(key){
 }
 $('reload').onclick=()=>location.reload()
 $('world').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('resetGL')})
-addEventListener('pagehide',()=>{pause();save()})
+addEventListener('pagehide',()=>{if(session)leave();else{pause();save();room.link.leave()}})
 addEventListener('resize',()=>{
   if(!stage)return
   stage.resize()
-  if(game&&state!=='playing'&&state!=='error'&&state!=='starting')stage.render(game,0,[])
+  if(game&&!practising&&state!=='playing'&&state!=='error'&&state!=='starting')stage.render(game,0,[])
 })
-function progress(num){
-  loading=Math.max(loading,Math.round(num))
-  $('percent').textContent=loading+'%'
-  $('progress').querySelector('b').style.width=loading+'%'
-}
+room.progress(0)
+const loadTrack=progressTrack((percent,position)=>{
+  room.progress(Math.min(99,percent))
+  document.documentElement.style.setProperty('--load-progress',percent+'%')
+  document.documentElement.style.setProperty('--paint-progress',position.toFixed(3)+'%')
+  $('percent').textContent=percent+'%'
+  $('progress').querySelector('b').style.width=percent+'%'
+})
+const progress=loadTrack.load
 let initializing=false
 async function load(){
   if(initializing||state==='outfitter')return
@@ -430,6 +614,9 @@ async function load(){
   }
 }
 showMenu()
+delete $('front').pendingLobby
+for(const id of ['store','online','settings','full'])$(id).disabled=false
 const featured=previewLook(external.get('outfit'))
-if(featured)openStore(featured)
+if(room.invitation)choose(openRoom)
+else if(featured)openStore(featured)
 requestAnimationFrame(load)

@@ -1,6 +1,9 @@
-import {t} from './language.js'
+import {t,languageIndex} from './language.js'
+import {rules} from './battle.js'
+import {entrance} from './storeys.js'
 import {eye,gear,deviation,chamber,near} from './ordnance.js'
 import {clamp} from './arena.js'
+import {dropRules} from './drop.js'
 import {survey} from './survey.js'
 
 const $=id=>document.getElementById(id)
@@ -15,10 +18,10 @@ const boardLine=(...cols)=>'<div>'+cols.map(c=>'<span>'+c+'</span>').join('')+'<
 const who=a=>'<b class="'+(a.team?'foe':'ally')+'">'+name(a)+'</b>'
 export const accuracy=a=>Math.round(100*a.hits/Math.max(1,a.fired))+'%'
 function board(game){
-  let html='<div class="lineup"><h3>'+t(game.options.arena)+' · '+t(game.mode)+'</h3>'
+  let html='<div class="lineup"><h3>'+t(game.arena.id)+' · '+t(game.options.mode)+'</h3>'
   for(const side of [0,1]){
     html+='<div class="'+(side?'foe':'ally')+'">'+boardLine(side?'EMBER':'TIDAL',t('kills'),t('deaths'),t('assists'),t('damage'))+'</div>'
-    for(const a of game.actors.filter(a=>a.team===side&&(game.mode!=='range'||a.id===0||side)).sort((a,b)=>b.kills-a.kills||b.damage-a.damage)){
+    for(const a of game.actors.filter(a=>a.team===side).sort((a,b)=>b.kills-a.kills||b.damage-a.damage)){
       html+='<div class="'+(a.id?'':'mine ')+(a.alive?'':'down')+'">'+boardLine(name(a),a.kills,a.deaths,a.assists,a.damage)+'</div>'
     }
   }
@@ -26,8 +29,6 @@ function board(game){
   if($('board').innerHTML!==html)$('board').innerHTML=html
 }
 export function objective(game,input){
-  if(game.mode==='range')return t('rangeInfo')
-  if(game.mode==='clash')return t(game.overtime?'overtime':'firstTo',30)
   const button=input.touch?t('interact'):input.label('KeyE')
   const id=game.linked
   if(id===-1)return game.attack===0?t('mission',button):t('defend')
@@ -50,10 +51,10 @@ function place(item,pos){
 }
 export function hud(input,sound){
   const overview=survey(input)
-  const friends=Array.from({length:4},()=>marker('friend',''))
+  const friends=Array.from({length:3},()=>marker('friend',''))
   const goals=['A','B'].map(key=>marker('beacon',key))
   let nextMap=0,lastUpdate=0,untilHit=0,untilKill=0,tipUntil=0,attackAngle=0
-  let lastGame=null,previous='',previousBoard=0,wasRelative=false
+  let lastFlight=null,lastGame=null,lastArea=null,previous='',previousBoard=0,wasRelative=false
   const feed=[]
   function note(words,time,seconds){
     text('tips',words);tipUntil=time+seconds
@@ -62,7 +63,7 @@ export function hud(input,sound){
     const watch=game.view,player=game.hero,now=game.time
     for(const e of events){
       const a=game.actors[e.id],b=game.actors[e.target],kind=e.kind
-      if(kind==='loot'){overview.loot();sound.play('buy');continue}
+      if(kind==='loot'){if(!e.id){overview.loot();sound.play('buy')}continue}
       if(kind==='storm'||kind==='out')continue
       if(kind==='prepare'){feed.length=0;continue}
       if(kind==='hit'||kind==='kill'){
@@ -87,7 +88,7 @@ export function hud(input,sound){
         continue
       }
       if(kind==='result'){
-        sound.play(e.winner===0?'win':'lose')
+        if(e.winner!==2)sound.play(e.winner===0?'win':'lose')
         continue
       }
       if(['link','break','pulse','start','buy'].includes(kind)){sound.play(kind);continue}
@@ -111,15 +112,21 @@ export function hud(input,sound){
     const live=game.phase==='live'
     const relay=mode==='relay'
     const hold=game.usable(hero)>=0
+    const door=!hold&&live&&entrance(game.arena,hero)
     const [n]=chamber(a)
     const b=k=>input.touch?t(k):input.label(k)
     let words='',progress=0
-    if(prep&&!input.touch)words=b('KeyB')+'  '+t('armory')+'     ·     '+b('Space')+'  '+t('ready')
+    const flight=a.drop?.stage
+    if(flight==='plane')words=b('Space')+'  '+t('jumpOut')+'     ·     '+b('KeyM')+'  '+t('chooseDrop')
+    else if(flight==='fall')words=b('Space')+'  '+t('deployChute')+'     ·     '+b('ShiftLeft')+'  '+t('dive')
+    else if(flight==='chute')words=['KeyW','KeyA','KeyS','KeyD'].map(b).join(' ')+'   '+t('steer')
+    else if(prep&&!input.touch)words=b('KeyB')+'  '+t('armory')+'     ·     '+b('Space')+'  '+t('ready')
     else if(live&&hero.alive){
       if(hold){
         words=t('hold')+'  '+(input.touch?t('interact'):b('KeyE'))+'   '+t(game.linked<0?'link':'break')
         progress=a.progress||.001
-      }else if(a.reload){words=t('reload');progress=a.reload}
+      }else if(door)words=b('KeyE')+'  '+t('door_'+door.action)+'   ·   '+door.h.names[languageIndex()]
+      else if(a.reload){words=t('reload');progress=a.reload}
       else if(n===0){words=(input.touch?'':b('KeyQ')+'  ')+t('empty')}
       else if(!input.touch&&n<=Math.ceil(gear[a.weapon].mag*.18)&&chamber(a)[1])words=b('KeyR')+'  '+t('KeyR')
     }
@@ -130,7 +137,7 @@ export function hud(input,sound){
       $('meter').firstElementChild.style.transform='scaleX('+progress+')'
     }
     if(input.touch){
-      show($('useTouch'),hold)
+      show($('useTouch'),hold||door)
       show($('buyTouch'),hero.alive&&(prep||!relay))
       text('jumpTouch',t(prep?'ready':'jump'))
     }
@@ -140,31 +147,45 @@ export function hud(input,sound){
       if(!active){place(goals[i],null);continue}
       const [x,z]=game.arena.goals[i]
       const distance=Math.hypot(x-a.position.x,z-a.position.z)
-      const pos=active&&distance>2.72?stage.project(x,4.07,z):null
+      const pos=active&&distance>2.72?stage.project(x,game.arena.elevation(x,z)+4.07,z):null
       place(goals[i],pos)
       goals[i].classList.toggle('hot',game.linked===i)
     }
-    for(let i=0;i<4;i++){
+    for(let i=0;i<friends.length;i++){
       const f=game.actors[i+1]
-      const pos=!f.team&&f.alive&&f!==a&&near(f.position,a.position)>1.03?stage.project(f.position.x,f.position.y+eye(f)+.57,f.position.z):null
+      const pos=f&&!f.team&&f.alive&&f.drop?.stage!=='plane'&&f!==a&&near(f.position,a.position)>1.03?stage.project(f.position.x,f.position.y+eye(f)+.57,f.position.z,f):null
       place(friends[i],pos)
     }
   }
   function paint(game,stage,events){
     const a=game.view,hero=game.hero,now=game.time,phase=game.phase
     const solo=game.mode==='royale'
-    if(lastGame!==game){
+    const flight=a.drop&&a.drop.stage!=='landed'?a.drop.stage:''
+    if(flight!==lastFlight||lastGame!==game){
+      document.body.dataset.flight=lastFlight=flight
+      show($('altimeter'),!!flight)
+      tipUntil=0;lastUpdate=0
+    }
+    const canvas=$('world')
+    if(canvas.dataset.area!==game.arena.id)canvas.dataset.area=game.arena.id
+    if(canvas.dataset.weather!==stage.stats.weather)canvas.dataset.weather=stage.stats.weather
+    if(canvas.dataset.light!==stage.stats.light)canvas.dataset.light=stage.stats.light
+    if(canvas.dataset.phase!==phase)canvas.dataset.phase=phase
+    if(lastGame!==game||lastArea!==game.arena){
+      lastArea=game.arena
       lastGame=game;nextMap=lastUpdate=previousBoard=untilHit=untilKill=tipUntil=0
       feed.length=0
       overview.init(game)
       text('place',t(game.arena.id))
+      $('squadmates').hidden=game.squadSize===1
+      $('squadmates').replaceChildren()
       $('blue').dataset.caption=solo?t('remaining'):''
       $('red').dataset.caption=solo?t('eliminations'):''
       wasRelative=false
       if(input.touch)note(t('mapMarkTouch'),now,3.8)
       else if(input.drag)note(t('drag'),now,5)
-      else if(solo)note(input.label('KeyM')+'   '+t('overview')+'    ·    '+t('guideSupplies'),now,5.4)
-      else{
+      else if(solo&&!flight)note(input.label('KeyM')+'   '+t('overview')+'    ·    '+t('guideSupplies'),now,5.4)
+      else if(!flight){
         const keys=['KeyW','KeyA','KeyS','KeyD'].map(input.label).join(' ')
         const loadout=game.mode==='relay'?'':input.label('KeyB')+'  '+t('armory')+'    ·    '
         note(keys+'   '+t('move')+'    ·    '+loadout+'Esc   '+t('pause'),now,4.1)
@@ -180,29 +201,52 @@ export function hud(input,sound){
     const outside=solo&&overview.update(sound)
     if(now>=lastUpdate||events.length&&(!solo||events.some(e=>!e.id||e.target===0||e.kind==='kill'||e.kind==='out'))){
       lastUpdate=now+.097
+      if(game.squadSize===4){
+        const panel=$('squadmates')
+        for(let i=1;i<4;i++){
+          const f=game.actors[i]
+          let row=panel.children[i-1]
+          if(!row){
+            row=document.createElement('div')
+            row.append(document.createElement('span'),document.createElement('b'))
+            panel.append(row)
+          }
+          if(row.firstChild.textContent!==f.name)row.firstChild.textContent=f.name
+          row.classList.toggle('down',!f.alive)
+          const health=f.alive?String(f.hp):'×'
+          if(row.lastChild.textContent!==health){row.lastChild.textContent=health;row.style.setProperty('--hp',f.hp+'%')}
+        }
+      }
       text('hp',a.hp);text('armor',a.shield)
       $('bar').style.setProperty('--value',a.hp+'%')
       $('hp').parentElement.classList.toggle('low',a.hp<=28)
       $('armor').parentElement.classList.toggle('spent',!a.shield)
       const [n,total]=chamber(a)
-      text('ammo',n);text('supply','/ '+(game.mode==='range'?'∞':total))
+      text('ammo',n);text('supply','/ '+total)
       $('ammo').classList.toggle('low',n<=Math.ceil(gear[a.weapon].mag*.18))
       text('gun',gear[a.weapon].name)
       text('blue',solo?game.alive:game.score[0]);text('red',solo?hero.kills:game.score[1])
-      show($('red'),game.mode!=='range')
+      show($('red'),true)
       text('time',game.overtime?'OT':measure(solo?game.zone.seconds:game.remaining))
       $('time').classList.toggle('running',solo?outside||game.zone.closing:phase==='live'&&(game.linked>=0||game.remaining<=10))
       const relay=game.mode==='relay'
-      const line=relay?game.count(0)+'   /   '+t('round',game.round)+'  ·  '+t(game.attack===0?'attack':'defense')+'   /   '+game.count(1):t(game.mode)
-      text('targetLine',solo?t(game.zone.closing?'phaseMove':'phaseHold',game.zone.stage):line)
-      const task=solo?outside?t('returnRing'):hero.grace>0?t('protection',Math.ceil(hero.grace)):'':relay||game.mode==='clash'?objective(game,input):''
+      if(flight){
+        const height=Math.max(0,Math.round(a.position.y-a.drop.y))
+        text('airHeight',height+' m')
+        text('airSpeed',Math.round(Math.max(0,-a.vy)*3.6)+' km/h')
+        $('altimeter').querySelector('i span').style.transform='scaleY('+clamp(height/170,0,1)+')'
+        text('time',flight==='plane'?measure(Math.max(0,dropRules.autoExit-game.time)):height+' m')
+      }
+      const line=relay?t('round',game.round)+'   ·   '+t(game.attack===0?'attack':'defense'):t(game.zone.closing?'phaseMove':'phaseHold',game.zone.stage)
+      text('targetLine',flight?t(flight)+'  ·  '+t(stage.stats.weather)+'  ·  '+t(stage.stats.light):solo&&game.squadSize>1?t('teamsLeft',game.teams)+'   ·   '+line:line)
+      const task=flight==='plane'?t('autoJump',Math.ceil(Math.max(0,dropRules.autoExit-game.time))):flight?'':solo?outside?t('returnRing'):hero.grace>0?t('protection',Math.ceil(hero.grace)):'':objective(game,input)
       text('task',task)
-      show($('task'),!!task&&phase!=='between'&&(solo||phase==='prepare'||game.linked>=0||now<7||game.overtime||game.mode==='clash'))
+      show($('task'),!!task&&phase!=='between'&&(solo||phase==='prepare'||game.linked>=0||game.remaining>rules.relay.time-7))
       show($('spectating'),!hero.alive&&phase==='live')
       if(!hero.alive)text('spectating',hero.respawn>0?t('respawn',Math.ceil(hero.respawn)):a===hero?t('out'):t('spectate',a.name)+'   ·   '+t('nextAlly'))
       show($('banner'),phase==='between')
       if(phase==='between'){
-        text('reason',t(game.reason));text('resultText',t(game.winner===0?'won':'lost'))
+        text('reason',t(game.round===rules.relay.half?'changeSides':game.reason));text('resultText',t(game.winner===0?'won':'lost'))
         $('resultText').className=game.winner===0?'ally':'foe'
       }
       if(!$('fps').hidden)text('fps',stage.stats.fps+' FPS   '+stage.stats.width+' × '+stage.stats.height)
@@ -215,7 +259,7 @@ export function hud(input,sound){
     }
     show($('hit'),untilHit>now)
     show($('confirm'),untilKill>now)
-    const dot=a.alive&&a.ads<.81&&!a.progress&&!a.reload&&(phase==='live'||phase==='prepare')
+    const dot=!flight&&a.alive&&a.ads<.81&&!a.progress&&!a.reload&&(phase==='live'||phase==='prepare')
     show($('reticle'),dot)
     if(dot)$('reticle').style.setProperty('--spread',Math.round(4+deviation(a)*innerHeight*.39)+'px')
     if(hero.ads>.05||hero.speed>.5||hero.progress>0||hero.fire<.25||hero.hit<.25)tipUntil=0

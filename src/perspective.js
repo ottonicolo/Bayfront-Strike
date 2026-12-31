@@ -1,9 +1,9 @@
 import {Vector3} from 'three'
-import {clamp,slabTime} from './arena.js'
+import {clamp} from './arena.js'
 import {angular,eye,look,trace} from './ordnance.js'
+import {spaceRay} from './storeys.js'
 
 const up=new Vector3(0,1,0)
-const blockers=new WeakMap()
 const pitchOf=a=>clamp(a.pitch+a.punch,-1.56,1.56)
 const centerOf=(a,p)=>p.copy(a.position).addScaledVector(up,eye(a))
 const edge=(d,x,w)=>d>0?(w-x)/d:d<0?(-w-x)/d:Infinity
@@ -11,10 +11,10 @@ const edge=(d,x,w)=>d>0?(w-x)/d:d<0?(-w-x)/d:Infinity
 function sight(game,origin,forward){
   const {arena,actors,view}=game
   const hit=trace(arena,actors,view,origin,forward)
-  if(hit.target)return hit.point
+  if(hit.target||view.inside)return hit.point
   const stop=Math.min(edge(forward.x,origin.x,arena.width),edge(forward.z,origin.z,arena.depth))
   if(!Number.isFinite(stop)||hit.solid&&hit.distance<=stop)return hit.point
-  const distance=stop<hit.distance?stop:arena.wallDistance(origin,forward,stop)
+  const distance=stop<hit.distance?stop:spaceRay(arena,view,origin,forward,stop)
   return hit.point.copy(origin).addScaledVector(forward,distance)
 }
 
@@ -23,55 +23,27 @@ export function aimPoint(game){
   return sight(game,centerOf(a,new Vector3()),look(a.yaw+a.sway,pitchOf(a)))
 }
 
-function cameraSolids(arena){
-  let solids=blockers.get(arena)
-  if(solids)return solids
-  solids=arena.blocks.slice()
-  for(const roof of arena.canopies||[]){
-    const {x,z,w,d,h}=roof
-    solids.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y0:h-.072,y1:h+.38})
-    for(const s of [-1,1]){
-      if(w>=12)solids.push({x0:x-3.28,x1:x+3.28,z0:z+s*d/2-.17,z1:z+s*d/2+.17,y0:h-.73,y1:h})
-      if(d>=12)solids.push({z0:z-3.28,z1:z+3.28,x0:x+s*w/2-.17,x1:x+s*w/2+.17,y0:h-.73,y1:h})
-    }
+function clearance(arena,actor,p,offset,pad,sample){
+  const border=pad+.077
+  let t=actor.inside?1:Math.min(1,edge(offset.x,p.x,arena.width-border),edge(offset.z,p.z,arena.depth-border))
+  if(t<=0)return 0
+  t=spaceRay(arena,actor,p,offset,t)
+  const space=pad+.03
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    sample.set(p.x+i*space,p.y-space,p.z+j*space)
+    t=spaceRay(arena,actor,sample,offset,t)
+    sample.y=p.y+space
+    t=spaceRay(arena,actor,sample,offset,t)
+    if(!t)return 0
   }
-  blockers.set(arena,solids)
-  return solids
-}
-
-function clearance(arena,p,offset,pad,box,sample){
-  const {x,y,z}=p,u=offset.x,v=offset.y,w=offset.z
-  const border=pad+.187
-  let t=Math.min(1,edge(u,x,arena.width-border),edge(w,z,arena.depth-border))
-  if(v<0)t=Math.min(t,(pad+.068-y)/v)
-  const xmin=x+Math.min(0,u)-pad-.09,xmax=x+Math.max(0,u)+pad+.09
-  const zmin=z+Math.min(0,w)-pad-.09,zmax=z+Math.max(0,w)+pad+.09
-  const ymin=y+Math.min(0,v)-pad-.08,ymax=y+Math.max(0,v)+pad+.08
-  const solids=cameraSolids(arena)
-  for(let i=0;i<solids.length;i++){
-    const b=solids[i]
-    if(b.x0>xmax||b.x1<xmin||b.z0>zmax||b.z1<zmin||b.y0>ymax||b.y1<ymin)continue
-    const width=pad+(b.style==='building'?.086:.027)
-    box.x0=b.x0-width;box.x1=b.x1+width
-    box.z0=b.z0-width;box.z1=b.z1+width
-    box.y0=b.y0-pad-.033;box.y1=b.y1+pad+.038
-    t=Math.min(t,slabTime(x,y,z,u,v,w,box))
-  }
-  if(arena.ridges.length){
-    for(let i=0;i<4;i++){
-      sample.set(x+(i&1?pad:-pad),y-pad-.052,z+(i&2?pad:-pad))
-      t=arena.wallDistance(sample,offset,t)
-    }
-  }
-  return clamp(t,0,1)
+  return clamp(t-.001,0,1)
 }
 
 export function followCamera(){
   const eyePos=new Vector3(),forward=new Vector3(),offset=new Vector3(),side=new Vector3()
   const sample=new Vector3(),line=new Vector3(),last=new Vector3()
   const pose={position:new Vector3(),yaw:0,pitch:0,roll:0,third:false}
-  const box={x0:0,y0:0,z0:0,x1:0,y1:0,z1:0}
-  let subject,level,travel=1,show=false,lateral=1
+  let subject,level,space,travel=1,show=false,lateral=1
   function reset(){
     subject=level=null
     travel=1;show=false;lateral=1
@@ -79,7 +51,7 @@ export function followCamera(){
   function obstructed(arena,target,t){
     sample.copy(eyePos).addScaledVector(offset,t)
     line.subVectors(target,sample)
-    return arena.wallDistance(sample,line,1)<.9999999
+    return spaceRay(arena,subject,sample,line,1)<.9999999
   }
   function visibleDistance(arena,target,limit){
     if(!obstructed(arena,target,limit))return limit
@@ -104,8 +76,9 @@ export function followCamera(){
       pose.roll=-fall*.16
       return pose
     }
-    const changed=subject!==a||level!==arena||last.distanceToSquared(eyePos)>9
-    subject=a;level=arena;last.copy(eyePos)
+    const spaceId=a.inside?a.place:0
+    const changed=subject!==a||level!==arena||space!==spaceId||last.distanceToSquared(eyePos)>9
+    subject=a;level=arena;space=spaceId;last.copy(eyePos)
     if(changed){travel=1;show=true;lateral=1}
     const down=clamp((-pitch-.28)/.54,0,1)
     const rise=clamp((pitch-.92)/.32,0,1)
@@ -115,7 +88,7 @@ export function followCamera(){
     if(!hip)return pose
     const tangent=Math.tan(fov*Math.PI/360)
     const span=Math.max(1.041,.819/Math.max(.385,aspect))
-    const rear=clamp(span/tangent,1.14,3.31)*(1-.065*a.crouch)
+    let rear=clamp(span/tangent,1.14,3.31)*(1-.065*a.crouch)
     const shoulder=clamp(.512*aspect,.491,.73)
     const pad=clamp(.065/(arena.scale||1)*Math.sqrt(1+tangent*tangent*(1+aspect*aspect))+.032,.174,.308)
     look(yaw,pitch,forward)
@@ -127,14 +100,17 @@ export function followCamera(){
     function seat(x,y){
       radius=Math.hypot(x,y)
       offset.crossVectors(side,forward).multiplyScalar(y).addScaledVector(forward,-rear).addScaledVector(side,x)
-      room=clearance(arena,eyePos,offset,pad,box,sample)
+      room=clearance(arena,a,eyePos,offset,pad,sample)
     }
     function probe(amount){
       const x=(shoulder+.285*tilt)*amount,y=.058+.474*(1-amount)+.37*tilt
       seat(x,y)
-      if(room*rear>.615&&room*radius<.385&&range>3){
-        const lift=Math.sqrt(Math.max(0,(.385/room)**2-x*x))
-        seat(x,Math.min(Math.max(.736,1.94-aspect),lift))
+      if(room*rear>.615&&range>1.15){
+        const gap=.385*(range+room*rear)/Math.sqrt(range*range-.385**2)
+        if(room*radius<gap){
+          const lift=Math.sqrt(Math.max(0,(gap/room)**2-x*x))
+          seat(x,Math.min(Math.max(.736,1.94-aspect),lift))
+        }
       }
       return !obstructed(arena,target,room)
     }
@@ -163,6 +139,11 @@ export function followCamera(){
     const near=clamp((3.14-range)/1.89,0,1)
     const safety=.286+(.178+.233*near+(a.weapon==='marksman'?.145:0))*tilt+.216*rise
     show=show?room*rear>.615&&gap(room)>safety:room*rear>.748&&gap(room)>safety+.032
+    if(!show&&room<.92&&room*rear>.74&&range>1.15){
+      rear=room*rear-.03
+      if(!probe(lateral))room=visibleDistance(arena,target,room)
+      show=room*rear>.70&&gap(room)>safety+.025
+    }
     if(!show){
       travel=0
       return pose

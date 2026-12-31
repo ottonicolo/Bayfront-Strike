@@ -1,5 +1,4 @@
-import {Matrix4,Vector3,Box3,Frustum} from 'three'
-import {arenaScreen} from './arena-screen.js'
+import {Matrix4,Vector3,Box3,Frustum,BufferGeometry,BufferAttribute,DynamicDrawUsage} from 'three'
 
 const walls=[
   [2,26,-14,17,18.85,60.9],[2,15.2,-13,15.4,18.8,61.4],[2,9.32,-11.73,13.92,12.48,18.17],[2,-10,-15,18,34.2,76],
@@ -20,6 +19,27 @@ const walls=[
 const basis=new Matrix4().makeRotationY(-.27053)
 const inverse=basis.clone().invert()
 
+export function warmGeometry(scene,draw){
+  const meshes=[],ranges=new Map()
+  try{
+    scene.traverseVisible(o=>{
+      if(!o.isMesh||o.material.visible===false)return
+      if(o.frustumCulled){
+        meshes.push(o)
+        o.frustumCulled=false
+      }
+      const g=o.geometry
+      if(ranges.has(g)||g.drawRange.count<=3)return
+      ranges.set(g,g.drawRange.count)
+      g.setDrawRange(g.drawRange.start,3)
+    })
+    draw()
+  }finally{
+    for(const o of meshes)o.frustumCulled=true
+    for(const [g,count] of ranges)g.setDrawRange(g.drawRange.start,count)
+  }
+}
+
 function shade(origin,planes){
   let count=0
   for(const wall of walls){
@@ -28,14 +48,14 @@ function shade(origin,planes){
     const y=origin.y
     const z=a===2?origin.z:origin.x
     const d=depth-z,abs=Math.abs(d)
-    if(abs<.3)continue
+    if(abs<.6)continue
     const n=planes[count++]
     n.v=a===2
     n.front=d>0
     n.depth=depth
     n.x=x;n.y=y;n.z=z
-    n.left=(l-x)/abs;n.right=(r-x)/abs
-    n.bottom=(b-y)/abs;n.top=(t-y)/abs
+    n.left=(l+.14-x)/abs;n.right=(r-.14-x)/abs
+    n.bottom=(b+.12-y)/abs;n.top=(t-.12-y)/abs
   }
   return count
 }
@@ -44,7 +64,7 @@ function covered(lo,hi,planes,count){
   for(let i=0;i<count;i++){
     const p=planes[i]
     const near=p.v?lo.z:lo.x,far=p.v?hi.z:hi.x
-    if(p.front?near<p.depth+.03:far>p.depth-.03)continue
+    if(p.front?near<p.depth+.15:far>p.depth-.15)continue
     const a=p.front?near-p.z:p.z-far,b=p.front?far-p.z:p.z-near
     if(lo.y<p.y+p.bottom*(p.bottom>0?b:a))continue
     if(hi.y>p.y+p.top*(p.top<0?b:a))continue
@@ -83,7 +103,18 @@ function throughDoor(lo,hi,eye,canSeeDoor){
     lo.z<eye.z+(60.33-eye.z)*distance&&hi.z>eye.z+(51.8-eye.z)*distance
 }
 
-const chunk=3*192
+const chunk=3*192,batch=3*24
+function regions(g,matrix,corner,size){
+  const pos=g.attributes.position,index=g.index,count=index?index.count:pos.count
+  const parts=[]
+  for(let start=0;start<count;start+=size){
+    const part=new Box3(),end=Math.min(count,start+size)
+    for(let i=start;i<end;i++)part.expandByPoint(corner.fromBufferAttribute(pos,index?index.getX(i):i).applyMatrix4(matrix))
+    parts.push(part.expandByScalar(.054))
+  }
+  return parts
+}
+
 function bounds(o,matrix,corner,unique){
   const box=new Box3()
   if(o.isInstancedMesh){
@@ -99,15 +130,10 @@ function bounds(o,matrix,corner,unique){
   }
   const {index,attributes,drawRange}=o.geometry
   const pos=attributes.position,count=index?index.count:pos.count
-  const parts=!moving&&count>chunk&&drawRange.start===0&&drawRange.count===Infinity?[]:null
+  const parts=!moving&&!o.material.transparent&&count>chunk&&drawRange.start===0&&drawRange.count===Infinity?
+    regions(o.geometry,matrix,corner,chunk):null
   if(parts){
-    for(let start=0;start<count;start+=chunk){
-      const part=new Box3(),end=Math.min(count,start+chunk)
-      for(let i=start;i<end;i++)part.expandByPoint(corner.fromBufferAttribute(pos,index?index.getX(i):i).applyMatrix4(matrix))
-      part.expandByScalar(.054)
-      parts.push(part)
-      box.union(part)
-    }
+    for(const part of parts)box.union(part)
   }else{
     for(let i=0;i<pos.count;i++)box.expandByPoint(corner.fromBufferAttribute(pos,i).applyMatrix4(matrix))
     box.expandByScalar(moving?1.35:.054)
@@ -115,11 +141,9 @@ function bounds(o,matrix,corner,unique){
   return {o,box,reach:o.userData.radius||0,parts,count}
 }
 
-export function visibility(scene,camera){
-  const items=[],corner=new Vector3()
-  const matrix=new Matrix4(),clip=new Matrix4(),position=new Vector3()
-  const frustum=new Frustum(),planes=walls.map(()=>({}))
-  const used=new Set(),shared=new Set()
+function* sceneBounds(scene,prepare){
+  const used=new Set(),shared=new Set(),meshes=[]
+  const matrix=new Matrix4(),corner=new Vector3()
   scene.updateMatrixWorld(true)
   scene.traverse(o=>{
     if(!o.isMesh)return
@@ -127,21 +151,149 @@ export function visibility(scene,camera){
     used.add(o.geometry)
   })
   scene.traverseVisible(o=>{
-    if(!o.isMesh||!o.frustumCulled||o.material.visible===false||o.material.isShaderMaterial&&!o.name.startsWith("Skyline "))return
-    matrix.multiplyMatrices(inverse,o.matrixWorld)
-    items.push(bounds(o,matrix,corner,!shared.has(o.geometry)))
+    if(!o.isMesh||!o.frustumCulled||o.material.visible===false||o.material.isShaderMaterial&&!o.name.startsWith('Skyline '))return
+    meshes.push(o)
   })
+  for(const o of meshes){
+    matrix.multiplyMatrices(inverse,o.matrixWorld)
+    const item=bounds(o,matrix,corner,!shared.has(o.geometry))
+    if(prepare)prepare(item,matrix,corner)
+    yield item
+  }
+}
+
+export function visibility(scene,camera){
+  return attach(scene,camera,Array.from(sceneBounds(scene)))
+}
+
+function reducedDetail(item,optimizer){
+  const {o,count}=item,m=o.material
+  const name=o.name||o.parent.name
+  const limit=/^(Letters · |.* · (fittings|enamel|frame[s]?|balusters)$)|canopy fittings/.test(name)?62:
+    /ferns|sprays|Pendulous foliage|Street · bark|branches and roots|grass blades|shrubs/i.test(name)?79:
+    /^Veteran trees · trunks/.test(name)?139:0
+  if(limit)item.cutoff={limit,close:true}
+  const g=o.geometry,p=g.attributes.position
+  if(o.isInstancedMesh&&name.endsWith('Street · foliage')&&g.index?.count%6===0){
+    const parts=g.index.array,subset=[]
+    for(let j=0;j<parts.length;j+=18){
+      for(let k=0;k<6;k++)subset.push(parts[j+k])
+    }
+    item.detail=detailIndex(g,new parts.constructor(subset),.512)
+    return
+  }
+  if(!optimizer||!count||count<576||m.transparent||o.isInstancedMesh||g.groups.length||m.displacementMap||
+    m.map?.isCanvasTexture||g.drawRange.start||g.drawRange.count!==Infinity||
+    !(p?.array instanceof Float32Array)||p.itemSize!==3||count%3!==0)return
+  if(limit&&(/Letters · |enamel|balusters/.test(name)||m.alphaTest>0))return
+  const index=g.index?.array??Uint32Array.from({length:p.count},(_,i)=>i)
+  const scale=o.matrixWorld.getMaxScaleOnAxis()
+  const ground=m.userData.detail?.startsWith('T')||name==='District embankments'
+  const tolerance=limit?.075:ground?.118:.274
+  const target=3*Math.max(8,Math.floor(index.length*.012))
+  const [ids,error]=optimizer.simplify(index,p.array,3,target,tolerance/scale,['ErrorAbsolute','Prune','Permissive'])
+  if(ids.length<3||ids.length>index.length*.83)return
+  item.detail=detailIndex(g,ids,error*scale)
+  if(limit||ids.length<1800)return
+  const distant=3*Math.max(8,Math.floor(index.length*.004))
+  const [far,deviation]=optimizer.simplify(index,p.array,3,distant,(ground?.46:1.02)/scale,['ErrorAbsolute','Prune','Permissive'])
+  if(far.length>=3&&far.length<ids.length*.82)item.detail.distant=detailIndex(g,far,deviation*scale)
+}
+
+function detailIndex(g,ids,error){
+  const coarse=new BufferGeometry()
+  for(const [name,a] of Object.entries(g.attributes))coarse.setAttribute(name,a)
+  coarse.setIndex(new BufferAttribute(ids,1))
+  coarse.boundingBox=g.boundingBox
+  coarse.boundingSphere=g.boundingSphere
+  return {coarse,full:g,error}
+}
+
+function batches(source,matrix,corner){
+  const count=source.index?.count??source.attributes.position.count
+  if(count<8*batch||source.groups.length)return
+  const parts=regions(source,matrix,corner,batch)
+  return {parts,source,count,mask:new Uint8Array(parts.length)}
+}
+
+function visibleBatches(group,visible){
+  const {parts,source,count,mask}=group
+  let first=parts.length,last=-1,total=0,changed=false
+  for(let i=0;i<parts.length;i++){
+    const show=Number(visible(parts[i]))
+    if(mask[i]!==show){mask[i]=show;changed=true}
+    if(!show)continue
+    first=Math.min(first,i)
+    last=i
+    total++
+  }
+  if(!total)return null
+  if(last-first+1===total){
+    source.setDrawRange(first*batch,Math.min(count,(last+1)*batch)-first*batch)
+    return source
+  }
+  if(!group.filtered){
+    const Index=source.attributes.position.count>65535?Uint32Array:Uint16Array
+    group.filtered=detailIndex(source,new Index(count),0).coarse
+    group.filtered.index.setUsage(DynamicDrawUsage)
+  }
+  if(changed){
+    const ids=source.index?.array,index=group.filtered.index
+    let n=0
+    for(let i=first;i<=last;i++){
+      if(!mask[i])continue
+      const end=Math.min(count,(i+1)*batch)
+      for(let j=i*batch;j<end;j++)index.array[n++]=ids?ids[j]:j
+    }
+    index.clearUpdateRanges()
+    index.addUpdateRange(0,n)
+    index.needsUpdate=true
+    group.filtered.setDrawRange(0,n)
+  }
+  return group.filtered
+}
+
+export async function prepareVisibility(scene,camera,pause,reduced=false){
+  const items=[]
+  let optimizer
+  if(reduced&&globalThis.WebAssembly){
+    try{
+      const {MeshoptSimplifier}=await import('three/addons/libs/meshopt_simplifier.module.js')
+      if(MeshoptSimplifier.supported){await MeshoptSimplifier.ready;optimizer=MeshoptSimplifier}
+    }catch{optimizer=null}
+  }
+  const prepare=reduced?(item,matrix,corner)=>{
+    reducedDetail(item,optimizer)
+    if(!item.parts||item.o.material.displacementMap)return
+    item.batches=batches(item.o.geometry,matrix,corner)
+    for(const level of [item.detail,item.detail?.distant]){
+      if(level)level.batches=batches(level.coarse,matrix,corner)
+    }
+  }:null
+  let next=performance.now()+10
+  for(const item of sceneBounds(scene,prepare)){
+    items.push(item)
+    if(performance.now()<next)continue
+    await pause()
+    next=performance.now()+10
+  }
+  return attach(scene,camera,items,reduced)
+}
+
+function attach(scene,camera,items,reduced=false){
+  const clip=new Matrix4(),position=new Vector3()
+  const frustum=new Frustum(),planes=walls.map(()=>({}))
   function reset(){
-    for(const {o,parts} of items){
+    for(const {o,parts,detail,batches} of items){
       o.visible=true
+      if(detail){o.geometry=detail.full;detail.level=null}
+      else if(batches)o.geometry=batches.source
       if(parts)o.geometry.setDrawRange(0,Infinity)
     }
   }
-  let screen=null
-  reset.setArena=(layout,scale)=>{screen=layout?arenaScreen(layout,basis,scene,scale):null}
-  let n=0,inside=false,door=false
+  let n=0,inside=false,door=false,previous=false
   const lo=new Vector3(),hi=new Vector3()
-  const visible=b=>clipped(b,frustum,lo,hi)&&(!inside||throughDoor(lo,hi,position,door))&&!covered(lo,hi,planes,n)&&!screen?.hides(lo,hi)
+  const visible=b=>clipped(b,frustum,lo,hi)&&(!inside||throughDoor(lo,hi,position,door))&&!covered(lo,hi,planes,n)
   scene.onBeforeRender=(renderer,scene,eye)=>{
     if(eye!==camera)return reset()
     position.setFromMatrixPosition(eye.matrixWorld).applyMatrix4(inverse)
@@ -150,10 +302,34 @@ export function visibility(scene,camera){
     inside=foyer.containsPoint(position)
     door=inside&&frustum.intersectsBox(opening)
     n=shade(position,planes)
-    screen?.prepare(position)
-    for(const {box,o,reach,parts,count} of items){
-      o.visible=(!reach||box.distanceToPoint(position)<reach)&&visible(box)
-      if(!o.visible||!parts)continue
+    const pixels=.5*(renderer?.domElement?.height||540)*eye.projectionMatrix.elements[5]
+    const coarse=typeof reduced==='function'?reduced():reduced
+    if(previous&&!coarse)reset()
+    previous=coarse
+    const zoom=Math.min(4,Math.max(.85,eye.projectionMatrix.elements[5]*.733))
+    for(const {box,o,reach,parts,count,detail,cutoff,batches} of items){
+      const distance=reach||detail||cutoff?box.distanceToPoint(position):0
+      if(cutoff)cutoff.close=!coarse||distance<cutoff.limit*zoom*(cutoff.close?1.11:.89)
+      o.visible=(!cutoff||cutoff.close)&&(!reach||distance<reach)&&visible(box)
+      if(!o.visible)continue
+      let level=null
+      if(detail){
+        const radius=Math.max(cutoff?11:21,detail.error*pixels*.565)
+        if(coarse&&distance>radius*(detail.level?.91:1.08)){
+          const far=detail.distant
+          level=far&&distance>Math.max(62,far.error*pixels*.53)*(detail.level===far?.91:1.08)?far:detail
+        }
+        detail.level=level
+        o.geometry=level?level.coarse:detail.full
+      }
+      const group=level?level.batches:batches
+      if(coarse&&group){
+        const visibleGeometry=visibleBatches(group,visible)
+        if(visibleGeometry)o.geometry=visibleGeometry
+        else o.visible=false
+        continue
+      }
+      if(level||!parts)continue
       let first=0,last=parts.length-1
       while(first<=last&&!visible(parts[first]))first++
       if(first>last){

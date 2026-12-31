@@ -83,7 +83,7 @@ function surface(hands){
         (.023+.15*inlay.y)*(.51*band+.40*rim+1.63*sweep+.21*max(0.,spec.y))*(1.-.86*min(1.,inlay.w));
       #include <opaque_fragment>`)
   }
-  m.customProgramCacheKey=()=>'bayfront-gear'
+  m.customProgramCacheKey=()=>'polyu-gear'
   return m
 }
 
@@ -257,7 +257,7 @@ function insignia(){
     a.restore()
   }
   block(0,640,1536,160,'#202931')
-  word('BAYFRONT',30,757,99,cream,703)
+  word('POLYU',30,757,99,cream,703)
   for(let i=0;i<6;i++)block(809+i*23,673,14,87,i===0?ember:cyan)
   word('04 / 7C',1003,755,85,'#bdc9c9',425)
   for(let i=0;i<10;i++){

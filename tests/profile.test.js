@@ -1,12 +1,24 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {isDeepStrictEqual} from 'node:util'
 import {Vector3} from 'three'
-import {createGame,modes} from '../src/battle.js'
+import {createGame,modes,chapterArea,castSize,rules} from '../src/battle.js'
 import {arenas} from '../src/arena.js'
 import {createProfile} from '../src/profile.js'
+import {reward} from '../src/wardrobe.js'
+import {skipDrop} from '../src/drop.js'
+
+function winRounds(game,team){
+  for(let i=0;i<rules.relay.goal&&game.phase!=='end';i++){
+    game.ready()
+    game.finish(team,'eliminated')
+    while(game.phase==='between')game.step()
+  }
+  assert.equal(game.phase,'end')
+}
 
 function environment(t,offline=true,storage=memory()){
-  const api={BAYFRONT_RELEASE:()=>offline,location:()=>({protocol:'file:'}),localStorage:()=>storage}
+  const api={POLYU_RELEASE:()=>offline,location:()=>({protocol:'file:'}),localStorage:()=>storage}
   for(const [key,get] of Object.entries(api))mock(t,key,get)
   return storage
 }
@@ -35,8 +47,8 @@ test('The web build never consults browser storage or exposes a saved match',t=>
   let accesses=0,release,protocol
   const denied=()=>{accesses++;throw Error('Unexpected access')}
   for(const name of ['localStorage','indexedDB','sessionStorage'])mock(t,name,denied)
-  mock(t,'BAYFRONT_RELEASE',()=>release)
-  const game=createGame({mode:'clash'},51)
+  mock(t,'POLYU_RELEASE',()=>release)
+  const game=createGame({mode:'coop'},51)
   mock(t,'location',()=>({protocol}))
   for([release,protocol] of [[undefined,'file:'],[false,'file:'],['true','file:'],[1,'file:'],[true,'https:'],[true,'http:'],[true,'data:']]){
     const p=createProfile()
@@ -60,9 +72,9 @@ test('Only supported settings and unique key bindings survive a reload',t=>{
   const p=createProfile()
   assert.equal(p.durable,true)
   assert.deepEqual(p.options,{lang:'en',bindings:{},volume:.65,sensitivity:1,fov:72,quality:'auto',
-    arena:'canopy',mode:'relay',level:'normal',weapon:'rifle'})
+    arena:'canopy',mode:'royale',level:'normal',weapon:'rifle'})
   const bindings={KeyW:'KeyZ',KeyS:'ArrowDown',KeyH:'F8'}
-  p.configure({bindings,lang:'zh-Hans',quality:'ultra',sensitivity:.25,fov:94,volume:0,mode:'clash',level:'expert',
+  p.configure({bindings,lang:'zh-Hans',quality:'ultra',sensitivity:.25,fov:94,volume:0,mode:'coop',level:'expert',
     arena:'switchyard',weapon:'marksman',unknown:'discard'})
   bindings.KeyW='KeyR'
   p.configure({lang:'zh',quality:'maximum',fov:95,volume:NaN,sensitivity:3,weapon:'pistol'})
@@ -70,7 +82,7 @@ test('Only supported settings and unique key bindings survive a reload',t=>{
     p.configure({bindings:map})
   }
   assert.equal(local.writes,2)
-  assert.deepEqual(createProfile().options,{lang:'zh-Hans',quality:'ultra',sensitivity:.25,fov:94,volume:0,mode:'clash',
+  assert.deepEqual(createProfile().options,{lang:'zh-Hans',quality:'ultra',sensitivity:.25,fov:94,volume:0,mode:'coop',
     level:'expert',arena:'switchyard',weapon:'marksman',bindings:{KeyW:'KeyZ',KeyS:'ArrowDown',KeyH:'F8'}})
 })
 
@@ -94,17 +106,65 @@ test('Checkpoints round-trip every mode, map and random stream through storage a
     assert.equal(p.resume(),null)
     assert.equal(p.importText(backup),true)
     const b=p.resume()
-    b.actors[3].ammo[0][1]=0
-    b.actors[8].bot.route.length=0
+    assert.equal(b.options.mode,mode)
+    assert.equal(b.arena.id,['squad','royale'].includes(mode)?'campus':arena)
+    b.actors[1].ammo[0][1]=0
+    b.actors.at(-1).bot.route.push(-1)
     assert.deepEqual(p.resume(),game)
     for(let j=0;j<363;j++){game.step();a.step()}
     assert.deepEqual(a,game)
   }
 })
 
+test('Manual players retain flight controls through aircraft, fall, chute and touchdown saves',t=>{
+  environment(t)
+  let profile=createProfile()
+  for(const mode of ['royale','squad']){
+    let game=createGame({mode},9356312)
+    function checkpoint(){
+      const label=mode+' at '+game.ticks
+      assert.equal(game.auto,false)
+      assert.ok(profile.save(game),label)
+      const text=profile.exportText()
+      assert.ok(text.length<=393216)
+      assert.equal(JSON.parse(text).match.options.mode,mode)
+      profile=createProfile()
+      const copy=profile.resume()
+      assert.ok(copy&&isDeepStrictEqual(copy,game),label)
+      game=copy
+    }
+    for(let i=0;i<230;i++)game.step()
+    assert.equal(game.hero.drop.stage,'plane')
+    game.waypoint={x:23.75,z:101.75}
+    checkpoint()
+    game.step({jump:true})
+    assert.equal(game.hero.drop.stage,'fall')
+    checkpoint()
+    game.step()
+    game.step({jump:true})
+    assert.equal(game.hero.drop.stage,'chute')
+    checkpoint()
+    const {y,z}=game.hero.position
+    game.hero.yaw=0
+    for(let i=0;i<130;i++)game.step({z:-1,boost:true})
+    assert.ok(game.hero.position.z<z-4&&game.hero.position.y<y-6)
+    const reference=game
+    checkpoint()
+    for(let i=0;i<125;i++){game.step({x:1});reference.step({x:1})}
+    assert.ok(isDeepStrictEqual(game,reference))
+    while(game.drop&&game.ticks<3700&&game.phase==='live')game.step()
+    assert.equal(game.phase,'live')
+    assert.ok(!game.drop&&game.hero.grounded&&game.hero.grace>0)
+    checkpoint()
+    game.step({jump:true})
+    assert.ok(game.hero.vy>0)
+    checkpoint()
+  }
+})
+
 test('Preparation, air movement, pending shots, link progress and a round transition are resumable',t=>{
   environment(t)
-  const p=createProfile(),game=createGame({},77)
+  const p=createProfile(),game=createGame({mode:'coop'},77)
   const checkpoint=()=>{
     assert.ok(p.save(game))
     const copy=createProfile().resume()
@@ -130,15 +190,17 @@ test('Preparation, air movement, pending shots, link progress and a round transi
   assert.equal(checkpoint().phase,'between')
 })
 
-test('Each completed battle contributes once, with separate training records',t=>{
+test('Each completed battle contributes once to the selected mode and aggregate career',t=>{
   environment(t)
-  const p=createProfile(),game=createGame({mode:'clash'},8)
-  game.hit(game.hero,game.actors[5],200,'head')
+  const p=createProfile(),game=createGame({mode:'coop'},8)
+  game.ready()
+  const target=game.actors[5],health=target.hp+target.shield
+  game.hit(game.hero,target,200,'head')
   assert.equal(p.finish(game),false)
   assert.ok(p.save(game))
   const stale=p.resume(),live=p.resume()
-  live.finish(0,'limit')
-  stale.finish(0,'limit')
+  winRounds(live,0)
+  winRounds(stale,0)
   assert.ok(p.finish(live))
   assert.equal(p.finish(live),false)
   assert.equal(p.finish(stale),false)
@@ -150,37 +212,107 @@ test('Each completed battle contributes once, with separate training records',t=
   assert.equal(next.stats.kills,1)
   assert.equal(next.stats.heads,1)
   assert.equal(next.stats.best,1)
-  assert.equal(next.stats.damage,100)
-  for(const kills of [3,1]){
-    const range=createGame({mode:'range'},44)
-    for(let n=0;n<kills;n++)range.hit(range.hero,range.actors[5+n],200,'body')
-    range.finish(0,'training')
-    assert.ok(next.save(range))
+  assert.equal(next.stats.damage,health)
+  for(const [mode,kills] of [['royale',3],['squad',1]]){
+    const match=createGame({mode},44)
+    assert.ok(skipDrop(match))
+    for(const enemy of match.actors.slice(5,5+kills)){
+      enemy.grace=0
+      match.hit(match.hero,enemy,200,'body')
+    }
+    match.placement=2
+    match.finish(1,'eliminated')
+    assert.ok(next.save(match))
   }
-  const relay=createGame({mode:'relay'},19)
-  for(let i=0;i<4;i++){
-    relay.ready()
-    relay.finish(1,'eliminated')
-    while(relay.phase==='between')relay.step()
-  }
-  assert.ok(next.finish(relay))
+  const campaign=createGame({mode:'campaign'},19)
+  winRounds(campaign,1)
+  assert.ok(next.finish(campaign))
   const stats=createProfile().stats
-  assert.equal(stats.matches,2)
+  assert.equal(stats.matches,4)
   assert.equal(stats.wins,1)
-  assert.equal(stats.rounds,5)
-  assert.equal(stats.kills,1)
-  assert.equal(stats.byMode.relay.matches,1)
-  assert.equal(stats.byMode.clash.wins,1)
-  assert.equal(stats.byMode.range.kills,4)
-  assert.equal(stats.byMode.range.matches,2)
-  assert.equal(stats.byMode.range.wins,0)
-  assert.equal(stats.rangeBest,3)
+  assert.equal(stats.rounds,2*rules.relay.goal+2)
+  assert.equal(stats.kills,5)
+  assert.equal(stats.heads,1)
+  assert.equal(stats.best,3)
+  assert.equal(stats.byMode.coop.wins,1)
+  assert.equal(stats.byMode.squad.kills,1)
+  assert.equal(stats.byMode.royale.kills,3)
+  for(const mode of modes)assert.equal(stats.byMode[mode].matches,1)
+  assert.equal(stats.legacy.matches,0)
+})
+
+test('A multiplayer result cannot overwrite a single-player checkpoint',t=>{
+  environment(t)
+  const p=createProfile(),solo=createGame({mode:'campaign'},83)
+  assert.ok(p.save(solo))
+  const before=JSON.parse(p.exportText())
+  for(const mode of ['squad','coop']){
+    const game=createGame({mode},177)
+    game.online=true
+    assert.equal(p.save(game),false)
+    if(mode==='coop')winRounds(game,0)
+    else{game.placement=1;game.finish(0,'survived')}
+    assert.equal(p.save(game),false)
+    assert.equal(p.finish(game),false)
+    assert.equal(p.settle(game),reward(game))
+    assert.equal(p.settle(game),0)
+    assert.equal(p.stats.byMode[mode].matches,1)
+    const after=JSON.parse(p.exportText())
+    assert.equal(after.serial,before.serial)
+    assert.deepEqual(after.match,before.match)
+    assert.deepEqual(createProfile().resume(),solo)
+  }
+  assert.equal(p.stats.matches,2)
+  assert.equal(p.stats.wins,2)
+})
+
+test('Campaign saves retain the district, side switch, pending results and last-round draws',t=>{
+  environment(t)
+  const profile=createProfile()
+  for(const mode of ['campaign','coop'])for(const arena of arenas){
+    const game=createGame({arena,mode},1701)
+    const checkpoint=()=>{
+      assert.ok(profile.save(game))
+      assert.deepEqual(createProfile().resume(),game)
+      assert.deepEqual(profile.savedOptions,game.options)
+    }
+    const draw=mode==='coop'
+    for(let round=0;round<rules.relay.rounds;round++){
+      const team=!draw&&round===rules.relay.rounds-1?0:round%2
+      const chapter=Math.floor((round%12)/4)
+      assert.equal(game.round,round+1)
+      assert.equal(game.chapter,chapter)
+      assert.equal(game.attack,Number(round>=12))
+      assert.equal(game.phase,'prepare')
+      assert.equal(game.remaining,15)
+      if(round===12)assert.deepEqual(game.roundLoss,[0,0])
+      assert.equal(game.arena.id,chapterArea(game.options,chapter))
+      assert.equal(game.actors.length,castSize(mode,chapter))
+      checkpoint()
+      game.ready();game.step({z:-1});checkpoint()
+      game.finish(team,'eliminated')
+      if(game.phase==='between'){
+        checkpoint()
+        while(game.phase==='between')game.step()
+      }
+    }
+    assert.equal(game.phase,'end')
+    assert.equal(game.winner,draw?2:0)
+    assert.equal(game.reason,draw?'draw':'eliminated')
+    assert.deepEqual(game.score,draw?[12,12]:[13,11])
+    assert.ok(profile.finish(game))
+    assert.equal(createProfile().hasMatch(),false)
+  }
+  assert.equal(profile.stats.matches,6)
+  assert.equal(profile.stats.rounds,144)
+  assert.equal(profile.stats.wins,3)
 })
 
 test('Malformed JSON, invalid routes and unknown fields leave the previous checkpoint intact',t=>{
   const store=environment(t)
-  const p=createProfile(),game=createGame({mode:'clash'},33)
-  game.fire(game.hero)
+  const p=createProfile(),game=createGame({mode:'coop'},33)
+  game.ready()
+  assert.ok(game.fire(game.hero))
   game.step()
   assert.ok(p.save(game))
   const original=p.exportText(),writes=store.writes
@@ -188,11 +320,11 @@ test('Malformed JSON, invalid routes and unknown fields leave the previous check
     assert.equal(p.importText(text),false)
   }
   const invalid=[
-    d=>d.version=2,d=>d.serial=-1,d=>d.bad=1,d=>d.options.bindings={constructor:'KeyS'},
+    d=>d.version=3,d=>d.serial=-1,d=>d.bad=1,d=>d.options.bindings={constructor:'KeyS'},
     d=>d.options.bindings={'KeyH':'Escape'},d=>d.options.volume='1',d=>d.options.sensitivity=0,
     d=>d.options.bindings=JSON.parse('{"__proto__":{"foreign":true}}'),
-    d=>d.stats.byMode.range.wins++,d=>d.stats.heads++,d=>d.stats.byMode.clash.kills=-1,
-    d=>d.match.mode='relay',d=>d.match.options.arena='missing',d=>d.match.score=[0,-1],
+    d=>d.stats.byMode.campaign.wins++,d=>d.stats.heads++,d=>d.stats.byMode.coop.kills=-1,
+    d=>d.match.mode='royale',d=>d.match.options.mode='campaign',d=>d.match.options.arena='missing',d=>d.match.score=[0,-1],
     d=>d.match.phase='end',d=>d.match.options.foo=0,d=>d.match.events.push({kind:'bad'}),
     d=>d.match.events.find(e=>e.kind==='shot').start.x=10000,d=>d.match.ticks=1.5,
     d=>d.match.actors.pop(),d=>d.match.actors[0].team=1,d=>d.match.actors[0].speed=null,
@@ -203,7 +335,7 @@ test('Malformed JSON, invalid routes and unknown fields leave the previous check
     d=>d.match.actors[1].bot.route=['KeyQ'],d=>d.match.actors[1].bot.route=[-1],
     d=>d.match.actors[1].bot.route=[game.arena.nodes.length],
     d=>{const b=d.match.actors[1].bot;b.goal=game.arena.nodes.find(n=>n.id>0&&!game.arena.nav.hasEdge(0,n.id)).id;b.route=[0,b.goal]},
-    d=>{const b=game.arena.blocks[0];d.match.actors[0].position={x:(b.x0+b.x1)/2,y:0,z:(b.z0+b.z1)/2}}
+    d=>{const p=d.match.actors[0].position;p.x=-22.75;p.z=-11.25;p.y=0}
   ]
   for(const mutate of invalid){
     const changed=JSON.parse(original)
@@ -223,7 +355,7 @@ test('Storage exceptions and full disks preserve play, JSON backup and in-memory
   environment(t)
   let reads=0
   mock(t,'localStorage',()=>{reads++;throw new DOMException('Denied','SecurityError')})
-  const restricted=createProfile(),game=createGame({mode:'clash'},304)
+  const restricted=createProfile(),game=createGame({mode:'coop'},304)
   assert.equal(restricted.offline,true)
   assert.equal(restricted.durable,false)
   assert.equal(restricted.status,'memory')
@@ -239,7 +371,7 @@ test('Storage exceptions and full disks preserve play, JSON backup and in-memory
   assert.equal(full.durable,false)
   assert.equal(full.status,'memory')
   const restored=full.resume()
-  restored.finish(0,'limit')
+  winRounds(restored,0)
   assert.ok(full.finish(restored))
   assert.equal(full.finish(restored),false)
   assert.equal(full.stats.wins,1)
@@ -267,7 +399,8 @@ test('Corrupt local content is preserved until another valid checkpoint is suppl
 
 test('Rapid saves skip duplicate writes and never resurrect discarded or replaced sessions',t=>{
   const store=environment(t)
-  const p=createProfile(),game=createGame({mode:'clash'},445)
+  const p=createProfile(),game=createGame({mode:'coop'},445)
+  game.ready()
   for(let i=0;i<240;i++){
     game.step({fire:i%6===0,x:i%3===1?1:-1})
     game.drain()
@@ -280,7 +413,7 @@ test('Rapid saves skip duplicate writes and never resurrect discarded or replace
   p.discard()
   assert.equal(p.save(stale),false)
   assert.equal(p.save(game),false)
-  const newer=createGame({mode:'range'},398)
+  const newer=createGame({mode:'campaign'},398)
   assert.ok(p.save(newer))
   const next=p.resume()
   assert.ok(p.importText(p.exportText()))
@@ -288,40 +421,50 @@ test('Rapid saves skip duplicate writes and never resurrect discarded or replace
   assert.deepEqual(createProfile().resume(),newer)
 })
 
-test('Highrise allows a second jump off a raised fin and rejects an impossible ceiling',t=>{
+test('A jump beneath the Innovation Tower walkway respects its ceiling on replay',t=>{
   environment(t)
-  const game=createGame({arena:'highrise',mode:'clash'},38),p=createProfile()
-  const fin=game.arena.blocks.find(b=>b.style==='fin'&&b.y1===2.79)
-  game.hero.position.set(fin.x,fin.y1,fin.z)
-  game.arena.resolve(game.hero.position)
-  assert.equal(game.arena.surface(game.hero.position),fin.y1)
-  for(let j=0;j<32;j++)game.step({jump:j===0})
-  assert.ok(game.hero.position.y>3.58)
-  assert.equal(game.hero.grounded,false)
+  const game=createGame({arena:'switchyard',mode:'campaign'},38),p=createProfile()
+  game.ready()
+  const {arena,hero}=game,x=18.25,z=-13.75
+  const floor=arena.elevation(x,z),upper=arena.ceiling[arena.indexOf(x,z)]*.01
+  assert.ok(upper>floor+1.8&&upper<floor+2.5)
+  hero.position.set(x,floor,z)
+  for(let i=0;i<14;i++)game.step({jump:i===0})
+  assert.equal(hero.grounded,false)
+  assert.ok(hero.position.y>floor+.4)
+  assert.ok(hero.position.y+1.76<=upper+.001)
   assert.ok(p.save(game))
   const resumed=createProfile().resume()
   assert.deepEqual(resumed,game)
   const bad=JSON.parse(p.exportText())
-  bad.match.actors[0].position.y=Math.max(...game.arena.blocks.map(b=>b.y1))+.9
+  bad.match.actors[0].position.y=upper+5
   assert.equal(p.importText(JSON.stringify(bad)),false)
-  for(let j=0;j<53;j++){game.step();resumed.step()}
+  for(let j=0;j<75;j++){game.step();resumed.step()}
   assert.deepEqual(resumed,game)
   assert.equal(resumed.hero.grounded,true)
+  assert.equal(resumed.hero.position.y,floor)
 })
-test('saving on each side of a rooftop drop keeps height and momentum',t=>{
+
+test('Saving over each stair tread and while airborne keeps height and momentum',t=>{
   environment(t)
   const profile=createProfile()
-  const game=createGame({arena:'highrise',mode:'range'},1143)
-  const hero=game.hero
-  hero.position.set(16.3,2.32,0)
+  const game=createGame({arena:'highrise',mode:'campaign'},1143)
+  game.ready()
+  const {hero,arena}=game,x=-26.25,z=-34.75,start=arena.elevation(x,z)
+  hero.position.set(x,start,z)
   hero.yaw=0
-  for(let i=0;i<120;i++){
-    game.step({x:-1})
+  let air=0
+  for(let i=0;i<125;i++){
+    game.step({x:1,jump:i===5})
     assert.ok(profile.save(game),String(i))
     const {position,grounded,vy}=profile.resume().hero
     assert.deepEqual(position,hero.position)
     assert.equal(grounded,hero.grounded)
     assert.equal(vy,hero.vy)
+    if(!grounded)air++
   }
-  assert.equal(hero.position.y,0)
+  assert.ok(air>25)
+  assert.ok(hero.position.y<start-1.8)
+  assert.ok(hero.grounded)
+  assert.equal(hero.position.y,arena.surface(hero.position))
 })

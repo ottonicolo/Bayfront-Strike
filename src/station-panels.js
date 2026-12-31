@@ -37,12 +37,12 @@ function artwork(){
     ctx.restore()
   }
   const signs=[
-    ['bay','B1','紅磡灣','Hung Hom Bay',0],['bayLeft','B1','海濱中心','Bayfront Centre',-1],
-    ['bayRight','B1','紅磡灣','Hung Hom Bay',1],['arena','A1','海濱競技場','Bayfront Arena',0],
-    ['arenaLeft','A1','海濱競技場','Bayfront Arena',-1],['arenaRight','A1','海濱競技場','Bayfront Arena',1],
+    ['bay','B1','紅磡灣','Hung Hom Bay',0],['bayLeft','B1','海濱中心','PolyU Centre',-1],
+    ['bayRight','B1','紅磡灣','Hung Hom Bay',1],['arena','A1','海濱競技場','PolyU Arena',0],
+    ['arenaLeft','A1','海濱競技場','PolyU Arena',-1],['arenaRight','A1','海濱競技場','PolyU Arena',1],
     ['bus','A3','地面','Street Level',0],['road','A2','公共運輸交匯處','Transport Interchange',0],
     ['bus2','B2','置富都會','Metropolis Mall',0],['train','','列車','Trains',0],
-    ['platform','','東鐵綫   屯馬綫','East Rail Line      Tuen Ma Line',1],['hhb','B1','海濱中心','Bayfront Centre',0]
+    ['platform','','東鐵綫   屯馬綫','East Rail Line      Tuen Ma Line',1],['hhb','B1','海濱中心','PolyU Centre',0]
   ]
   for(const [i,[key,exit,cn,en,d]] of signs.entries()){
     cell(key,i%2*1024,Math.floor(i/2)*136,1024,136,()=>{
@@ -106,7 +106,7 @@ function artwork(){
     rect(0,0,374,632,'#e1e0d9')
     rect(11,9,352,59,navy)
     word('出口  Exits',35,53,34,white,204)
-    const items=[['A1','海濱競技場','Bayfront'],['A2','公共運輸交匯處','Transport Interchange'],['A3','地面','Street Level'],['B1','紅磡灣','Hung Hom Bay'],['B2','置富都會','Metropolis Mall'],['C','香港體育館','Hong Kong Coliseum']]
+    const items=[['A1','海濱競技場','PolyU'],['A2','公共運輸交匯處','Transport Interchange'],['A3','地面','Street Level'],['B1','紅磡灣','Hung Hom Bay'],['B2','置富都會','Metropolis Mall'],['C','香港體育館','Hong Kong Coliseum']]
     for(const [i,[e,n,k]] of items.entries()){
       const y=81+i*91
       rect(20,y+1,73,65,'#345374')
@@ -164,7 +164,7 @@ function artwork(){
     g.addColorStop(1,blue?'#8ed5cb':'#dc9261')
     rect(0,0,370,776,g)
     word(blue?'紅磡灣':'海濱',32,100,65,white,311)
-    word(blue?'Hung Hom Bay':'Bayfront',36,152,36,white,311)
+    word(blue?'Hung Hom Bay':'PolyU',36,152,36,white,311)
     circle(243,303,78,blue?'#fff2c9':'#f5d698')
     for(let j=0;j<11;j++){
       const x=j*35,h=74+144*Math.sin(j*2.455)**2

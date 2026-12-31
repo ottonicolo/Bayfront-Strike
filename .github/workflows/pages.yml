@@ -1,4 +1,4 @@
-name: Publish Bayfront Strike
+name: Publish PolyU Battleground
 on:
   push:
     branches: [main]

@@ -26,7 +26,7 @@ jobs:
   gameplay:
     name: Game rules, web edition and controls
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v6
         with:
@@ -60,7 +60,7 @@ jobs:
           - windows-latest
           - ${{ inputs.macos == 'Intel' && 'macos-26-intel' || 'macos-latest' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 55
     defaults:
       run:
         shell: bash
@@ -87,12 +87,12 @@ jobs:
       - name: Test both launchers and restore the match after restarting Chrome
         env:
           EXPECTED: ${{ inputs.sha256 }}
-          ARCHIVE: ${{ inputs.archive || 'target/archive/Bayfront-Strike.zip' }}
+          ARCHIVE: ${{ inputs.archive || 'target/archive/PolyU-Battleground.zip' }}
           PYTHONUTF8: '1'
-        run: python tests/portable.py --archive "$ARCHIVE" --browser chrome --swiftshader --timeout 300 --sha256 "$EXPECTED"
+        run: python tests/portable.py --archive "$ARCHIVE" --browser chrome --swiftshader --timeout 580 --sha256 "$EXPECTED"
       - name: Restore a customized outfit and a 100-player match
         env:
           EXPECTED: ${{ inputs.sha256 }}
-          ARCHIVE: ${{ inputs.archive || 'target/archive/Bayfront-Strike.zip' }}
+          ARCHIVE: ${{ inputs.archive || 'target/archive/PolyU-Battleground.zip' }}
           PYTHONUTF8: '1'
-        run: python tests/editions.py --archive "$ARCHIVE" --browser chrome --swiftshader --timeout 300 --sha256 "$EXPECTED"
+        run: python tests/editions.py --archive "$ARCHIVE" --browser chrome --swiftshader --timeout 580 --sha256 "$EXPECTED"

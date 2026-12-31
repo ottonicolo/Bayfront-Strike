@@ -1,16 +1,118 @@
+import {buildings,platforms,details,gardens,trees,roads,flights} from './polyu-outlines.js'
+import {atlasFrame} from './polyu-atlas.js'
+import {stepHeight} from './podium.js'
+
 const tau=Math.PI*2
-const deck={canopy:'#739967',switchyard:'#657783',highrise:'#718da1',campus:'#a5ad9e'}
-const paving={lab:'#93aab0',garden:'#92a48d',plaza:'#c1b898',library:'#c2b4a4',market:'#bdab8b',station:'#9aa9aa',academy:'#b7aa95',arts:'#c3aa94',residence:'#b6af99',sport:'#a9b7a0'}
-const roofs={glass:['#346b85','#81bfca','#c3e9eb'],metal:['#485971','#8ea7b8','#e0e3da'],brick:['#894f44','#ce8267','#ffd6a6'],stone:['#786951','#c8af87','#f5dfbd']}
-const cases={
-  low:['#815b39','#d29b56','#ffd479'],tower:['#223847','#496370','#88d8c9'],
-  fin:['#213542','#4a697a','#adc8cf'],bulk:['#2e424f','#9ba8aa','#dde1d3'],
-  pod:['#293e49','#647f89','#b2cbce'],wall:['#394850','#738084','#dee2d5'],
-  column:['#253942','#a5b6af','#ede8c8'],planter:['#394f47','#66875d','#b3c788']
+const surfaces=new WeakMap()
+const limits=new WeakMap()
+const transitions=new WeakMap()
+const curves=new WeakMap()
+const roofPalette={
+  brick:['#743f38','#b86349','#dd926a','#ffcd9a'],
+  stone:['#735345','#a5755a','#cb9773','#f6d9ae'],
+  silver:['#385b6b','#79aebd','#e1ecdf','#faffed'],
+  sky:['#365766','#5c8897','#91b6ba','#d1e9df'],
+  leaf:['#424e43','#658763','#83aa79','#c5d6a4']
+}
+const finishes={
+  3653218484:'silver',3659518489:'leaf',3656218490:'leaf',3658618503:'sky',
+  3645318365:'sky',3664018430:'sky',3658618440:'sky',3642718292:'stone',
+  3658218266:'stone',3655818342:'stone',3642618236:'stone',3669418502:'stone',
+  3653018611:'sky',3652918658:'sky',3667718559:'sky'
+}
+const meadow=[[-25.3,42.7,-23.6,40.9,11,40.9,12.8,42.6,12.8,99.5,11,101.2,-23.5,101.2,-25.3,99.4]]
+const lawn=[[25,-16.3,37.8,-16.3,41.5,-22.5,48.1,-22.5,49,-2.2,40,6.8,40,11.6,25,11.6],[49.4,-22.5,55,-22.5,55,-2.2,50.2,-2.2]]
+const openSpace=[[-108,35,-76,35,-76,1,-67,1,-67,35,-41,35,-41,41,-106,41],[-130,-87,-96,-87,-96,-14,-130,-14]]
+const giants=[[-14.72,55.18,4.42],[5.06,54.78,3.76]]
+function bounds(loop){
+  if(limits.has(loop))return limits.get(loop)
+  let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
+  for(let j=0;j<loop.length;j+=2){
+    l=Math.min(l,loop[j]);r=Math.max(r,loop[j])
+    t=Math.min(t,loop[j+1]);b=Math.max(b,loop[j+1])
+  }
+  const box={l,r,t,b}
+  limits.set(loop,box)
+  return box
+}
+
+function smooth(loop){
+  if(loop.length<12)return loop
+  if(curves.has(loop))return curves.get(loop)
+  const shape=[],n=loop.length
+  function put(x,z){
+    const end=shape.length
+    if(shape[end-2]===x&&shape[end-1]===z)return
+    if(end>=4){
+      const u=shape[end-2],v=shape[end-1]
+      if((x-u)*(v-shape[end-3])===(z-v)*(u-shape[end-4]))shape.length-=2
+    }
+    shape.push(x,z)
+  }
+  for(let i=0;i<n;i+=2){
+    const x=loop[i],z=loop[i+1],a=(i+n-2)%n,b=(i+2)%n
+    const ax=loop[a]-x,az=loop[a+1]-z,bx=loop[b]-x,bz=loop[b+1]-z
+    const da=Math.abs(ax)+Math.abs(az),db=Math.abs(bx)+Math.abs(bz)
+    if(da>=1&&db>=1){put(x,z);continue}
+    put(x+ax*.25/da,z+az*.25/da)
+    put(x+bx*.25/db,z+bz*.25/db)
+  }
+  curves.set(loop,shape)
+  return shape
+}
+
+export function levelEdges(arena){
+  if(!surfaces.has(arena))walkways(arena)
+  return transitions.get(arena)
+}
+
+export function walkways(arena){
+  if(surfaces.has(arena))return surfaces.get(arena)
+  const [cx,cz]=atlasFrame(arena)
+  const left=Math.floor((cx-arena.width)*2),top=Math.floor((cz-arena.depth)*2)
+  const w=Math.ceil((cx+arena.width)*2)-left,h=Math.ceil((cz+arena.depth)*2)-top
+  const stride=w+1,cells=new Uint16Array(w*h),sides=new Uint8Array(stride*(h+1))
+  const rings=[],ledges=[]
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const x=(left+i+.5)*.5-cx,z=(top+j+.5)*.5-cz
+    if(arena.walkable(x,z))cells[j*w+i]=arena.floor[arena.indexOf(x,z)]
+  }
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const p=j*stride+i,m=j*w+i
+    if(!cells[m])continue
+    const x=(left+i)*.5,z=(top+j)*.5
+    if(!cells[m-w])sides[p]|=1
+    else if(Math.abs(cells[m-w]-cells[m])>stepHeight)ledges.push(x,z,x+.5,z)
+    if(i===w-1||!cells[m+1])sides[p+1]|=2
+    if(!cells[m+w])sides[p+stride+1]|=4
+    if(i===0||!cells[m-1])sides[p+stride]|=8
+    else if(Math.abs(cells[m-1]-cells[m])>stepHeight)ledges.push(x,z,x,z+.5)
+  }
+  const steps=[1,stride,-1,-stride]
+  for(let start=0;start<sides.length;start++){
+    while(sides[start]){
+      const ring=[]
+      let p=start,last=-1
+      do{
+        const bits=sides[p]
+        if(!bits)throw Error('Open campus contour')
+        let dir=(last+1)&3
+        while(!(bits&(1<<dir)))dir=(dir+3)&3
+        if(dir!==last)ring.push((left+p%stride)*.5,(top+Math.floor(p/stride))*.5)
+        sides[p]&=~(1<<dir)
+        p+=steps[dir]
+        last=dir
+      }while(p!==start)
+      rings.push(ring)
+    }
+  }
+  surfaces.set(arena,rings)
+  transitions.set(arena,ledges)
+  return rings
 }
 
 export function paintAtlas(canvas,arena,texture){
-  const w=arena.width,d=arena.depth,scale=(arena.id==='campus'?2304:1728)/(2*d)
+  const w=arena.width,d=arena.depth,scale=(arena.id==='campus'?2432:1600)/Math.max(w,d)/2
   canvas.width=Math.round(2*w*scale)
   canvas.height=Math.round(2*d*scale)
   const g=canvas.getContext('2d')
@@ -21,277 +123,197 @@ export function paintAtlas(canvas,arena,texture){
 }
 
 export function paintGround(g,arena,texture,view){
-  const campus=arena.id==='campus',lawn=arena.id==='canopy',yard=arena.id==='switchyard'
+  const [cx,cz]=atlasFrame(arena)
   const w=arena.width,d=arena.depth
-  const halfX=view?view.w*.5/view.k:w,halfZ=view?view.h*.5/view.k:d
-  const midX=view?.x??0,midZ=view?.z??0
-  const seen=(b,pad=1)=>Math.abs(b.x-midX)<halfX+b.w*.5+pad&&Math.abs(b.z-midZ)<halfZ+b.d*.5+pad
-  let seed=99124
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  function rect(x,z,width,depth,color){
-    g.fillStyle=color
-    g.fillRect(x-width*.5,z-depth*.5,width,depth)
+  const left=cx-w,top=cz-d,right=cx+w,bottom=cz+d
+  const u=cx+(view?.x??0),v=cz+(view?.z??0)
+  const dx=view?view.w/(2*view.k):w,dz=view?view.h/(2*view.k):d
+  const x0=Math.max(left,u-dx),x1=Math.min(right,u+dx),z0=Math.max(top,v-dz),z1=Math.min(bottom,v+dz)
+  const near=(x,z,r=0)=>x>=x0-r&&x<=x1+r&&z>=z0-r&&z<=z1+r
+  const seen=(p,pad=1)=>{
+    const b=bounds(p)
+    return b.l<=x1+pad&&b.r>=x0-pad&&b.t<=z1+pad&&b.b>=z0-pad
   }
-  function edge(x,z,width,depth,ink,size){
-    g.lineWidth=size;g.strokeStyle=ink
-    g.strokeRect(x-width*.5,z-depth*.5,width,depth)
+  function line(p,close=true){
+    g.moveTo(p[0],p[1])
+    for(let k=2;k<p.length;k+=2)g.lineTo(p[k],p[k+1])
+    if(close)g.closePath()
   }
-  function round(x,z,r,ink,size=0){
+  function paint(fill,stroke,width){
+    if(fill){g.fillStyle=fill;g.fill('evenodd')}
+    if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
+  }
+  function area(shape,fill,stroke,width){
     g.beginPath()
-    g.arc(x,z,r,0,tau)
-    if(size){
-      g.strokeStyle=ink;g.lineWidth=size;g.stroke()
-    }else{g.fillStyle=ink;g.fill()}
+    for(const p of shape)line(p)
+    paint(fill,stroke,width)
   }
-  function gradient(x,z,w,d,from,to){
-    const c=g.createLinearGradient(x-w*.5,z-d*.5,x+w*.5,z+d*.5)
-    c.addColorStop(0,from);c.addColorStop(1,to)
-    return c
+  function route(p,color,width){
+    g.beginPath();line(p,false);paint(null,color,width)
   }
-  function stripes(width,depth,step,color){
+  function rect(x,z,w,d,color){
+    g.fillStyle=color
+    g.fillRect(x-w/2,z-d/2,w,d)
+  }
+  function ring(x,z,r,fill,stroke,width){
+    g.beginPath();g.arc(x,z,r,0,tau)
+    paint(fill,stroke,width)
+  }
+  function gradient(l,t,r,b,low,high){
+    const brush=g.createLinearGradient(l,t,r,b)
+    brush.addColorStop(0,low);brush.addColorStop(1,high)
+    return brush
+  }
+  function hatch(l,t,r,b,step,shade,width,horizontal=false){
+    g.beginPath()
+    for(let x=l;x<=r;x+=step){g.moveTo(x,t);g.lineTo(x,b)}
+    if(horizontal)for(let z=t;z<=b;z+=step){g.moveTo(l,z);g.lineTo(r,z)}
+    paint(null,shade,width)
+  }
+  function grass(p){
+    const {l,t,r,b}=bounds(p)
     g.save()
-    g.beginPath();g.rect(-width/2,-depth/2,width,depth);g.clip()
-    g.rotate(-.55)
-    const r=(width+depth)*.5
-    for(let x=-r;x<r;x+=step)rect(x,0,step*.44,2*r,color)
-    g.restore()
-  }
-  function grass(x,z,width,depth){
-    g.save();g.translate(x,z)
-    rect(0,0,width,depth,gradient(0,0,width,depth,'#587e54','#8eaf69'))
-    stripes(width,depth,Math.min(width/5,6),'#e4ffc310')
-    g.restore()
-  }
-  function road(at,cross){
-    g.save()
-    if(cross)g.transform(0,1,1,0,0,0)
-    g.translate(at,0)
-    rect(0,0,10,432,'#4f646b')
-    rect(0,0,8.9,432,'#53666b')
-    g.restore()
-  }
-  function crossings(at,cross){
-    g.save()
-    if(cross)g.transform(0,1,1,0,0,0)
-    g.translate(at,0)
-    for(let i=-2;i<=2;i++){
-      const k=i*84
-      for(const s of [-1,1]){
-        rect(s*4.83,k,.28,74,'#dae1cf')
-        rect(s*4.33,k,.24,74,'#f3c271')
-        rect(s*2.03,k-s*29,3.84,.32,'#e1ddbd')
-        for(let j=0;j<12;j++)rect((j-5.5)*.684,k+s*33.14,.36,3.29,'#e1ddbdad')
-      }
-      for(let j=-5;j<=5;j++)rect(0,k+5.35*j,.18,2.75,'#f4f1d8c7')
-    }
-    g.restore()
-  }
-  function park({x,z,w,d,kind}){
-    if(kind==='lawn'){
-      rect(x,z,w+.58,d+.58,'#dcd4b4')
-      grass(x,z,w,d)
-    }else if(kind==='paving'){
-      rect(x,z,w,d,'#c7c1a8')
-      for(let i=0;i<Math.floor(w/4);i++)rect(x-(w-.46)*.5+4*i,z,.15,d,'#a6ada3')
-    }else if(kind==='court'||kind==='track'){
-      g.save();g.translate(x,z)
-      if(w>d)g.rotate(Math.PI/2)
-      const line='#fff0d5c7'
-      if(kind==='court'){
-        rect(0,0,31,51,'#429d8a')
-        edge(0,0,27,46,line,.24)
-        rect(0,0,27,.26,line)
-        round(0,0,4.17,line,.27)
-        for(const s of [-1,1]){
-          edge(0,s*19.5,21,7,line,.22)
-          edge(0,s*20.25,10,5.5,line,.21)
-          round(0,s*18.9,.4,line)
-        }
-      }else{
-        rect(0,0,40,62,'#bf7054')
-        for(let j=1;j<5;j++)edge(0,0,40-j*1.824,62-j*1.824,line,.14)
-      }
-      g.restore()
-    }
-  }
-  function terrace(b){
-    const {x,z,w,d,h,ramp}=b
-    const light='#adbfcd',dark='#687987'
-    rect(x-Math.sign(x)*.66,z,w,d-2*ramp,'#24333972')
-    rect(x,z,w,d,light)
-    for(let i=0;i<2;i++){
-      const q=(i?1:-1)*(d-ramp)/2
-      rect(x,z+q,w,ramp,gradient(x,z+q,0,ramp,i?light:dark,i?dark:light))
-      for(let k=-1;k<=1;k++){
-        const u=x+w*.275*k
-        g.strokeStyle='#fff6d4c2';g.lineWidth=.16
-        for(const v of [-.6,.6]){
-          g.beginPath();g.moveTo(u-.82,z+q+v);g.lineTo(u,z+q+v+(i?-.54:.54));g.lineTo(u+.82,z+q+v);g.stroke()
-        }
-      }
-    }
-    for(let k=b.z0+.34;k<b.z1;k+=.45)rect(x,k,w-.65,.052,'#2639445e')
-    for(const s of [-1,1])rect(x+s*(w/2-.16),z,.16,d,'#ffe09b')
-    rect(x-Math.sign(x)*w/2,z,.23,d-2*ramp,'#3b5665')
-    edge(x,z,w,d,'#294963',.06*h)
-  }
-  function freight(){
-    for(let i=-w;i<w;i+=2.51)rect(i,0,.033,2*d,'#233b4f72')
-    for(let i=-d;i<d;i+=3.02)rect(0,i,2*w,.033,'#233b4f72')
-    for(const j of [-1,0,1]){
-      const x=j*(yard?12.7:13.44)
-      rect(x,0,3.08,d*2,'#475e698c')
-      for(const s of [-1,1]){
-        rect(x+1.44*s,0,.09,d*2,'#e1c998')
-        rect(x+.947*s,0,.12,d*2,'#c0c9c4')
-        for(let u=-d+.45;u<d-.24;u+=1.824)rect(x+s*1.21,u,.14,1.265,'#a19986')
-      }
-    }
-    if(yard){
-      for(const z of [-28,-11.6,11.6,28]){
-        rect(0,z,2*w,.73,'#373e4633')
-        for(let k=-w;k<w;k+=1.72)rect(k,z,1.1,.125,'#ecad62c9')
-        for(const s of [-1,1])rect((w-.32)*s,z,.64,1.05,'#e49448')
-      }
-    }
-    for(const bank of arena.ridges)terrace(bank)
-  }
-  function tree(b){
-    const x=b.x,z=b.z,r=campus?1.82+b.h*.09:1.53
-    seed=(x*18120+z*12325)>>>0
-    round(x-.56*r,z-.48*r,r,'#122b3566')
-    round(x,z,r,'#305f47')
-    for(let j=0;j<8;j++){
-      const a=tau*j/8
-      const q=x+r*.62*Math.cos(a),u=z+r*.62*Math.sin(a)
-      round(q,u,(.35+.19*rand())*r,u>z?'#79ab61':'#46794e')
-    }
-    round(x,z,.7*r,'#588e54')
-    round(x+r*.12,z+r*.11,.48*r,'#94b96c')
-    round(x,z,campus?.52:.51,'#284d40')
-  }
-  function seating(b){
-    const dir=b.x<0?1:-1
-    g.save();g.translate(b.x,b.z);g.rotate(dir>0?-2.79:-2.85159)
-    const r=b.w/2
-    g.beginPath();g.ellipse(0,0,r,b.d/2,0,0,tau)
-    g.fillStyle='#cd9d68';g.fill()
-    g.lineWidth=.18;g.strokeStyle='#624b40';g.stroke()
+    area([p],gradient(l,t,r,b,'#679362','#9ac474'),'#e4d7b4',.42)
     g.clip()
-    for(let j=-2;j<2;j+=.18)rect(0,j,b.w,.04,'#926343')
+    hatch(l,t,r,b,5.96,'#deefb21e',2.98)
     g.restore()
   }
-  function roof(b){
-    const {x,z,w,d,skin}=b
-    const [edgeColor,color,lit]=roofs[skin]
-    rect(x,z,w,d,edgeColor)
-    rect(x+.16,z+.19,w-.76,d-.86,lit)
-    rect(x,z,w-1.45,d-1.45,gradient(x,z,w,d,color,lit))
-    edge(x,z,w-2.38,d-2.38,edgeColor+'88',.28)
-    g.save();g.translate(x,z)
-    if(w<d)g.rotate(Math.PI/2)
-    const length=Math.max(w,d),breadth=Math.min(w,d)
-    const x0=length*.26,z0=breadth*.16
-    const wing=Math.min(breadth*.36,4.25)
-    rect(-length*.17-.34,-.47,length*.44,wing,'#32465075')
-    rect(-length*.17,0,length*.44,wing,'#3d5867')
-    for(let j=0;j<Math.floor(length*.44/1.48);j++){
-      rect(-length*.39+.79+j*1.48,0,1.18,wing-.38,skin==='brick'?'#896966':'#66899a')
-    }
-    rect(x0-.37,z0-.42,wing,wing,'#42545e74')
-    rect(x0,z0,wing,wing,'#ece4cc')
-    round(x0,z0,wing*.36,'#5c7578')
-    round(x0,z0,wing*.18,'#acbec0')
-    if(length>22){
-      rect(x0,-z0,wing,2.35,edgeColor)
-      rect(x0+.15,-z0+.13,wing-.43,1.81,'#c9d4cf')
-    }
-    g.restore()
-  }
-  function cover(b){
-    const {x,z,w,d,style}=b
-    const cargo=style==='cargo'
-    const [outline,color,lit]=cargo?(x>0?['#824538','#dd6949','#ffbd7a']:['#2c4e60','#438aab','#8dcce0']):cases[style]||cases.pod
-    const inset=Math.min(w,d)*(campus?.19:.077)
-    rect(x,z,w,d,outline)
-    rect(x+inset*.12,z+inset*.12,w-inset*2,d-inset*2,gradient(x,z,w,d,color,lit))
-    if(cargo||style==='fin'){
-      g.save();g.translate(x,z)
-      if(w<d)g.rotate(Math.PI/2)
-      const l=Math.max(w,d),a=Math.min(w,d),step=cargo?.44:.55
-      for(let i=step-l/2;i<l/2-step*.53;i+=step)rect(i,0,step*.39,a*.68,outline+'88')
-      g.restore()
-    }else if(style==='planter'){
-      rect(x,z,w-inset*3,d-inset*3,'#5c824b')
-    }else if(!campus){
-      const ring=Math.min(w,d)*.46
-      edge(x,z,w-ring,d-ring,outline+'8c',.064)
-      if(style==='tower'){
-        round(x,z,ring*.45,'#162d41')
-        round(x,z,ring*.32,'#77dbc3',.076)
+  function pool(){
+    const x=-115.65,z=-52.06
+    if(!near(x,z,31))return
+    rect(x,z,29,57,'#b6baaa')
+    rect(x,z,20.6,51.6,'#e2ebdb')
+    rect(x,z,19.16,50,gradient(x-10,z-23,x+10,z+22,'#37899c','#63cdd0'))
+    for(let i=-4;i<=4;i++){
+      const edge=x+i*2.25
+      rect(edge,z,.18,49,'#d2ebe0aa')
+      for(const side of [-1,1])rect(edge,z+side*22,.21,5.8,'#f7deb2')
+      if(i<4){
+        rect(edge+1.125,z,.12,45,'#13476972')
+        for(const side of [-1,1]){
+          rect(edge+1.125,z+side*22.5,1,.12,'#13476972')
+          rect(edge+1.125,z+side*25.64,.78,.86,'#718e96')
+        }
       }
-      if(b.h>1.6)rect(x,z+d*.375,w*.58,.076,z>0?'#59eed4':'#ff9168')
     }
   }
-  rect(0,0,2*w,2*d,deck[arena.id])
-  if(campus){
-    for(const draw of [road,crossings])for(const at of arena.roads){
-      if(Math.abs(at-midX)<halfX+6)draw(at,false)
-      if(Math.abs(at-midZ)<halfZ+6)draw(at,true)
-    }
-    for(const b of arena.districts){
-      if(!seen(b))continue
-      rect(b.x,b.z,b.w,b.d,paving[b.kind])
-      edge(b.x,b.z,71.8,71.8,'#ebd296a1',.65)
-      edge(b.x,b.z,69.1,69.1,'#616d6d99',.18)
-    }
-    for(const s of arena.surfaces)if(seen(s))park(s)
-  }else{
-    if(lawn)grass(0,0,2*w,2*d)
-    else freight()
-    for(const sign of [-1,1]){
-      const color=sign<0?'#ff8a58':'#62e2ca'
-      rect(0,sign*(d-5.23),w*2-.8,.16,color)
-      for(const j of [-1,1])rect(j*(w-1.09),sign*(d-3.08),.17,4.32,color)
+  function tennis(){
+    if(!near(-108,15,34))return
+    for(const x of [-118.1,-98.4]){
+      rect(x,14.5,18.8,36,'#4e826e')
+      rect(x,14.5,11,23.8,'#4d9289')
+      const cream='#e7e7c2c9'
+      for(const s of [-1,1]){
+        for(const u of [4.12,5.5])rect(x+s*u,14.5,.17,23.9,cream)
+        rect(x,14.5+s*11.9,11,.16,cream)
+        rect(x,14.5+s*6.4,8.35,.16,cream)
+      }
+      rect(x,14.5,.16,12.8,cream);rect(x,14.5,13.3,.32,'#274758')
     }
   }
-  for(let i=0;i<(campus?7000:4600);i++){
-    const a=rand(),q=rand(),len=(.035+.13*rand())*(campus?7:1)
-    const x=2*w*a-w,z=2*d*q-d
-    if(Math.abs(x-midX)<halfX+len&&Math.abs(z-midZ)<halfZ+len)rect(x,z,len,len*.41,i%3?'#fff7b717':'#12283421')
+  function tree([x,z,r]){
+    if(!near(x,z,r*1.65))return
+    ring(x-.31*r,z-.39*r,r*1.06,'#172e354a')
+    ring(x,z,r,'#366448','#31513bed',.075*r)
+    const phase=x+z*.63
+    for(let j=0;j<6;j++){
+      const a=phase+tau*j/6
+      ring(x+.58*r*Math.cos(a),z+.58*r*Math.sin(a),.4*r,Math.sin(a)>0?'#77a259':'#4b7c50')
+    }
+    ring(x+.08*r,z+.04*r,.54*r,'#619254')
+    ring(x+.14*r,z+.19*r,.37*r,'#9dbd69')
   }
-  if(texture){
-    g.save();g.globalAlpha=.25;g.globalCompositeOperation='soft-light'
-    g.drawImage(texture,-w,-d,w*2,d*2)
+  const roofs=buildings.filter(([,,shape])=>seen(shape[0],5))
+  g.save()
+  g.translate(-cx,-cz)
+  g.beginPath();g.rect(left,top,w*2,d*2);g.clip()
+  g.lineJoin='round';g.lineCap='butt'
+  rect(cx,cz,2*w,2*d,gradient(left,top,right,bottom,'#526e66','#3f625d'))
+  for(const [width,p] of roads){
+    if(!seen(p,width))continue
+    route(p,'#768580',width+2.2)
+    route(p,'#354e55',width)
+    g.setLineDash([3,3]);route(p,'#b6c8b777',.34);g.setLineDash([])
+  }
+  for(const shape of platforms)if(seen(shape[0])){
+    area(shape,'#988f75','#35484a',1.08)
+    paint(null,'#c8b594',.46)
+  }
+  for(const plot of openSpace)if(seen(plot))area([plot],'#608369')
+  pool()
+  for(const plot of gardens)if(seen(plot))area([plot],'#597950','#465b44',.13)
+  for(const [,height,shape] of roofs){
+    const h=Math.min(height*.062,3.7)
+    g.save();g.translate(-h*.79,-h)
+    area(shape,'#17293267')
     g.restore()
   }
-  for(const b of arena.blocks){
-    if(b.style==='tree'||b.style==='bench'||!seen(b,6))continue
-    const q=Math.min(b.h*(campus?.146:.19),5)
-    rect(b.x-q*.7,b.z-q,b.w+q*.46,b.d+q*.3,'#1526366a')
-  }
-  for(const b of arena.blocks){
-    if(!seen(b))continue
-    if(b.style==='building')roof(b)
-    else if(b.style==='bench')seating(b)
-    else if(b.style!=='tree'&&b.style!=='column')cover(b)
-  }
-  if(campus){
-    for(const s of arena.surfaces)if(s.kind==='water'){
-      rect(s.x,s.z,s.w,s.d,'#3489a1')
-      edge(s.x,s.z,s.w-.65,s.d-.65,'#86e5ee',.42)
-      for(let i=0;i<5;i++)rect(s.x+(rand()-.5)*s.w*.4,s.z+(rand()-.5)*s.d*.7,s.w*.39,.21,'#80d9d7')
+  for(const [key,height,shape] of roofs){
+    const [dark,base,top,trim]=roofPalette[finishes[key]??(height<=19?'stone':'brick')]
+    const {l,t,r,b}=bounds(shape[0])
+    g.save()
+    area(shape,gradient(l,t,r,b,base,top),dark,.86)
+    g.clip('evenodd')
+    paint(null,trim,.97)
+    hatch(l,t,r,b,4,'#40261e1c',.09,true)
+    if(key===3653218484){
+      for(let j=0;j<18;j++)route([-102,-113+j*2.7,-74,-139+j*3.37,-29,-169+j*4.2],'#3761784b',.65)
     }
-    for(const b of arena.canopies){
-      if(!seen(b))continue
-      g.save();g.translate(b.x,b.z)
-      rect(0,0,b.w,b.d,'#cee8ea32')
-      stripes(b.w,b.d,3.2,'#d2e9e640')
-      edge(0,0,b.w,b.d,'#42606baf',.36)
-      g.restore()
-    }
-    for(const b of arena.blocks)if(b.style==='column'&&seen(b))cover(b)
+    g.restore()
   }
-  for(const b of arena.blocks)if(b.style==='tree'&&seen(b,6))tree(b)
-  edge(0,0,w*2,d*2,'#e1e8d1',campus?1.35:.21)
+  for(const shape of details)if(seen(shape[0]))area(shape,'#f8e0bc66','#172a353d',.47)
+  tennis()
+  if(near(1,8,21)){
+    ring(1.3,8.2,15.65,'#a67a5d','#7c5642',.56)
+    ring(1.3,8.2,14.96,gradient(-10,-8,15,23,'#bd8d66','#e1b385'),'#ffddaa',.4)
+    ring(1.3,8.2,12.82,null,'#77564577',.28)
+    ring(1.3,8.2,7.65,'#95725d','#f3d19c',.34)
+  }
+  const routes=walkways(arena)
+  g.save()
+  g.beginPath()
+  for(const loop of routes)if(seen(loop))line(smooth(loop))
+  paint('#efdbb4','#564f435f',.46)
+  g.clip('evenodd')
+  hatch(Math.floor(x0/3)*3,Math.floor(z0/3)*3,x1,z1,3,'#867f6546',.055,true)
+  for(const p of [...meadow,...lawn])if(seen(p))grass(p)
+  for(const [n,x,z,a,b,s,t,c,d] of flights){
+    if(!near((x+c)/2,(z+d)/2,16))continue
+    area([[x,z,a,b,c,d,s,t]],'#b99169','#785645',.21)
+    g.beginPath()
+    for(let j=1;j<n;j++){
+      const f=j/n
+      g.moveTo(x+(s-x)*f,z+(t-z)*f)
+      g.lineTo(a+(c-a)*f,b+(d-b)*f)
+    }
+    paint(null,'#f9deb3',.139)
+  }
+  const ledges=levelEdges(arena)
+  g.beginPath()
+  for(let j=0;j<ledges.length;j+=4){
+    if(!near(ledges[j],ledges[j+1],.5))continue
+    g.moveTo(ledges[j],ledges[j+1])
+    g.lineTo(ledges[j+2],ledges[j+3])
+  }
+  paint(null,'#72594a',.19)
+  g.restore()
+  for(const treePos of trees)tree(treePos)
+  for(const [x,z,r] of giants){
+    if(!near(x,z,8))continue
+    g.beginPath();g.ellipse(x,z,4.3,1.97,-.34,0,tau)
+    paint('#a77549','#715038',.31)
+    g.save();g.clip()
+    hatch(x-5,z-4,x+5,z+4,.24,'#61412691',.08)
+    g.restore()
+    tree([x,z,r*.8])
+  }
+  if(near(-23.46,43.06,2))ring(-23.46,43.06,.89,'#c8b381','#624938',.24)
+  if(texture){
+    g.save();g.globalAlpha=.23;g.globalCompositeOperation='soft-light'
+    g.drawImage(texture,left,top,w*2,d*2)
+    g.restore()
+  }
+  g.strokeStyle='#f6e7c2';g.lineWidth=arena.id==='campus'?1.1:.26
+  g.strokeRect(left,top,w*2,d*2)
+  g.restore()
 }

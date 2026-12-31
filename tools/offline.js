@@ -1,7 +1,7 @@
 (()=>{
   'use strict'
-  globalThis.BAYFRONT_RELEASE=true
-  const files=__BAYFRONT_MANIFEST__
+  globalThis.POLYU_RELEASE=true
+  const files=__POLYU_MANIFEST__
   const root=new URL('./',location.href)
   const pending=new Map(),images=new WeakMap()
   const originalFetch=globalThis.fetch.bind(globalThis)
@@ -16,7 +16,7 @@
     for(let i=0;i<data.length;i++)data[i]=source.charCodeAt(i)
     return data
   }
-  globalThis.bayfrontResource=(id,encoded)=>{
+  globalThis.polyuResource=(id,encoded)=>{
     const task=pending.get(id)
     if(!task)return
     try{task.resolve(bytes(encoded))}catch(e){task.reject(e)}

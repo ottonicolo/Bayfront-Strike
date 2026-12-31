@@ -113,8 +113,8 @@ function library(scene,solid,maps){
   lobby.box('frame',4.35,26.56,1.71,8.64,.129,3.519,0x697073)
   lobby.box('frame',4.35,15.55,1.86,8.69,.82,4.16,0xe8e6de)
   lobby.box('lamps',4.35,15.139,1.79,7.62,.036,.234,0xfff6df)
-  lobby.title('D E P O T',4.35,15.695,3.974,3.46,.382,'#211f23')
-  lobby.title('BATTLE ARCHIVE',4.35,15.366,3.975,3.03,.299,'#29222c')
+  lobby.title('大 學 圖 書 館',4.35,15.695,3.974,3.46,.382,'#211f23')
+  lobby.title('UNIVERSITY LIBRARY',4.35,15.366,3.975,3.03,.299,'#29222c')
   emblem(d,lobby,4.35,17.435,.143,2.066)
   for(const j of [.104,8.59]){
     lobby.box('brick/solid',j,19.913,1.66,.352,17.861,3.503,0xf4e6df)
@@ -131,8 +131,8 @@ function library(scene,solid,maps){
     if(j)for(const y of [34.21,36.64,39.07])roof.box('frame',x,y,-1.925,.128,.117,3.75,0xb2aea0)
   }
   emblem(d,roof,4.7,37.069,.338,1.79)
-  roof.title('BAYFRONT',12.65,37.52,.339,10.8,1.48,'#572b32')
-  roof.title('STRIKE   /   DIVISION   01',13.17,36.12,.339,14.45,.927,'#443538')
+  roof.title('香港理工大學',12.65,37.52,.339,10.8,1.48,'#572b32')
+  roof.title('THE HONG KONG POLYTECHNIC UNIVERSITY',13.17,36.12,.339,14.45,.927,'#443538')
   for(const c of [axis(27.77,43.64,27.77,51.54),axis(36.43,61.68,36.43,53.78)]){
     c.box('frame/solid',3.95,36.424,.053,7.91,4.18,.128,0x343e43)
     for(let j=0;j<16;j++)c.box('frame',3.96,34.47+.26*j,.205,7.85,.143,.23,0x64615b,'FTD')
@@ -173,7 +173,7 @@ function stripOffice(b,first,levels,top,options={}){
   }
   if(title){
     b.box('brick',w/2,top+.171,depth+.17,w-.293,1.383,.493,0xfbf3ee)
-    b.title('B A Y F R O N T       T O W E R',w/2,top+.225,depth+.449,28.34,1.09)
+    b.title('李  嘉  誠  樓        LI KA SHING TOWER',w/2,top+.225,depth+.449,28.34,1.09)
   }
 }
 
@@ -204,7 +204,7 @@ function tower(scene,solid,maps){
   entry.box('frame',15.39,17.425,.302,12.21,1.086,.181,0x40494a)
   entry.box('frame',15.39,17.954,.394,12.199,.014,.029,0xd3c8b1)
   entry.box('frame',15.39,16.894,.394,12.199,.019,.03,0x93867c)
-  entry.title('BAYFRONT  /  TOWER',15.39,17.425,.399,11.473,.76)
+  entry.title('李 嘉 誠 樓     LI KA SHING TOWER',15.39,17.425,.399,11.473,.76)
   const terrace=axis(-13.995,15.71,16.391,15.541)
   curtain(terrace,61.92,67.83,.242,24,2,0x636e70)
   for(const u of [-7.78,10.285])entry.post('pier',u+14,64.788,9.833,.378,6.323,0xf4f0e5,24)

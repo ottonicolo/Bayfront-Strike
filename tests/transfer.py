@@ -1,3 +1,4 @@
+from picker import choose
 import argparse
 import json
 import re
@@ -9,10 +10,10 @@ from urllib.parse import unquote, urlsplit
 
 from playwright.sync_api import sync_playwright
 
-from portable import PROFILE, ROOT, require, unpack
+from portable import INTRO, PROFILE, ROOT, choose_veteran, flight, launcher, launch_button, mode_select, require, unpack, wait_check
 
 
-ORIGIN = 'https://bayfront.test/'
+ORIGIN = 'https://polyu.test/'
 WATCH = """()=>{
   window.storageAccess=[]
   for(const key of ['localStorage','indexedDB','sessionStorage']){
@@ -23,10 +24,36 @@ WATCH = """()=>{
   }
 }"""
 QUOTA = """()=>{Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError')}}"""
+WEB_WATCH = """()=>{
+  const key='polyu-battleground.intro.v1',store=localStorage
+  const access=[],writes=[]
+  let selected=false
+  document.addEventListener('click',e=>{
+    if(e.target.closest?.('#veteran,#beginner'))selected=true
+  },true)
+  for(const name of ['indexedDB','sessionStorage']){
+    Object.defineProperty(window,name,{configurable:true,get(){
+      access.push(name)
+      throw new DOMException('Unavailable','SecurityError')
+    }})
+  }
+  for(const method of ['getItem','setItem','removeItem','clear']){
+    const original=Storage.prototype[method]
+    Storage.prototype[method]=function(...args){
+      const [id,value]=args
+      if(this!==store||id!==key||method!=='getItem'&&!(method==='setItem'&&selected&&value==='done')){
+        access.push([method,id])
+      }
+      if(method==='setItem')writes.push([id,value])
+      return original.apply(this,args)
+    }
+  }
+  window.storageAudit=()=>({access,writes,keys:Object.keys(store),intro:store.getItem(key)})
+}"""
 
 
 def ready(page):
-    page.wait_for_function("""()=>document.body?.dataset.loaded==='true'||document.body?.dataset.state==='error'""")
+    wait_check(page, """()=>document.body?.dataset.loaded==='true'||document.body?.dataset.state==='error'""")
     require(page.locator('body').get_attribute('data-state') == 'menu',
             'Failed to initialize game ' + page.locator('#problem').inner_text())
 
@@ -36,7 +63,11 @@ def state(page, expected):
 
 
 def click(page, button):
-    page.locator('#' + button).click()
+    if button in ('play', 'continue'):
+        launch_button(page, button)
+        choose_veteran(page, storage=False)
+    else:
+        page.locator('#' + button).click()
 
 
 def frames(page, n=8):
@@ -55,7 +86,7 @@ def snapshot(page):
 
 
 def language(page):
-    selection = page.locator('#language').input_value()
+    selection = page.locator('#language').evaluate('e=>e.value')
     require(selection == page.locator('html').get_attribute('lang'), 'Displayed language disagrees with menu')
     return selection
 
@@ -64,7 +95,7 @@ def language(page):
 def session(browser, args, start, init='', web=None):
     issues = []
     context = browser.new_context(offline=True, accept_downloads=True, service_workers='block',
-                                  viewport={'width': 1280, 'height': 800})
+                                  viewport={'width': 1280, 'height': 800}, device_scale_factor=.5 if args.swiftshader else 1)
     try:
         page = context.new_page()
         page.set_default_timeout(args.timeout * 1000)
@@ -85,13 +116,15 @@ def session(browser, args, start, init='', web=None):
             page.on('request', lambda r: issues.append('External request ' + urlsplit(r.url).scheme)
                     if not r.url.startswith(('file:', 'blob:', 'data:')) else None)
         page.on('requestfailed', lambda r: issues.append('Failed resource ' + urlsplit(r.url).path.split('/')[-1]))
+        page.on('websocket', lambda socket: issues.append('Unexpected signaling during local play'))
         page.on('dialog', lambda d: (issues.append('Native dialog ' + d.type), d.dismiss()))
         page.on('pageerror', lambda error: issues.append(str(error)[:180]))
         page.on('console', lambda message: issues.append(message.text[:180]) if message.type == 'error' else None)
         page.goto(start)
         ready(page)
+        launcher(page, web is None)
         require(page.evaluate('!navigator.onLine'), 'Browser is online')
-        require(page.evaluate("location.protocol==='file:'&&window.BAYFRONT_RELEASE===true") == (web is None),
+        require(page.evaluate("location.protocol==='file:'&&window.POLYU_RELEASE===true") == (web is None),
                 'Unexpected build type')
         yield page
         require(not issues, 'Unexpected browser errors')
@@ -102,13 +135,13 @@ def session(browser, args, start, init='', web=None):
 
 
 def set_options(page):
-    page.select_option('#language', 'zh-Hant')
-    page.select_option('#level', 'expert')
+    choose(page,'#language', 'zh-Hant')
+    choose(page,'#level', 'expert')
+    mode_select(page, 'coop')
     click(page, 'following')
-    page.locator('[data-mode="clash"]').click()
     click(page, 'settings')
     state(page, 'options')
-    page.select_option('#quality', 'performance')
+    choose(page,'#quality', 'performance')
     page.locator('#volume').press('Home')
     page.locator('#sensitivity').press('End')
     page.locator('#fov').press('End')
@@ -123,7 +156,7 @@ def set_options(page):
 
 def check_options(page):
     for key, value in {'volume': '0', 'sensitivity': '2.5', 'quality': 'performance', 'fov': '94'}.items():
-        require(page.locator('#' + key).input_value() == value, f'Incorrect value for {key}')
+        require(page.locator('#' + key).evaluate('e=>e.value') == value, f'Incorrect value for {key}')
     require(page.locator('[data-binding=KeyW]').text_content() == 'Z' and
             page.locator('[data-binding=KeyH]').text_content() == 'K', 'Remapped controls not displayed')
 
@@ -131,6 +164,10 @@ def check_options(page):
 def move_and_leave(page, button='play'):
     click(page, button)
     state(page, 'playing')
+    if button == 'play':
+        page.keyboard.press('Space')
+    page.locator('#world[data-area=switchyard][data-phase=live]').wait_for(state='attached')
+    require(page.locator('body').get_attribute('data-game-mode') == 'coop', 'Incorrect campaign in restored settings')
     page.keyboard.down('z')
     try:
         frames(page, 12)
@@ -149,10 +186,10 @@ def export(page):
     with page.expect_download() as event:
         click(page, 'export')
     download = event.value
-    require(re.fullmatch(r'Bayfront-Strike-\d{4}-\d{2}-\d{2}\.json', download.suggested_filename),
+    require(re.fullmatch(r'PolyU-Battleground-\d{4}-\d{2}-\d{2}\.json', download.suggested_filename),
             'Unexpected save filename')
     content = download.path().read_bytes()
-    require(0 < len(content) <= 262144 and b'file://' not in content, 'Invalid save size or metadata')
+    require(0 < len(content) <= 393216 and b'file://' not in content, 'Invalid save size or metadata')
     return content
 
 
@@ -170,21 +207,25 @@ def transfer(page, payload, accept=True):
 
 def web_check(browser, args):
     web = args.web.resolve()
-    require((web / 'index.html').is_file() and (web / 'app.js').is_file(), 'Missing deployed web files')
-    with session(browser, args, ORIGIN, WATCH, web) as page:
+    require(all((web / name).is_file() for name in ('index.html','lobby.js','app.js')), 'Missing deployed web files')
+    with session(browser, args, ORIGIN, WEB_WATCH, web) as page:
         require(page.is_visible('#web') and page.is_visible('#nosave') and not page.is_visible('#career'),
                 'Web edition exposes offline actions')
         set_options(page)
+        require(page.evaluate('storageAudit()') == dict(access=[], writes=[], keys=[], intro=None),
+                'Menu interactions changed web storage')
         move_and_leave(page)
-        require(not page.is_visible('#continue') and not page.evaluate('window.storageAccess.length'),
-                'Web edition accessed persistent storage')
-        page.add_init_script('window.BAYFRONT_RELEASE=true')
+        require(not page.is_visible('#continue') and
+                page.evaluate('storageAudit()') == dict(access=[], writes=[[INTRO,'done']], keys=[INTRO], intro='done'),
+                'Unexpected web storage access')
+        page.add_init_script('window.POLYU_RELEASE=true')
         page.reload()
         ready(page)
         require(language(page) == 'en' and not page.is_visible('#continue') and not page.is_visible('#career'),
                 'A non-file page restored settings or unlocked local saves')
-        require(not page.evaluate('window.storageAccess.length'), 'Web edition touched storage on reload')
-    print('PASS  Web settings, remapping, match and reload with zero storage access', flush=True)
+        require(page.evaluate('storageAudit()') == dict(access=[], writes=[], keys=[INTRO], intro='done'),
+                'Web edition persisted more than the first-visit marker')
+    print('PASS  Web settings, remapping and reload keep only the first-visit choice', flush=True)
 
 
 def make_backup(browser, args, start):
@@ -195,7 +236,8 @@ def make_backup(browser, args, start):
         move_and_leave(page)
         data = snapshot(page)
         game = data['match']
-        require(game['phase'] == 'live' and game['ticks'] > 0 and game['mode'] == 'clash' and
+        require(data['version'] == 2 and game['phase'] == 'live' and game['ticks'] > 0 and game['mode'] == 'relay' and
+                game['options']['mode'] == 'coop' and len(game['actors']) == 8 and
                 game['options']['arena'] == 'switchyard' and game['level'] == 'expert',
                 'Live match configuration did not persist')
         require(game['actors'][0]['speed'] > 0, 'Remapped movement did not take effect')
@@ -209,15 +251,19 @@ def make_backup(browser, args, start):
 def final_tick(page, checkpoint, kills):
     fixture = deepcopy(checkpoint)
     game = fixture['match']
-    mode = game['mode']
-    tick = (60 if mode == 'range' else 210) * 120 - 1
-    game.update(ticks=tick, time=tick / 120, remaining=1 / 120, score=[kills, 0])
+    mode = game['options']['mode']
+    require(mode in ('campaign','coop'), 'Expected a campaign fixture')
+    game.update(phase='live', remaining=1 / 120, round=13, score=[0, 12], roundLoss=[0, 0],
+                attack=1, linked=0, linker=4 if mode=='coop' else 1, events=[])
     game['actors'][0].update(kills=kills, heads=1, streak=kills, best=kills, fired=8, hits=kills, damage=100 * kills)
     transfer(page, json.dumps(fixture).encode())
     require(snapshot(page) == fixture, 'Final-tick test fixture rejected')
     click(page, 'record .close')
-    click(page, 'continue')
+    launch_button(page, 'continue')
     state(page, 'summary')
+    require(page.locator('body').get_attribute('data-game-mode') == mode and
+            page.locator('#finalScore').text_content().split() == ['0', ':', '13'],
+            'Final tick displayed the wrong campaign or winner')
     settled = snapshot(page)
     require(settled['match'] is None and settled['stats']['byMode'][mode]['matches'] == 1,
             'Finished game left an active save or incorrect match count')
@@ -229,27 +275,31 @@ def final_tick(page, checkpoint, kills):
     return settled
 
 
-def career_check(page, clash, training):
-    formal = final_tick(page, clash, 2)
-    training['stats'] = formal['stats']
-    training['serial'] = formal['serial'] + 1
-    combined = final_tick(page, training, 4)
+def career_check(page, coop, campaign):
+    first = final_tick(page, coop, 2)
+    campaign['stats'] = first['stats']
+    campaign['locker'] = first['locker']
+    campaign['serial'] = first['serial'] + 1
+    combined = final_tick(page, campaign, 4)
     stats = combined['stats']
-    require(stats['matches'] == stats['wins'] == stats['rounds'] == 1 and stats['kills'] == 2 and
-            stats['best'] == 2 and stats['rangeBest'] == 4 and stats['damage'] == 200,
-            'Practice changed competitive records')
+    require(stats['matches'] == 2 and stats['wins'] == 0 and stats['rounds'] == 26 and stats['kills'] == 6 and
+            stats['best'] == 4 and stats['heads'] == 2 and stats['damage'] == 600,
+            'Career totals do not include both campaigns')
+    require([stats['byMode'][m]['kills'] for m in ['royale','squad','campaign','coop']] == [0,0,4,2] and
+            stats['legacy']['matches'] == 0, 'Mode-specific records were mixed')
+    require(combined['locker']['balance'] == coop['locker']['balance'] + 264, 'Incorrect settlement credit')
     totals = [int(v) for v in page.locator('#careerGrid b').all_text_contents()]
-    require(totals == [1, 1, 2, 0, 0, 2, 0, 1, 4], 'Career screen disagrees with exported records')
+    require(totals == [2, 0, 6, 0, 0, 4, 0, 2, 26], 'Career screen disagrees with exported records')
     career = export(page)
     require(json.loads(career) == combined, 'Export omitted career data')
     page.reload()
     ready(page)
     require(snapshot(page) == combined, 'Reload counted an already settled game twice')
     click(page, 'career')
-    transfer(page, json.dumps(clash).encode())
+    transfer(page, json.dumps(coop).encode())
     transfer(page, career)
     require(snapshot(page) == combined, 'Career migration did not restore all modes')
-    print('PASS  Final-tick fixtures, score display, independent training, settlement and career migration', flush=True)
+    print('PASS  Final-tick fixtures, separate campaign records, settlement and career migration', flush=True)
 
 
 def replacement(page):
@@ -257,6 +307,7 @@ def replacement(page):
     state(page, 'ask')
     click(page, 'yes')
     state(page, 'playing')
+    flight(page, 'plane')
     page.keyboard.press('Escape')
     state(page, 'paused')
     click(page, 'leave')
@@ -268,8 +319,8 @@ def migrate(browser, args, start, backup):
     saved = json.loads(backup)
     with session(browser, args, start) as page:
         require(not page.is_visible('#continue') and language(page) == 'en', 'Destination profile not empty')
-        page.select_option('#language', 'zh-Hans')
-        page.locator('[data-mode="range"]').click()
+        choose(page,'#language', 'zh-Hans')
+        mode_select(page, 'campaign')
         click(page, 'play')
         state(page, 'playing')
         frames(page)
@@ -277,7 +328,7 @@ def migrate(browser, args, start, backup):
         state(page, 'paused')
         click(page, 'leave')
         original = raw(page)
-        require(json.loads(original)['match']['mode'] == 'range', 'Missing destination checkpoint')
+        require(json.loads(original)['match']['options']['mode'] == 'campaign', 'Missing destination checkpoint')
         click(page, 'play')
         state(page, 'ask')
         click(page, 'no')
@@ -286,7 +337,7 @@ def migrate(browser, args, start, backup):
         click(page, 'career')
         transfer(page, backup, False)
         require(raw(page) == original, 'Cancelling import replaced the checkpoint')
-        invalid = [backup[:80], b' ' * 262145, b'null']
+        invalid = [backup[:80], backup.ljust(393217, b' '), b'null']
         for path, value in [
             (['match', 'actors', 0, 'position', 'y'], 500),
             (['match', 'actors', 1, 'bot', 'route'], [999999]),
@@ -308,7 +359,8 @@ def migrate(browser, args, start, backup):
         require(message and language(page) == 'zh-Hant' and snapshot(page) == saved, 'Backup not fully restored')
         require(json.loads(export(page)) == saved, 'Second export changed the transferred match')
         click(page, 'record .close')
-        require(page.is_visible('#continue') and page.locator('#level').input_value() == 'expert',
+        require(page.is_visible('#continue') and page.locator('#level').evaluate('e=>e.value') == 'expert' and
+                page.locator('#modes [aria-pressed=true]').get_attribute('data-mode') == 'coop',
                 'Imported match controls were not refreshed')
         move_and_leave(page, 'continue')
         resumed = snapshot(page)
@@ -320,14 +372,16 @@ def migrate(browser, args, start, backup):
         click(page, 'settings')
         check_options(page)
         click(page, 'options .close')
-        page.locator('[data-mode="relay"]').click()
+        mode_select(page, 'squad')
         fresh = replacement(page)
-        require(fresh['serial'] == saved['serial'] + 1 and fresh['match']['mode'] == 'relay',
+        require(fresh['serial'] == saved['serial'] + 1 and fresh['match']['mode'] == 'royale' and
+                fresh['match']['options']['mode'] == 'squad' and len(fresh['match']['actors']) == 100 and
+                fresh['match']['teams'] == 25 and fresh['match']['actors'][0]['drop']['stage'] == 'plane',
                 'Confirmed replacement did not start a new session')
         fresh['serial'] = 10**12
         fresh['options']['bindings'] = {'KeyW': 'KeyZ', 'KeyH': 'KeyK'}
         click(page, 'career')
-        transfer(page, json.dumps(fresh).encode())
+        transfer(page, json.dumps(fresh).encode().ljust(300000, b' '))
         require(snapshot(page) == fresh, 'Maximum valid serial rejected')
         click(page, 'record .close')
         click(page, 'settings')
@@ -340,7 +394,7 @@ def migrate(browser, args, start, backup):
         page.evaluate("key=>localStorage.setItem(key,'{broken')", PROFILE)
         page.goto(page.url + '?lang=unavailable')
         ready(page)
-        page.select_option('#language', 'zh-Hant')
+        choose(page,'#language', 'zh-Hant')
         require(page.is_visible('#storageNote') and raw(page) == '{broken', 'Settings overwrote a damaged save')
         click(page, 'career')
         transfer(page, backup)
@@ -369,7 +423,7 @@ def main():
     parser.add_argument('--archive', type=Path, required=True)
     parser.add_argument('--web', type=Path, default=ROOT / 'target' / 'web')
     parser.add_argument('--browser', default='chrome', choices=['chrome', 'chromium', 'msedge'])
-    parser.add_argument('--timeout', type=int, default=120)
+    parser.add_argument('--timeout', type=int, default=180)
     parser.add_argument('--swiftshader', action='store_true')
     args = parser.parse_args()
     opts = {'headless': True, 'args': ['--disable-background-networking', '--mute-audio']}

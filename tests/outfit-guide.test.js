@@ -16,7 +16,7 @@ for(const locale of ['en','zh-Hans','zh-Hant']){
     assert.equal(cards.length,looks.length)
     for(const [i,[,id,url]] of cards.entries()){
       const link=new URL(url)
-      assert.equal(link.origin+link.pathname,'https://ottonicolo.github.io/Bayfront-Strike/')
+      assert.equal(link.origin+link.pathname,'https://ottonicolo.github.io/PolyU-Battleground/')
       assert.equal(Number(id),i+1)
       assert.equal(link.searchParams.get('outfit'),id)
       assert.equal(previewLook(id),looks[i])

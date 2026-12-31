@@ -1,4 +1,7 @@
-import {SuitPart,cloth,panel,weave,patch,strap,rubber,pip,skin,portrait,hair,carbon,nickel,steel,glass,amber,white,tone,thread,fold} from './suit-geometry.js'
+import {Vector3} from 'three'
+import {SuitPart,cloth,panel,weave,patch,strap,rubber,pip,skin,portrait,hair,carbon,nickel,steel,amber,white,tone,thread,fold} from './suit-geometry.js'
+import {scalp} from './suit-hair.js'
+export {makeHaircut,makeBun,haircutId} from './suit-hair.js'
 
 const nose=(x,y)=>Math.exp(-x*x-y*y)
 const sides=[-1,1]
@@ -6,12 +9,29 @@ const foam=tone(0x3d4648),curled=tone(0xa5998f,8,.05,.716),nape=tone(0xf9f6f3,13
 const rescue=tone(0xe66d2b,0,.047,.695),hazmat=tone(0xf47632,11,.037,.698),tape=tone(0xe5e4d3,0,.281,.412)
 const sandy=tone(0xdec58f,4),khaki=tone(0xbaa276,4),clay=tone(0x9e8863,4)
 const coast=tone(0xe0e6dc,0,.15,.383),flight=tone(0xb2bdbc,0,.39,.342)
-const ranger=tone(0xe6eacc,12,.088,.61)
 const cockpit=tone(0x111923,9,.251,.148)
+function pinna(q,s){
+  const count=q.high?15:8
+  const layers=q.high?[[-10,11,23,.65],[-2,17,30,.84],[4,18,31,.96],[8,16,28,1.1],[9,13,24,1.07],[5,10,19,.77],[.8,7,14,.5],[.4,3,6,.45]]:
+    [[-10,11,22,.7],[0,17,30,.94],[8,15,28,1.07],[6,10,20,.84],[.6,5,13,.51]]
+  for(let i=0;i<layers.length;i++){
+    const [d,w,h,light]=layers[i],pts=[]
+    for(let j=0;j<count;j++){
+      const a=s*2*Math.PI*j/count,y=Math.sin(a)*h,u=w*Math.cos(a)*(1+y*.006)+y*.076
+      const z=d+.0032*y*y
+      pts.push(new Vector3((95+.76*u+.65*z)*s,y-23,-6+.65*u-.76*z))
+    }
+    q.grid(skin,pts,light,i!==0)
+    if(i===layers.length-1)q.face(skin,pts.reverse(),.42)
+  }
+}
 function skull(q,style){
   if(q.far){
-    q.loft(skin,[[-121,112,115,-14],[-61,179,183,4],[25,191,202],[114,142,162]],8)
-    q.loft(hair,[[-32,188,128,42],[58,205,191,16],[137,163,165]],8)
+    q.loft(portrait,[[-123,70,85,-42],[-89,144,153,-17],[-61,171,179,-4],[-21,190,201,6],
+      [5,186,194,8],[40,188,207,5],[77,180,198,9],[122,134,151,14]],12,.88,(p,t,i,u,v)=>{
+      p.blend=Math.max(0,Math.min(1,(v-.29)*2.7,(p.y+123)*.08,(103-p.y)*.08))
+    })
+    if(style)q.loft(hair,[[-32,188,128,42],[58,205,191,16],[137,163,165]],8)
     return
   }
   const sections=[
@@ -24,38 +44,46 @@ function skull(q,style){
     [125,112,129,14,.92],[140,48,63,14,.92]
   ]
   const rings=q.high?sections:sections.filter((_,i)=>[0,2,4,6,8,10,11,13,16,18,20,22,24,25].includes(i))
-  q.loft(portrait,rings.map(([y,w,d,z,light])=>[y,w,d,z,0,light]),q.high?76:24,.81,(p,t,i,u,v)=>{
+  const start=q.tex.length
+  q.loft(portrait,rings.map(([y,w,d,z,light])=>[y,w,d,z,0,light]),q.high?52:24,.81,(p,t,i)=>{
+    const [,w,d,z]=rings[i],angle=t-.49*Math.sin(t),v=Math.cos(angle)
+    p.x=w*.5*Math.sin(angle)
+    p.z=z-d*.5*Math.sign(v)*Math.abs(v)**.708
     p.blend=0
     if(v<.09)return
     const x=Math.abs(p.x),y=p.y
-    const lip=nose(x/31,(y+74)/8)
-    const bridge=nose(x/13,(y+21)/31)
-    const tip=nose(x/12,(y+41)/9)
-    const nostril=nose((x-9)/10,(y+47)/5)
-    const brow=nose((x-33)/22,(y-17)/10),socket=nose((x-34)/27,(y+1)/8)
-    const cheek=nose((x-51)/22,(y+26)/23)
-    p.z+=-15*bridge-13*tip-8*nostril-3*lip-5*brow-7*cheek+6*socket
-    p.shade=.772+.228*v-.113*socket
-    p.blend=Math.max(0,Math.min(1,(v-.13)*3.86,(y+126)*.145,(103-y)*.113))
+    const smile=y+73-7*(x/34)**2
+    const lip=2.2*nose(x/33,smile/11)+2*nose(x/24,(smile+6)/4)-1.7*nose((x-32)/6,smile/6)
+    const bridge=nose(x/15,(y+20)/31)
+    const tip=nose(x/15,(y+42)/11)
+    const wing=3*nose((x-12)/6,(y+44)/6)-1.8*nose((x-11)/4,(y+49)/3)
+    const brow=nose((x-37)/27,(y-29)/14),socket=nose((x-36)/28,(y-1)/19)
+    const globe=nose((x-35)/21,y/15),cheek=nose((x-52)/28,(y+33)/22)
+    p.z+=-7*bridge-12*tip-wing-lip-4*brow-6*cheek+2.8*socket-5.4*globe
+    p.shade=.858+.142*v-.061*socket+.052*globe
+    const temple=(86-13*nose(0,(y-11)/12)-x)/16
+    p.blend=Math.max(0,Math.min(1,(v-.27)*3.5,(y+123)*.077,(101-y)*.098,temple))
   })
-  q.loft(hair,[[11,193,119,51],[63,196,181,20],[91,193,204,11],[125,152,163,12],[145,91,118,15],[152,29,40,17]],q.size,.82,(p,t,i,u,v)=>{
+  for(let i=start;i<q.tex.length;i+=4){
+    const x=Math.abs(q.tex[i]),y=q.tex[i+1]
+    q.tex[i]-=Math.sign(q.tex[i])*.96*nose((x-29)/8,y/17)
+    q.tex[i+1]=y*(1-.088*nose((x-36)/30,y/22))
+  }
+  if(style)q.loft(hair,[[11,193,119,51],[63,196,181,20],[91,193,204,11],[125,152,163,12],[145,91,118,15],[152,29,40,17]],q.size,.82,(p,t,i,u,v)=>{
     p.y+=i===0?-45*Math.pow(1-v*.41,1.56)+49*Math.max(v,0)+8*Math.sin(7*t):i<3?18*Math.cos(2*t)+7*u:0
   })
   q.loft(nape,[[-88,112,71,43],[-72,138,79,47],[-49,158,94,50],[-37,164,103,51],[5,174,119,52]],q.size,.913,(p,t,i,u,v)=>{
     p.y+=Math.sin(7*t)*2.9+u*u*23
   })
-  if(q.high&&style!==2&&style!==6)for(let j=-12;j<=12;j++){
-    const u=j/12,x=75*u,z=1-u*u
+  if(q.high&&style&&style!==2&&style!==6)for(let j=-6;j<=6;j++){
+    const u=j/6,x=75*u,z=1-u*u
     const end=-76+19*u*u+Math.sin(j*3.19)*5
     q.pipe(j%3?nape:curled,[[x,-3,65+42*z,4],[x+5,-37,63+38*z,3.6],[x*.94+3,-49+8*u*u,59+36*z,3.4],[x*.83,end,52+29*z,.88]],4,4)
   }
   for(const s of sides){
-    q.oval(skin,92*s,-19,13,25,64,39,q.high?12:6)
-    q.block(hair,90*s,14,-14,8,58,38,-14,0,0)
-    if(q.high){
-      q.oval(tone(0x9e644d,6),98*s,-22,15,14,43,24,8)
-      q.pipe(skin,[[100*s,-35,19],[105*s,-25,24],[105*s,0,24],[99*s,5,5],[99*s,-12,3]],3.1)
-    }
+    if(!style||style===1||style===4)pinna(q,s)
+    else q.oval(skin,92*s,-19,13,25,64,39,6)
+    if(style)q.pipe(hair,[[87*s,56,-12,14],[90*s,26,-18,11],[88*s,4,-24,7],[85*s,-26,-28,1]],7,q.high?8:5)
   }
   if(q.high&&(style===1||style===4)){
     for(const s of sides){
@@ -81,12 +109,12 @@ function microphone(q){
   q.pipe(carbon,[[x,-14,-11],[x,-52,-28],[-119,-66,-77],[-94,-72,-113],[-56,-77,-127]],4,6)
   q.oval(foam,-50,-77,-128,33,21,19,8)
 }
-function crest(q,k=0){
+function crest(q,k){
   const height=k===3?192:k===7?179:k===5?190:188
   q.loft(rubber,[[35,252,273,8],[63,257,286,3],[128,234,250,17]],q.size,.817,(p,t,i,u,v)=>{
     if(i<2)p.y+=24*v-14*u*u
   })
-  q.loft(k===7?coast:k===5?flight:k===0?ranger:panel,[[49,253,280,11],[68,269,287,9],[122,251,265,11],[height-26,194,202,14],[height-8,133,138,16],[height,69,68,16]],q.size,.788,(p,t,i,u,v)=>{
+  q.loft(k===7?coast:k===5?flight:panel,[[49,253,280,11],[68,269,287,9],[122,251,265,11],[height-26,194,202,14],[height-8,133,138,16],[height,69,68,16]],q.size,.788,(p,t,i,u,v)=>{
     if(i<2)p.y+=26*v-22*u*u
   })
   q.pouch(weave,0,99,146,137,74,25)
@@ -108,22 +136,6 @@ function crest(q,k=0){
       for(let i=0;i<5;i++)q.block(carbon,133*s,74,-49+24*i,6,11,13,7)
       q.pipe(weave,[[131*s,30,13],[136*s,64,16],[131*s,104,11],[109*s,141,9],[72*s,177,11],[49*s,183,11]],5)
       for(let l=0;l<3;l++)q.block(rubber,(52+l*12)*s,165-l*6,-62,6,5,27,23,0,-30*s)
-    }
-  }
-  if(k===0){
-    q.pouch(carbon,0,193,5,66,22,114)
-    q.block(steel,0,206,-22,35,7,44)
-    q.block(pip,0,211,-23,15,4,32)
-    q.block(weave,0,69,-123,167,15,41,7)
-    if(q.detail){
-      for(const s of sides){
-        q.loft(rubber,[[84,78,55,-119,s*64],[101,119,61,-116,s*64],[138,118,57,-105,s*64],[154,85,46,-91,s*56]],q.tiny,.51,(p,t,j,u)=>{p.z+=s*u*17;p.y+=s*u*7})
-        q.loft(glass,[[93,79,44,-134,s*62],[103,96,49,-129,s*62],[134,94,39,-117,s*62],[147,70,39,-110,s*61]],q.tiny,.52,(p,t,j,u)=>{p.z+=s*u*17;p.y+=s*u*7})
-        q.pipe(weave,[[112*s,120,-76],[128*s,99,-43],[133*s,90,8],[113*s,80,76],[64*s,91,134]],18,8)
-        q.block(nickel,s*125,107,-67,16,36,24,15,18*s)
-      }
-      q.pouch(carbon,0,133,-133,59,27,41)
-      q.block(patch,0,134,-155,27,7,5)
     }
   }
 }
@@ -182,16 +194,17 @@ function cap(q,style){
     p.y+=i<2?23*v:5*u
   })
   if(snow){
-    q.loft(folded,[[17,221,238,11],[29,238,255,8],[79,235,254,9],[94,216,238,10]],q.size,.87,(p,t,i,u,v)=>{p.y+=20*v})
-    q.block(weave,0,83,-122,73,34,7)
-    q.block(patch,0,83,-127,59,12,5)
+    q.loft(folded,[[17,221,238,11],[29,238,255,8],[79,235,254,9],[94,216,238,10]],q.size,.87,(p,t,i,u,v)=>{p.y+=20*v+(i<2?16:0)*Math.max(0,v)})
+    q.block(weave,0,90,-122,73,34,7)
+    q.block(patch,0,90,-127,59,12,5)
     q.block(pip,0,92,139,102,8,5,-7)
     if(q.high)for(let i=0;i<54;i++){
       const a=i*Math.PI/27,u=Math.sign(Math.sin(a))*Math.pow(Math.abs(Math.sin(a)),.87),v=Math.sign(Math.cos(a))*Math.pow(Math.abs(Math.cos(a)),.87)
-      q.pipe(fold,[[118*u,27+20*v,8-126*v],[119*u,42+20*v,8-127*v],[117*u,80+20*v,9-127*v],[110*u,90+20*v,9-121*v]],2.9,5)
+      const lift=16*Math.max(0,v)
+      q.pipe(fold,[[118*u,27+20*v+lift,8-126*v],[119*u,42+20*v+.75*lift,8-127*v],[117*u,80+20*v,9-127*v],[110*u,90+20*v,9-121*v]],2.9,5)
     }
   }else{
-    q.loft(panel,[[48,174,107,-116],[54,193,108,-119],[61,184,110,-115]],q.size,.641,(p,t,i,u,v)=>{p.y-=u*u*12+6*v})
+    q.loft(panel,[[60,174,107,-116],[66,193,108,-119],[73,184,110,-115]],q.size,.641,(p,t,i,u,v)=>{p.y-=u*u*12+6*v})
     q.block(patch,0,94,-107,70,35,8,20)
     q.block(weave,0,97,-112,53,20,7,20)
     q.block(pip,0,100,-117,28,7,2,20)
@@ -205,15 +218,42 @@ function cap(q,style){
   }
 }
 const folded=tone(0xeff2e8,1,.01,.84)
+function wrap(q,color,height,width,depth,tilt,fall){
+  const count=q.high?30:q.far?8:14
+  const hem=q.high?[[22,-17,.76],[22,-3,.87],[19,1,1],[-9,2,.95],[-19,4,1],[-22,2,.83],[-22,-17,.66]]:
+    [[22,-17,.96],[19,1,1],[-21,2,.94],[-22,-17,.7]]
+  const first=q.p.length/3
+  for(let i=0;i<count;i++){
+    const a=i/count*Math.PI*2,u=Math.sin(a),v=Math.cos(a)
+    const y=height+u*tilt-(1-v)*fall+3.8*Math.sin(3*a+height)
+    const r=1.8*Math.sin(5*a+height)
+    const points=hem.map(([h,d,shade])=>{
+      const offset=r+d-.014*Math.max(0,y+h-103)**2
+      const p=new Vector3((width+offset)*u,y+h,11-(depth+offset)*v)
+      p.shade=shade
+      return p
+    })
+    q.grid(color,points,1,i>0)
+  }
+  const end=q.p.length/3-hem.length
+  for(let i=0;i<hem.length;i++){
+    const j=(i+1)%hem.length
+    q.ids.push(end+i,first+i,first+j,end+i,first+j,end+j)
+  }
+}
 function hood(q,wrapped){
   const drape=wrapped?khaki:hazmat
   q.loft(drape,[[-175,265,237,11],[-136,281,261,24],[-109,259,230,36],[-71,244,223,39],[-17,246,241,38],[48,251,251,26],[78,244,233,12],[104,230,229,16],[143,187,201,13],[166,134,157,17],[178,72,81,19]],q.size,.87,(p,t,i,u,v)=>{
     if(i>=6)p.z-=19*Math.max(0,v)
-    else if(i>=1)p.z+=46*Math.max(0,v)
+    else if(i>=1)p.z+=14*Math.max(0,v)
     const r=Math.sin(t*7+i*.67)
     p.x+=3*r*u
     p.z-=4*v*r
-    p.y+=7*r
+    if(wrapped&&i>=6){
+      p.x*=.9
+      p.z=13+(p.z-13)*.9
+    }
+    p.y+=(i>8?2:7)*r
     p.shade=.962+.066*r
   })
   for(const s of sides){
@@ -226,17 +266,18 @@ function hood(q,wrapped){
       const y=-153+i*32,w=256-15*i,d=257-7*i
       q.loft([clay,khaki,sandy,khaki][i],[[y-31,w-19,d-22,-13],[y-22,w,d,-13],[y-4,w+5,d,-15],[y+18,w-3,d-9,-15]],q.size,.79,(p,t,j,u,v)=>{
         p.y+=u*(i%2?-17:16)+7*Math.sin(3*t+i)-Math.max(0,v)*(8-i*1.7)
+        if(i===3)p.y+=11*Math.max(v,0)**3
         p.z-=(4+3*Math.sin(4*t+i))*Math.max(0,v)
       })
     }
+    wrap(q,khaki,82,133,149,-19,23)
+    wrap(q,sandy,96,138,153,13,18)
+    wrap(q,clay,123,130,143,-9,16)
+    wrap(q,khaki,146,124,139,8,12)
     for(const s of sides){
-      const h=13*s
-      q.pipe(s===1?sandy:khaki,[[s*121,37,-15,21],[s*96,47,-77,22],[s*52,69,-106,23],[0,91+h,-119,21],[-s*71,104+h,-94,18],[-s*112,115,-20,15]],18,q.tiny)
-      q.pipe(s===1?clay:khaki,[[s*117,93,-30,17],[s*92,127,-65,17],[s*50,146,-71,19],[0,152+h,-61,18],[-s*71,129,-64,17],[-s*108,106,-21,13]],16,q.tiny)
       if(q.high)for(let j=0;j<4;j++)q.pipe(clay,[[s*(86-j*6),-143,-102],[s*(77-j*6),-166,-119],[s*(93-j*6),-190+6*j,-125]],1.85,4)
     }
-    q.pipe(khaki,[[107,58,41,19],[93,33,92,22],[44,23,142,23],[-34,-3,151,24],[-96,-27,120,26],[-119,-74,75,27],[-133,-154,71,21],[-124,-207,91,11]],21,q.tiny)
-    q.pipe(sandy,[[-115,73,43],[-101,51,89],[-44,37,145],[24,25,154],[96,-4,111],[121,-56,62]],19,q.tiny)
+    q.pipe(khaki,[[-89,59,101,15],[-100,5,116,21],[-119,-74,75,27],[-133,-154,71,21],[-124,-207,91,11]],21,q.tiny)
     q.block(pip,-103,-69,101,9,56,27,0,32,-21)
   }else{
     q.loft(rescue,[[-178,256,264,-11],[-154,289,278,-9],[-123,251,246,-12],[-109,207,214,-7]],q.size,.778,(p,t,i,u,v)=>{
@@ -278,20 +319,13 @@ function coastHelmet(q){
     for(const s of sides)q.pipe(carbon,[[s*59,163,-16],[s*67,167,-28]],8,7)
   }
 }
-export function makeBun(){
-  const q=new SuitPart(1)
-  q.oval(hair,0,-44,116,111,89,103,18)
-  q.pipe(weave,[[0,-49,105],[0,-55,119]],48,14)
-  q.oval(hair,0,-54,148,114,89,82,17)
-  for(let j=0;j<14;j++){
-    const t=j*Math.PI/7,u=Math.sin(t),v=Math.cos(t)
-    q.pipe(j%3?hair:curled,[[37*u,-52+32*v,119,5],[56*u,-55+42*v,144,5],[49*u-8*v,-53+32*v+8*u,172,6],[29*u-14*v,-54+17*v+16*u,184,5],[10*u-15*v,-51+12*u,185,3]],4,5)
-  }
-  return q.finish()
-}
 export function makeHead(quality,style){
   const q=new SuitPart(quality)
   skull(q,style)
+  if(!style){
+    scalp(q)
+    return q.finish()
+  }
   if(style===1||style===4)cap(q,style)
   else if(style===2||style===6)hood(q,style===6)
   else crest(q,style)

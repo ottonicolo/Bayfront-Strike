@@ -4,10 +4,13 @@ import * as T from 'three'
 import {createFrames} from '../src/frames.js'
 import {createFrameShadows} from '../src/frame-shadows.js'
 import {arenas,getArena} from '../src/arena.js'
+import {placement} from '../src/field.js'
+import {createAccess} from '../src/roof-access.js'
+import {buildings} from '../src/places.js'
 
 const v=(x,y,z)=>new T.Vector3(x,y,z)
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' vs '+b)
-const actor=i=>({position:v(i-4,0,i%3-1),team:i&1,alive:true,grounded:true,yaw:.71*i,pitch:.14,
+const actor=i=>({position:v(i-4,12.68,i%3-1),team:i&1,alive:true,grounded:true,yaw:.71*i,pitch:.14,
   weapon:['rifle','smg','marksman','pistol'][i%4],reload:0,hit:10,fire:.02,speed:2.3,moveX:1,moveZ:2})
 function fixture(){
   const scene=new T.Scene(),sun=new T.DirectionalLight()
@@ -23,16 +26,10 @@ function fixture(){
   add(scene,'University Square · lawn',new T.MeshStandardMaterial())
   const grass=new T.MeshLambertMaterial()
   for(let i=0;i<3;i++)add(scene,'University Square · grass blades',grass)
-  for(const id of arenas){
-    const [x,y,z,angle,local]=getArena(id).origin
-    const group=new T.Group()
-    group.rotation.y=angle
-    group.position.set(x,y,z)
-    if(local)group.position.applyQuaternion(group.quaternion)
-    add(group,'Arena · structure',new T.MeshStandardMaterial())
-    add(group,'Arena · deck',new T.MeshStandardMaterial())
-    fields[id]={group}
+  for(const name of ['Stair flights','B365561835502063A0 · envelope','Shaw / arcade paving','Eastern wings · limestone/solid']){
+    add(scene,name,new T.MeshStandardMaterial())
   }
+  for(const id of [...arenas,'campus'])fields[id]=placement(getArena(id))
   const current={target:{name:'prior'},face:3,mip:2}
   const renderer={
     autoClear:true,shadowMap:{enabled:true,needsUpdate:true},capabilities:{maxTextureSize:8192},calls:0,
@@ -51,8 +48,8 @@ function fixture(){
   const bodies=createFrames(9),actors=Array.from({length:9},(_,i)=>actor(i))
   bodies.update(actors,.32,1/120)
   function start(compact=false){return createFrameShadows(renderer,scene,fields,bodies,compact)}
-  function apply(shadows,id='canopy',quality='auto'){
-    shadows.update(fields[id],getArena(id),quality)
+  function apply(shadows,id='canopy',quality='auto',eye,climate){
+    shadows.update(fields[id],getArena(id),quality,eye,climate)
   }
   return {scene,sun,items,fields,renderer,bodies,actors,start,apply,current}
 }
@@ -102,18 +99,19 @@ test('Local rig points and world receivers coincide along the real sun vector in
   bodies.group.position.set(.14,.23,-.08)
   bodies.group.rotation.y=.64
   const shadows=start(),uniforms=compile(items[0].material).uniforms
-  for(const id of arenas){
+  for(const id of [...arenas,'campus']){
     const field=fields[id].group
     for(const light of [v(110,199,70),v(-18,50,17)]){
       sun.target.position.copy(field.position)
       sun.position.copy(light).add(field.position)
       apply(shadows,id)
-      const local=v(2.32,1.84,-3.173)
+      const local=v(2.32,15.64,-3.173)
       const world=local.clone().applyMatrix4(bodies.group.matrix).applyMatrix4(field.matrixWorld)
       const cast=local.applyMatrix4(renderer.proxy.material.uniforms.frameCast.value)
-      const ground=world.clone().addScaledVector(light,-(world.y-field.position.y)/light.y)
+      const ground=world.clone().addScaledVector(light,-(world.y-field.position.y-13.8)/light.y)
       const receive=ground.applyMatrix4(uniforms.frameProject.value)
       close(cast.x,receive.x);close(cast.y,receive.y)
+      for(const value of [...cast,...receive])assert.ok(value>0&&value<1)
       assert.ok(cast.z<receive.z)
       const top=world.clone().addScaledVector(light,1/light.y).applyMatrix4(uniforms.frameProject.value)
       assert.ok(top.z<cast.z)
@@ -187,4 +185,70 @@ test('Compact, software and unsupported devices keep the existing contact-only p
   assert.equal(renderer.calls,0)
   assert.deepEqual(items.map(o=>o.material.onBeforeCompile),before)
   assert.ok(bodies.group.getObjectByName('Contact').visible)
+})
+
+test('The shadow map follows the observer across the entire campus at the measured height',()=>{
+  const {start,renderer,apply}=fixture()
+  const shadows=start(),arena=getArena('campus')
+  for(const [x,z] of arena.starts){
+    const feet=v(x,arena.elevation(x,z),z)
+    apply(shadows,'campus','auto',feet)
+    const projected=feet.applyMatrix4(renderer.proxy.material.uniforms.frameCast.value)
+    assert.ok(Math.abs(projected.x-.5)<.001&&Math.abs(projected.y-.5)<.001)
+    assert.ok(projected.z>.1&&projected.z<1)
+  }
+})
+
+test('Rooftops receive the observer shadow even at the highest tower and restore their material on disposal',()=>{
+  const {start,renderer,apply}=fixture()
+  const shadows=start(),arena=getArena('campus'),access=createAccess(arena)
+  const surface=access.group.getObjectByName('Roof · decks')
+  const original=surface.material.onBeforeCompile
+  shadows.attach(access.group)
+  shadows.attach(access.group)
+  const shader=compile(surface.material)
+  assert.equal(shader.fragmentShader.match(/uniform highp sampler2DShadow frameDepth/g).length,1)
+  assert.match(shader.vertexShader,/attribute vec2 slabSize;/)
+  assert.match(shader.fragmentShader,/fwidth\(panel\)/)
+  assert.equal(surface.geometry.attributes.position.count,surface.geometry.attributes.slabSize.count)
+  for(const mesh of access.group.children){
+    assert.equal(mesh.castShadow,!!mesh.material.isMeshStandardMaterial)
+    assert.equal(mesh.castShadow,mesh.receiveShadow)
+  }
+  for(const h of buildings(arena)){
+    const feet=v(h.x,h.y,h.z)
+    apply(shadows,'campus','auto',feet)
+    const cast=renderer.proxy.material.uniforms.frameCast.value
+    const head=feet.clone().add(v(0,1.92,0)).applyMatrix4(cast)
+    feet.applyMatrix4(cast)
+    assert.ok(head.z>0&&head.z<feet.z&&feet.z<1)
+    assert.ok(Math.abs(feet.x-.5)<.001&&Math.abs(feet.y-.5)<.001)
+  }
+  shadows.dispose()
+  assert.equal(surface.material.onBeforeCompile,original)
+  access.dispose()
+})
+
+test('Cloud cover and rain soften live shadows on the roof and courtyard together',()=>{
+  const {start,items,apply}=fixture()
+  const shadows=start(),arena=getArena('campus'),access=createAccess(arena)
+  shadows.attach(access.group)
+  const deck=access.group.getObjectByName('Roof · decks')
+  const roof=compile(deck.material).uniforms.framePower
+  const court=compile(items[0].material).uniforms.framePower
+  assert.equal(roof,court)
+  const position=v(3,14,35)
+  for(const night of [0,1]){
+    let last=2
+    for(const [cover,rain] of [[0,0],[.5,0],[1,0],[1,.5],[1,1]]){
+      const climate=new T.Vector4(cover,rain,0,night)
+      apply(shadows,'campus','auto',position,climate)
+      assert.ok(court.value>0&&court.value<last)
+      last=court.value
+    }
+  }
+  apply(shadows,'campus','performance',position)
+  assert.equal(court.value,0)
+  shadows.dispose()
+  access.dispose()
 })

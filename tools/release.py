@@ -10,13 +10,14 @@ import tempfile
 from urllib.parse import unquote,urlsplit
 from zipfile import ZipFile,ZipInfo,ZIP_DEFLATED
 from distribution import ARCHIVE,CHECKSUMS,checksum,replace_files,stage_pair
+from publish import entry_assets
 
 ROOT=Path(__file__).resolve().parents[1]
-TITLE='Bayfront Strike'
+TITLE='PolyU Battleground'
 MIME={'.bin':'application/octet-stream','.cube':'application/octet-stream','.webp':'image/webp',
       '.svg':'image/svg+xml','.css':'text/css','.txt':'text/plain'}
 LOCAL=re.compile(r'(?i)(?:/Users/|/home/|[a-z]:[\\/]+Users[\\/]|file://[^"\s]+/)')
-CSP="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src file: blob: data:; font-src data: file:; connect-src blob: data:; media-src blob: data:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+CSP="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src file: blob: data:; font-src data: file:; connect-src blob: data: wss://0.peerjs.com; media-src blob: data:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 def text_asset(path):
     text=path.read_text(encoding='utf-8')
@@ -61,13 +62,15 @@ body[data-package] > :not(#extract){display:none!important}
 body[data-package] #extract{display:block;max-width:32em;margin:16vh auto 0;padding:20px}
 #extract strong{color:#6af4de;font-size:1.5em}
 </style>"""
-instructions="""<section id="extract"><strong>Bayfront Strike</strong>
+instructions="""<section id="extract"><strong>PolyU Battleground</strong>
 <p>Extract the entire ZIP. Keep the data folder beside Start.html and open Start.html in Chrome or Edge.</p>
 <p lang="zh-Hans">请先完整解压，保留同一目录下的 data 文件夹，再用 Chrome 或 Edge 打开开始.html。</p></section>"""
 
 def page(path,public):
     text=text_asset(path)
-    if not re.search(r'<title>[^<]*bayfront strike[^<]*</title>',text,re.I):
+    for name in entry_assets(text):
+        if not (path.parent/name).is_file():raise ValueError('Missing launcher asset '+name)
+    if not re.search(r'<title>[^<]*polyu battleground[^<]*</title>',text,re.I):
         raise ValueError('Unexpected game title')
     text=re.sub(r'<meta\b[^>]*content=["\']https?://[^>]*>','',text,flags=re.I)
     text=re.sub(r'<a\b[^>]*href=["\']https?://[^>]*>(.*?)</a>',r'<span>\1</span>',text,flags=re.I|re.S)
@@ -75,18 +78,18 @@ def page(path,public):
     text=embed_fonts(text,path,path.parent,public)
     def relocate(match):
         asset=match[2]
-        if asset=='app.js':return match[0]
         if not (path.parent/asset).is_file():raise ValueError('Missing asset '+asset)
         return match[1]+'data/'+asset+'"'
     text=re.sub(r'(\b(?:href|src)=")([a-zA-Z0-9_./-]+)"',relocate,text)
     text=text.replace('<body ', '<body data-package="waiting" ',1)
     text=text.replace('</head>',fallback+'</head>',1)
     text=text.replace('</body>',instructions+'</body>',1)
-    scripts='<script defer src="data/offline.js"></script>\n<script defer src="data/app.js"></script>'
-    text,count=re.subn(r'<script\b[^>]*\bsrc=["\'](?:\./)?app\.js(?:\?[^"\']*)?["\'][^>]*>\s*</script>',scripts,text,flags=re.I)
+    prelude='<script defer src="data/offline.js"></script>\n'
+    text,count=re.subn(r'<script\b[^>]*\bsrc="data/lobby\.js"[^>]*>',lambda m:prelude+m[0],text,flags=re.I)
     if count!=1:
-        raise ValueError('Expected a single app.js script')
-    text,count=re.subn(r'<head\b[^>]*>',lambda m:m[0]+'\n<meta http-equiv="Content-Security-Policy" content="'+CSP+'">',text,count=1,flags=re.I)
+        raise ValueError('Expected a single lobby.js script')
+    game_policy=CSP.replace('script-src file:',"script-src file: 'wasm-unsafe-eval'")
+    text,count=re.subn(r'<head\b[^>]*>',lambda m:m[0]+'\n<meta http-equiv="Content-Security-Policy" content="'+game_policy+'">',text,count=1,flags=re.I)
     if count!=1:
         raise ValueError('Missing head')
     if re.search(r'<(?:script|img|link|source|iframe)\b[^>]*(?:href|src)=["\'](?:https?:)?//',text,re.I):
@@ -134,14 +137,17 @@ def pack(site,archive):
     write(archive,'data/open.js',b'location.replace("Start.html"+location.search+location.hash)')
     css={p:embed_fonts(text_asset(p),p,site,public).encode() for p in site.rglob('*.css')}
     game=game_script(site/'app.js')
-    write(archive,'data/app.js',b"if(globalThis.BAYFRONT_RELEASE===true){document.body.removeAttribute('data-package');"+game+b"\n}")
+    write(archive,'data/app.js',b"if(globalThis.POLYU_RELEASE===true){document.body.removeAttribute('data-package');"+game+b"\n}")
     files={}
     for path in sorted(site.rglob('*')):
         key=path.relative_to(site).as_posix()
-        if not path.is_file() or key in ['index.html','app.js'] or any(part.startswith('.') for part in Path(key).parts):
+        if not path.is_file() or key in ['index.html','app.js','cover.jpg'] or any(part.startswith('.') for part in Path(key).parts):
             continue
         if path.is_symlink() or not path.resolve().is_relative_to(site):
             raise ValueError('Linked resource '+key)
+        if key=='lobby.js':
+            write(archive,'data/lobby.js',text_asset(path).encode())
+            continue
         ext=path.suffix.lower()
         if ext=='.woff2':
             continue
@@ -154,7 +160,10 @@ def pack(site,archive):
         else:
             raw=path.read_bytes()
         check_asset(key,raw)
-        if ext in ('.css','.svg','.txt') or key in start or key in public:
+        if key.startswith('covers/'):
+            write(archive,'data/'+key,raw)
+            continue
+        if ext in ('.css','.svg','.txt') or key in start or key in public or key in ('royale.webp','campaign.webp'):
             write(archive,'data/'+key,raw)
         if ext=='.txt':
             continue
@@ -162,15 +171,15 @@ def pack(site,archive):
         zipped=len(body)<len(raw)*.96
         idx=len(files)
         files[key]=[idx,MIME[ext],len(raw),int(zipped)]
-        write(archive,'data/'+str(idx)+'.js',b'bayfrontResource('+str(idx).encode()+b',"'+base64.b64encode(body if zipped else raw)+b'");')
-    required={'city.bin','bounce.bin','reflections/0.cube','strike.webp','style.css','icon.svg'}
+        write(archive,'data/'+str(idx)+'.js',b'polyuResource('+str(idx).encode()+b',"'+base64.b64encode(body if zipped else raw)+b'");')
+    required={'city.bin','bounce.bin','reflections/0.cube','campaign.webp','style.css','icon.svg'}
     missing=required.difference(files)
     if missing:
         raise ValueError('Missing game assets '+', '.join(sorted(missing)))
     if not (site/'NOTICE.txt').is_file():
         raise ValueError('Missing NOTICE.txt')
     template=Path(__file__).with_name('offline.js').read_text()
-    runtime=template.replace('__BAYFRONT_MANIFEST__',json.dumps(files,separators=(',',':')))
+    runtime=template.replace('__POLYU_MANIFEST__',json.dumps(files,separators=(',',':')))
     write(archive,'data/offline.js',runtime.encode())
     return len(files)
 

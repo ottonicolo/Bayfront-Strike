@@ -1,0 +1,112 @@
+body[data-state=room] #overlay{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:clamp(10px,3vmin,30px)}
+#room{--space:clamp(13px,2.15vh,21px);--unit:44px;width:min(676px,100%);min-width:0;max-height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-color:#527381 transparent;touch-action:pan-y;background:linear-gradient(90deg,#ce7bed,#74edee 80%) top/100% 3px no-repeat,linear-gradient(145deg,#1a3145,#0b1c29 66%);box-shadow:0 24px 112px #020a11bb,inset 0 0 0 1px #c8e4ff2c;padding:clamp(18px,3.45vh,34px) clamp(21px,3vw,38px);color:#fffaf1}
+#room[data-view=confirm],#room[data-view=waiting]{width:min(520px,100%)}
+#room .partyHeading,#room .partyTeam,#room .partyInvite{display:flex;align-items:center;gap:12px}
+#room .partyHeading{margin-bottom:var(--space)}
+#room h2{font-size:clamp(35px,5.3vh,48px);letter-spacing:-.012em;margin-right:auto}
+#room:lang(zh) h2{font-size:clamp(24px,3.6vh,33px)}
+#room .partyButton{min-height:36px;gap:6px;padding:7px 14px;border:1px solid #bcd7e547;background:#0717239c;color:#d9e5ee;white-space:nowrap;font:700 16px/1.15 var(--bold);letter-spacing:.04em;text-transform:uppercase}
+#room:lang(zh) .partyButton{font-size:14px}
+#room .partyButton:hover,#room .partyButton:focus-visible{border-color:var(--mint);color:var(--mint);background:#173945}
+#room #partyClose{width:38px;min-width:38px;height:38px;padding:0 0 3px;font:500 28px/1 system-ui,sans-serif;letter-spacing:0}
+#partyPing{font:700 16px var(--bold);font-variant-numeric:tabular-nums;color:var(--mint)}
+#room .partyForm,#room .partyLobby,#room .partyModal{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space)}
+#room .partyTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--line)}
+#room .partyTabs button{background:none;border:0;border-bottom:3px solid transparent;color:var(--soft);font-size:19px;min-height:var(--unit)}
+#room:lang(zh) .partyTabs button{font-size:16px}
+#room .partyTabs button[aria-pressed=true]{color:var(--mint);border-bottom-color:var(--mint);background:linear-gradient(0deg,#64f5df17,transparent)}
+#room .partyIdentity{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:15px;align-items:end}
+#room .partyPortrait{--outfit:#4a6377;display:block;width:calc(var(--unit) + 24px);aspect-ratio:1;position:relative;overflow:hidden;box-shadow:0 0 0 1px #d5e9ff2e}
+#room .partyPortrait::after{content:"";position:absolute;inset:auto 0 0;height:4px;background:var(--outfit)}
+#room .partyPortrait i{margin:0;width:100%}
+#room .partySetup{display:grid;grid-template-columns:1.1fr 1.27fr .89fr;gap:12px}
+#room .partyField{display:grid;gap:6px;grid-template-columns:minmax(0,1fr);min-width:0;font-size:14px}
+#room .partyField>span:first-child{color:#bcd1df}
+#room input,#room game-choice,#room .partyCampus{font:600 16px/1.25 var(--font);display:flex;align-items:center;height:var(--unit);width:100%;min-width:0;padding:0 12px;background-color:#06141fb5;border:1px solid #adcce942;color:#fffaf1}
+#room game-choice{display:block}
+#room input{user-select:text;-webkit-user-select:text;cursor:text;caret-color:var(--mint)}
+#room input::placeholder{color:#90a7b8;opacity:1}
+#room input:focus,#room game-choice:focus{outline:1px solid var(--mint);outline-offset:-1px;border-color:transparent}
+#room input[aria-invalid=true]{outline-color:#ffb086;border-color:#ffb086}
+#room .partyCampus{color:#bcd1df;background-color:#0918246b;line-height:1.05}
+#room p{margin:0}
+#room .partyPrivacy{color:#b9cbd7;font:600 14px/1.5 var(--font)}
+#room .partyAlert{color:#ffc397;font-size:15px}
+#room .partyActions{display:flex;gap:10px}
+#room .partyActions .alt:not(:only-child){width:37%}
+#room .partyActions .primary{flex:1}
+#room .primary,#room .alt{min-height:clamp(46px,6.6vh,60px);font-size:clamp(18px,2.6vh,23px);line-height:1.15;letter-spacing:.025em;padding:9px 13px}
+#room .alt,#room:lang(zh) .primary{font-size:18px}
+#room:lang(zh) .alt{font-size:16px}
+#room .partyMessage{font-size:21px;line-height:1.45;padding:var(--space) 0;overflow-wrap:anywhere}
+#room .partyMessage.waiting::before{content:"";display:inline-block;width:.7em;aspect-ratio:1;border-radius:50%;border:2px solid #6896aa85;border-top-color:var(--mint);margin-right:.55em}
+@media(prefers-reduced-motion:no-preference){
+#room .partyMessage.waiting::before{animation:partyWait 1s linear infinite}
+}
+@keyframes partyWait{to{transform:rotate(360deg)}}
+#room .partyInvite{flex-wrap:wrap;color:#c7d8e2}
+#partyRoomCode{font:700 clamp(24px,3.65vh,35px)/1 var(--bold);color:var(--mint);letter-spacing:.09em;user-select:all;-webkit-user-select:all;cursor:text}
+#room #partyCopy{margin-left:auto;border-color:#76ffde75;color:var(--mint)}
+#room .partyBrief{color:#ccdfe9;font-size:16px}
+#room .partyInvite+.partyBrief{margin-top:calc(var(--space) * -.48)}
+#room .partyTeam{justify-content:space-between;color:#b0c7d6;font-size:14px;gap:5px}
+#room .partyTeam strong,#room .partyRequests strong{font:700 18px var(--bold);text-transform:uppercase;letter-spacing:.03em;color:white;white-space:nowrap}
+#room:lang(zh) .partyTeam strong,#room:lang(zh) .partyRequests strong{font-size:16px}
+#room .partyMembers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:calc(var(--space) * -.6)}
+#room .partyRequests{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;max-height:min(28vh,220px);overflow:auto;scrollbar-color:#7b6996 transparent;background:#3f294873;padding:11px;border-left:2px solid #e5a3ff}
+#room .partyRequests strong{color:#ecb2ff}
+#room .partySeat,#room .partyRequest{display:flex;align-items:center;gap:9px;min-width:0}
+#room .partySeat{background:#091724a6;border:1px solid #b6dfef30;padding:9px;min-height:58px}
+#room .partySeat .partyPortrait,#room .partyRequest .partyPortrait{width:42px;flex:none}
+#room .partySeat.empty{background:#0c202e40;border-style:dashed;color:#89a5b9}
+#room .partySeat.empty .partyPortrait{display:none}
+#room .partyPerson,#room .partyRequest .partyNick{min-width:0;flex:1}
+#room .partyNumber{font:700 15px var(--bold);color:#7895a7}
+#room .partyNick{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 16px var(--font)}
+#room .partyPerson span{font-size:13px;color:#bdd0dd}
+#room .partySeat.prepared .partyPerson span{color:var(--mint)}
+#room .partySeat button,#room .partyRequest button{padding:5px 8px;min-height:32px;font-size:14px}
+#room .partyRequest [data-approve]{background:var(--mint);color:var(--ink)}
+@media(max-width:680px){
+#room{--space:12px;--unit:40px;padding:17px}
+#room .partySetup{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#room .partySetup label:nth-child(2){grid-column:1/-1;grid-row:2}
+#room .partyMembers{grid-template-columns:minmax(0,1fr);gap:5px}
+#room .partySeat{min-height:44px;padding:5px 9px}
+#room .partySeat.empty{min-height:32px}
+#room .partySeat .partyPortrait,#room .partyRequest .partyPortrait{width:35px}
+#room .partyInvite{gap:8px}
+#room .partyPrivacy{font-size:13px}
+#room .partyActions .alt{font-size:16px}
+#room .partyButton{padding-inline:8px}
+#room .partyHeading{margin-bottom:9px}
+#room .partyRequests{padding:7px}
+#room .partyRequest{gap:6px}
+#room .partyRequest button{padding-inline:6px}
+#room .partyForm game-choice{padding-inline:6px;font-size:15px}
+}
+@media(max-width:400px){
+#room{padding:14px;--space:10px}
+#room .partyRequest .partyPortrait{display:none}
+#room .partyTeam{font-size:12px}
+#room .partyForm game-choice{font-size:14px}
+#room .partyInvite{gap:7px}
+#room #partyCopy{padding-inline:7px;font-size:13px}
+}
+@media(max-height:545px) and (min-width:541px){
+#room{--space:8px;--unit:34px;padding:12px 16px}
+#room h2,#room:lang(zh) h2{font-size:25px}
+#room #partyClose{min-width:30px;width:30px;height:30px;min-height:30px;font-size:23px}
+#room .partyField{gap:2px;font-size:13px}
+#room .partySetup{grid-template-columns:1.1fr 1.3fr .9fr}
+#room .partySetup label:nth-child(2){grid-column:auto;grid-row:auto}
+#room .partyIdentity .partyPortrait{width:50px}
+#room .partyTabs button{font-size:16px;padding-block:4px}
+#room .partyPrivacy{font-size:13px;line-height:1.25}
+#room .primary,#room .alt{min-height:38px;padding:5px 8px;font-size:17px}
+#room .partyMembers{grid-template-columns:repeat(2,minmax(0,1fr))}
+#room .partySeat{padding:5px;gap:6px;min-height:42px}
+#room .partyNick{font-size:15px}
+#room .partySeat .partyPortrait{width:32px}
+#room .partyModal .partyMessage{font-size:17px}
+}

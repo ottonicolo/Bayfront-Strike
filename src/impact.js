@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {building} from './places.js'
+import {sameSpace,spaceRay,surfaceAt} from './storeys.js'
 
 const capacity=768,stride=16,turn=Math.PI*2
 const trace=0,spark=1,burst=2,wave=3,shield=4,shard=5
@@ -175,23 +177,21 @@ function batch(group){
 
 function faceNormal(arena,p,dir,out){
   if(p.y<.003)return out.copy(up)
-  for(const b of arena?.blocks||[]){
-    if(p.x<b.x0-.002||p.x>b.x1+.002||p.y<b.y0-.002||p.y>b.y1+.002||p.z<b.z0-.002||p.z>b.z1+.002)continue
-    if(Math.abs(b.y1-p.y)<.003)return out.copy(up)
-    if(Math.abs(b.x0-p.x)<.003)return out.set(-1,0,0)
-    if(Math.abs(b.x1-p.x)<.003)return out.set(1,0,0)
-    if(Math.abs(b.z0-p.z)<.003)return out.set(0,0,-1)
-    if(Math.abs(b.z1-p.z)<.003)return out.set(0,0,1)
-  }
-  if(arena?.elevation&&Math.abs(p.y-arena.elevation(p.x,p.z))<.018){
-    const slope=(arena.elevation(p.x,p.z+.012)-arena.elevation(p.x,p.z-.012))/.024
-    return out.set(0,1,-slope).normalize()
-  }
+  if(!arena?.floor)return out.copy(dir).negate()
+  if(Math.abs(p.x)>=arena.width-.0005||Math.abs(p.z)>=arena.depth-.0005)return null
+  const k=arena.indexOf(p.x-dir.x*.0001,p.z-dir.z*.0001)
+  const floor=arena.floor[k]
+  if(dir.y<0&&Math.abs(p.y-(floor||arena.wall[k])*.01)<.002)return out.copy(up)
+  if(dir.y>0&&floor&&Math.abs(p.y-arena.ceiling[k]*.01)<.002)return out.set(0,-1,0)
+  const x=Math.abs(2*p.x-Math.round(2*p.x)),z=Math.abs(2*p.z-Math.round(2*p.z))
+  if(x<=z&&x<.004&&dir.x)return out.set(-Math.sign(dir.x),0,0)
+  if(z<.004&&dir.z)return out.set(0,0,-Math.sign(dir.z))
   return out.copy(dir).negate()
 }
+
 export function createImpact(){
   const group=new T.Group()
-  group.name='Bayfront Strike / Impact'
+  group.name='PolyU Battleground / Impact'
   const {mesh,data}=batch(group),geo=mesh.geometry,buffer=data.array
   const slots=Array.from({length:capacity},()=>({
     p:new T.Vector3(),v:new T.Vector3(),kind:0,tint:ice,age:0,life:0,
@@ -267,7 +267,19 @@ export function createImpact(){
     const tagged=e.target>=0
     if(received||(!tagged&&!e.solid))return
     if(tagged)normal.copy(dir).negate()
-    else faceNormal(game.arena,e.point,dir,normal)
+    else if(observer.place&&game.arena?.floor){
+      hit.copy(e.point).addScaledVector(dir,-.019)
+      let best=.025
+      normal.copy(dir).negate()
+      for(let axis=0;axis<3;axis++){
+        const sign=Math.sign(dir.getComponent(axis))
+        if(!sign)continue
+        site.set(0,0,0).setComponent(axis,sign)
+        const span=spaceRay(game.arena,observer,hit,site,best)
+        if(span<best){normal.copy(site).negate();best=span}
+      }
+    }
+    else if(!faceNormal(game.arena,e.point,dir,normal))return
     hit.copy(e.point).addScaledVector(normal,tagged?.036:normal.y>.8?.041:.077)
     const hue=tagged?traceColor:hot
     const intensity=first?.89-.36*ads:.98
@@ -287,21 +299,21 @@ export function createImpact(){
     const target=game.actors[e.target]
     if(!target||game.view.id===target.id)return
     const base=target.position,hue=teams[target.team?1:0]
-    const training=game.mode==='range'
     outline(target,hue,age,e.head,true)
     site.copy(base)
-    const floor=game.arena?.surface?.(site)??site.y
+    const house=target.place&&building(game.arena,target.place)
+    const floor=house?surfaceAt(house,site,target.inside):game.arena?.surface?.(site)??site.y
     site.y=floor+.042
     emit(wave,site,hue,1.14,.91,.47,age).v.copy(up)
-    const delay=training?.39:.71
-    emit(wave,site,hue,.77,.53,training?.385:.47,age-delay).v.copy(up)
+    const delay=.71
+    emit(wave,site,hue,.77,.53,.47,age-delay).v.copy(up)
     for(let j=0;j<24;j++){
       const late=j>=13
       const angle=random()*turn,radius=late?.08+random()*.42:.15+random()*.19
       const x=Math.sin(angle),z=Math.cos(angle)
       const y=late?floor+.05+random()*.15:base.y+.23+random()*(1.33-.57*(target.crouch||0))
       site.set(base.x+x*radius,y,base.z+z*radius)
-      const life=late?(training?.26:.4)+random()*.126:.293+random()*.367
+      const life=late?.4+random()*.126:.293+random()*.367
       const wait=late?delay+random()*.075:random()*.069
       const bit=emit(shard,site,j%4?hue:ice,.019+random()*.043,.96,life,age-wait)
       const rise=late?.54+random()*1.74:.4+random()*1.65
@@ -312,25 +324,30 @@ export function createImpact(){
     }
   }
   function signal(game,e,age){
+    if(game.view.inside)return
     const pulse=e.kind==='pulse',end=e.kind==='result',breaking=e.kind==='break'
     const node=game.arena?.goals?.[e.node??game.linked]
     if(!node||end&&e.reason!=='uploaded')return
     const hue=breaking?teams[0]:end?ice:pulse?hot:teams[1]
-    site.set(node[0],.101,node[1])
+    const y=game.arena.elevation(node[0],node[1])
+    site.set(node[0],y+.101,node[1])
     emit(wave,site,hue,pulse?2.74:3.46,pulse?.46:.92,pulse?.58:.79,age).v.copy(up)
     if(pulse)return
     emit(wave,site,hue,2.81,.59,.68,age-.14).v.copy(up)
     radiate(site,up,hue,14,1.49,age)
     for(let j=0;j<16;j++){
       const a=turn*j/16
-      site.set(node[0]+2.19*Math.cos(a),.105,node[1]+2.19*Math.sin(a))
+      const x=node[0]+2.19*Math.cos(a),z=node[1]+2.19*Math.sin(a)
+      site.set(x,(game.arena.elevation(x,z)||y)+.105,z)
       const bit=emit(shard,site,hue,.035,.93,.54,age-.081*random())
       bit.v.set(0,1.2+random()*1.83,0)
       bit.spin=.7
     }
   }
   function consume(game,e,frames){
-    if(game.mode==='royale'&&e.id!==0&&e.target!==0){
+    const source=game.actors[e.id],target=game.actors[e.target]
+    if(source&&!sameSpace(source,game.view)||target&&!sameSpace(target,game.view))return
+    if(game.mode==='royale'&&e.id!==game.view.id&&e.target!==game.view.id){
       const p=game.view.position,q=game.actors[e.id]?.position
       if(q&&p.distanceToSquared(q)>10000){
         const end=e.point||game.actors[e.target]?.position
@@ -349,7 +366,7 @@ export function createImpact(){
       case 'kill':shatter(game,e,age);break
       case 'land':case 'spawn':{
         const actor=game.actors[e.id]
-        if(!actor||actor===game.view)break
+        if(!actor?.alive||actor===game.view||actor.inactive||actor.active===false)break
         site.copy(actor.position)
         site.y+=.035
         const land=e.kind==='land'
@@ -368,9 +385,11 @@ export function createImpact(){
     geo.instanceCount=0
   }
   const range={start:0,count:0}
-  let shoulder=false
+  let shoulder=false,room=0
   function update(game,events,dt,frames,third=false){
     shoulder=third
+    const next=game.view.inside?game.view.place:0
+    if(next!==room){room=next;reset()}
     const elapsed=Math.max(0,dt||0)
     for(let i=used-1;i>=0;i--){
       const e=slots[i]

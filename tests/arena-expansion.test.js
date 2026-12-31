@@ -1,17 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {arenas,getArena,radius,slabTime} from '../src/arena.js'
+import {arenas,getArena,radius} from '../src/arena.js'
+import {globalCell,stride,stepHeight} from '../src/podium.js'
 
-const previous={
-  canopy:[17.58,27.12,28],
-  switchyard:[20,32,27],
-  highrise:[21.3,30,25]
+const regions={
+  campus:[-32,-6,128,194,105000,3900,32000,8000],
+  canopy:[-6,78,34,44,16000,650,2800,650],
+  switchyard:[-57,-60,44,36,12000,550,4300,950],
+  highrise:[0,1,42,38,18000,780,7400,1400]
 }
-
+const full=getArena('campus')
+const near=(x,y,tolerance=1e-7)=>assert.ok(Math.abs(x-y)<=tolerance,x+' vs '+y)
+const safeStep=(a,b)=>a>0&&b>0&&Math.abs(a-b)<=stepHeight
 function randomSequence(value){
   return ()=>((value=(Math.imul(value,1664525)+1013904223)>>>0)/4294967296)
 }
-
 function checkRoute(arena,x,z,to){
   const indices=arena.path(x,z,to)
   assert.equal(indices.at(-1),to)
@@ -20,126 +23,246 @@ function checkRoute(arena,x,z,to){
   for(const k of indices){
     const p=arena.nodes[k]
     if(last!==-1)assert.ok(arena.nav.hasEdge(last,k))
-    assert.ok(arena.clear(x,z,p.x,p.z,radius-.0002))
+    assert.ok(arena.clear(x,z,p.x,p.z,radius))
     x=p.x;z=p.z;last=k
   }
 }
-
-for(const id of arenas)test(id+' gains usable side routes while keeping the original playing surface',()=>{
-  const arena=getArena(id)
-  const [w,d,count]=previous[id]
-  assert.ok(arena.width>w*1.36&&arena.depth>d*1.36)
-  assert.ok(arena.width*arena.depth>1.96*w*d)
-  for(const box of arena.blocks.slice(count)){
-    assert.ok(Math.abs(box.x)-box.w/2>=w||Math.abs(box.z)-box.d/2>=d)
-  }
-  for(const sign of [-1,1]){
-    const onSide=arena.nodes.filter(p=>sign*p.x>w+1)
-    assert.ok(onSide.length>22)
-    assert.ok(arena.blocks.some(b=>sign*b.x>w+1))
-    for(const n of [onSide[0],onSide.at(-1)]){
-      for(const [x,z] of arena.spawns.flat())checkRoute(arena,x,z,n.id)
-      for(const target of arena.markers)checkRoute(arena,n.x,n.z,target)
+function cellCount(a){
+  const seen=new Uint8Array(a.floor.length),queue=new Int32Array(a.floor.length)
+  const n=a.nodes[0],start=a.indexOf(n.x,n.z)
+  seen[start]=1
+  queue[0]=start
+  let end=1
+  for(let head=0;head<end;head++){
+    const k=queue[head]
+    for(const direction of [-1,1,-stride,stride]){
+      const q=k+direction
+      if(!seen[q]&&safeStep(a.floor[k],a.floor[q])){
+        seen[q]=1
+        queue[end++]=q
+      }
     }
-    assert.ok(arena.spawns.some(row=>row.every(([,z])=>sign*z>d)))
-    if(id==='highrise'){
-      for(let z=-20;z<=20;z++){
-        const h=2.32*Math.max(0,Math.min(1,(19.9-Math.abs(z))/6.6))
-        for(const x of [16.1,20.94,arena.width-.39])assert.ok(Math.abs(arena.elevation(x*sign,z)-h)<1e-7)
+  }
+  return end
+}
+
+for(const id of Object.keys(regions)){
+  test(id+' uses the main campus samples, correct local bounds and a connected terrain surface',()=>{
+    const a=getArena(id)
+    const [cx,cz,width,depth,minCells,minNodes,minCovered,minSteps]=regions[id]
+    assert.deepEqual(a.campusCenter,[cx,cz])
+    assert.deepEqual(a.origin,[cx,0,cz,-.27053,true])
+    assert.equal(a.width,width)
+    assert.equal(a.depth,depth)
+    assert.equal(a.floor.length,640*880)
+    assert.ok(a.nodes.length>=minNodes)
+    let count=0,covered=0,steps=0,open=0,low=Infinity,high=0
+    for(let k=0;k<a.floor.length;k++){
+      const h=a.floor[k]
+      if(!h)continue
+      count++
+      const [x,z]=a.center(k)
+      assert.equal(k,a.indexOf(x,z))
+      assert.equal(k,globalCell(x+cx,z+cz))
+      assert.equal(h,full.floor[k])
+      assert.equal(a.wall[k],full.wall[k])
+      assert.equal(a.ceiling[k],full.ceiling[k])
+      assert.ok(Math.abs(x)<=width-radius&&Math.abs(z)<=depth-radius)
+      assert.ok(a.walkable(x,z))
+      near(a.elevation(x,z),h*.01)
+      low=Math.min(low,h)
+      high=Math.max(high,h)
+      if(a.ceiling[k]){
+        covered++
+        assert.ok(a.ceiling[k]-h>=181)
+        assert.ok(full.roof[k]>=a.ceiling[k])
+      }else open++
+      for(const off of [1,stride]){
+        const next=a.floor[k+off]
+        if(!next||Math.abs(next-h)<=5)continue
+        const u=x+(off===1?.5:0),v=z+(off===1?0:.5)
+        if(safeStep(h,next)){
+          steps++
+          near(a.elevation((x+u)*.5,(z+v)*.5),.005*(h+next))
+          assert.ok(a.clear(x,z,u,v,radius))
+        }else{
+          assert.equal(a.clear(x,z,u,v,radius),false)
+          near(a.elevation((x+u)*.5,(z+v)*.5),next*.01)
+        }
+      }
+    }
+    assert.ok(count>=minCells&&covered>=minCovered&&steps>=minSteps)
+    assert.ok(open>count*.46)
+    assert.equal(cellCount(a),count)
+    assert.ok(low>=355&&high<=1660&&high-low>=(id==='canopy'?32:690))
+    for(const side of [-1,1]){
+      for(const [x,z] of [[side*width,0],[0,side*depth],[side*(width+.5),side*(depth+.5)]]){
+        assert.equal(a.walkable(x,z),false)
+        assert.equal(a.elevation(x,z),0)
+        assert.equal(a.safe(x,z,radius),false)
+      }
+    }
+  })
+
+  test(id+' connects both sides of every route and preserves all real graph edges',()=>{
+    const a=getArena(id),seen=new Set([0])
+    let narrow=0
+    for(const i of seen){
+      const n=a.nodes[i],neighbors=a.nav.edges[i]
+      assert.equal(n.id,i)
+      assert.ok(a.safe(n.x,n.z,radius))
+      if(!a.safe(n.x,n.z,.7))narrow++
+      assert.equal(neighbors.length,new Set(neighbors).size)
+      assert.ok(neighbors.length>0)
+      for(const [j,k] of neighbors.entries()){
+        const q=a.nodes[k]
+        assert.ok(k!==i&&a.nav.hasEdge(k,i))
+        near(a.nav.cost[i][j],Math.hypot(n.x-q.x,n.z-q.z))
+        if(i<k)assert.ok(a.clear(n.x,n.z,q.x,q.z,radius))
+        seen.add(k)
+      }
+    }
+    assert.equal(seen.size,a.nodes.length)
+    assert.ok(narrow>40)
+    for(const sign of [-1,1]){
+      for(const [axis,span] of [['x',a.width],['z',a.depth]]){
+        const fringe=a.nodes.filter(n=>sign*n[axis]>.72*span)
+        assert.ok(fringe.length>=6)
+        for(const n of [fringe[0],fringe.at(-1)]){
+          for(const [x,z] of a.spawns.flat())checkRoute(a,x,z,n.id)
+          for(const target of a.markers)checkRoute(a,n.x,n.z,target)
+          if(id==='campus')checkRoute(a,n.x,n.z,a.nearest(-n.x,-n.z))
+        }
+      }
+    }
+    if(id==='campus')return
+    assert.ok(arenas.includes(id))
+    assert.deepEqual(a.spawns.map(row=>row.length),[5,5])
+    assert.equal(a.goals.length,2)
+    for(const [i,[x,z]] of a.goals.entries()){
+      assert.equal(a.nearest(x,z),a.markers[i])
+      assert.ok(a.safe(x,z,2.65))
+    }
+    for(const team of a.spawns)for(const [i,[x,z]] of team.entries()){
+      assert.ok(a.safe(x,z,1.1))
+      for(const [u,v] of team.slice(0,i))assert.ok(Math.hypot(x-u,z-v)>=2.75)
+      for(const goal of a.markers)checkRoute(a,x,z,goal)
+    }
+  })
+}
+
+test('The full map retains distinct playable approaches to the square, tower, library and wings',()=>{
+  const a=full
+  assert.equal(a.starts.length,160)
+  assert.ok(arenas.every(id=>a.width*a.depth>15*getArena(id).width*getArena(id).depth))
+  const [cx,cz]=a.campusCenter
+  const anchors=[[-7,95],[1,84],[-12,41],[-70,-70],[-23,-34],[-61,131],[51,-130],[-26,3]]
+  for(const [i,[x,z]] of a.starts.entries()){
+    assert.ok(a.safe(x,z,1.1))
+    if(i<anchors.length){
+      const [u,v]=anchors[i]
+      assert.ok(Math.hypot(x+cx-u,z+cz-v)<4)
+    }
+    for(const [u,v] of a.starts.slice(0,i))assert.ok(Math.hypot(x-u,z-v)>=10)
+    checkRoute(a,x,z,a.nearest(-x,-z))
+  }
+  for(const side of [-1,1]){
+    assert.ok(a.starts.filter(([x])=>side*x>80).length>=4)
+    assert.ok(a.starts.filter(([,z])=>side*z>110).length>=20)
+  }
+})
+
+test('Resolving arbitrary positions at map borders and wall corners always restores a route',()=>{
+  const random=randomSequence(80931)
+  for(const id of Object.keys(regions)){
+    const a=getArena(id)
+    for(let i=0;i<12000;i++){
+      const x=(random()*2-1)*(a.width+3),z=(random()*2-1)*(a.depth+3)
+      const p={x,y:0,z}
+      a.resolve(p)
+      assert.ok(a.safe(p.x,p.z,radius))
+      const q=a.nodes[a.nearest(p.x,p.z)]
+      assert.ok(q&&a.clear(p.x,p.z,q.x,q.z,radius))
+      const placed={...p}
+      a.resolve(placed)
+      assert.deepEqual(placed,p)
+      if(i%70===0){
+        const r=2+(i%29)
+        const expected=a.nodes.filter(q=>(x-q.x)**2+(z-q.z)**2<=r*r).map(q=>q.id)
+        assert.deepEqual(a.nearby(x,z,r).sort((m,n)=>m-n),expected)
       }
     }
   }
 })
 
-test('Campus supplies separated starts across all districts, connected to a single walkable network',()=>{
-  const a=getArena('campus')
-  assert.ok(a.width>=200&&a.depth>=200)
-  assert.ok(arenas.every(k=>a.width*a.depth>25*getArena(k).width*getArena(k).depth))
-  assert.ok(a.starts.length>=100)
-  assert.ok(a.districts.length>=20)
-  assert.ok(new Set(a.districts.map(d=>d.kind)).size>=8)
-  for(const d of a.districts){
-    const points=a.starts.filter(([x,z])=>Math.abs(x-d.x)<d.w/2&&Math.abs(z-d.z)<d.d/2)
-    assert.ok(points.length>=3,'district '+d.id)
-  }
-  const marked=new Set([0])
-  for(const k of marked)for(const j of a.nav.edges[k]){
-    assert.ok(a.nav.hasEdge(j,k))
-    const p=a.nodes[k],q=a.nodes[j]
-    if(k<j)assert.ok(a.clear(p.x,p.z,q.x,q.z,radius+.14))
-    marked.add(j)
-  }
-  assert.equal(marked.size,a.nodes.length)
-  for(let i=0;i<a.starts.length;i++){
-    const [x,z]=a.starts[i]
-    assert.ok(a.safe(x,z,1.3))
-    for(let j=0;j<i;j++){
-      const [u,v]=a.starts[j]
-      assert.ok(Math.hypot(x-u,z-v)>=19)
-    }
-    checkRoute(a,x,z,a.nearest(-x,-z))
-  }
-})
-
-test('Campus collision and local navigation agree with brute-force geometry at seams and borders',()=>{
-  const a=getArena('campus'),random=randomSequence(80931)
-  const point=(n,i)=>i%5===0?(Math.floor(random()*2*n/8)*8-n):(random()*2-1)*(n+1)
-  for(let i=0;i<1400;i++){
-    const x=point(a.width,i),z=point(a.depth,i+1)
-    const r=i%4===0?random()*5:radius
-    const u=(random()-.5)*47,v=(random()-.5)*47
-    const clear=a.blocks.every(b=>slabTime(x,0,z,u,0,v,{
-      x0:b.x0-r,x1:b.x1+r,z0:b.z0-r,z1:b.z1+r
-    },false)>1)
-    assert.equal(a.clear(x,z,x+u,z+v,r),clear)
-    const p={x,y:0,z}
-    a.resolve(p)
-    assert.ok(a.safe(p.x,p.z,radius-1e-7))
-    const near=a.nodes[a.nearest(p.x,p.z)]
-    assert.ok(near&&a.clear(p.x,p.z,near.x,near.z,radius-.0002))
-    if(i%50===0){
-      const expected=a.nodes.filter(q=>(x-q.x)**2+(z-q.z)**2<=19**2).map(q=>q.id)
-      assert.deepEqual(a.nearby(x,z,19).sort((a,b)=>a-b),expected)
+function referenceDistance(a,p,d,limit){
+  const times=[0,limit]
+  for(const axis of ['x','z']){
+    if(!d[axis])continue
+    const end=p[axis]+limit*d[axis]
+    const lo=Math.floor(2*Math.min(p[axis],end)),hi=Math.ceil(2*Math.max(p[axis],end))
+    for(let i=lo;i<=hi;i++){
+      const t=(i*.5-p[axis])/d[axis]
+      if(t>0&&t<limit)times.push(t)
     }
   }
-})
-
-test('Campus rays match the wall and canopy solids, including axis-aligned and vertical probes',()=>{
-  const a=getArena('campus'),random=randomSequence(7021)
-  const boxes=a.blocks.concat(a.canopies.map(({x,z,h,w,d})=>({
-    x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y0:h,y1:h+.38
-  })))
-  for(const c of a.canopies){
-    assert.equal(a.wallDistance({x:c.x,y:c.h-.5,z:c.z},{x:0,y:1,z:0}),.5)
+  times.sort((x,y)=>x-y)
+  for(let i=1;i<times.length;i++){
+    const t=times[i-1],end=times[i],middle=(t+end)*.5
+    if(end-t<1e-10)continue
+    const x=p.x+middle*d.x,z=p.z+middle*d.z
+    if(Math.abs(x)>=a.width||Math.abs(z)>=a.depth)return t
+    const k=globalCell(x+a.campusCenter[0],z+a.campusCenter[1])
+    const y=p.y+t*d.y
+    const canopy=a.floor[k]&&a.ceiling[k]?a.ceiling[k]*.01:Infinity
+    const above=y>canopy+1e-5&&a.roof[k]&&y>=a.roof[k]/100-1e-5
+    const base=(above?a.roof[k]:a.floor[k]||a.wall[k])*.01
+    const ceiling=above?Infinity:canopy
+    if(y<base-1e-5||y>ceiling+1e-5)return t
+    if(d.y){
+      const hit=((d.y>0?ceiling:base)-p.y)/d.y
+      if(hit>=t&&hit<=end)return hit
+    }
   }
-  for(let i=0;i<2400;i++){
-    const [x,z]=a.starts[i%a.starts.length]
-    const y=i%4?1.61:random()*24
-    const angle=random()*Math.PI*2
-    const u=i%7?Math.cos(angle):0,w=i%9?Math.sin(angle):0
-    const v=i%3||!u&&!w?random()-.43:0
-    const cap=100+random()*132
-    let closest=cap
-    for(const b of boxes)closest=Math.min(closest,slabTime(x,y,z,u,v,w,b))
-    const hit=a.index.trace({x,y,z},{x:u,y:v,z:w},cap)
-    assert.ok(Math.abs(closest-hit)<1e-7)
-  }
-})
+  return limit
+}
 
-test('Navigation clears tight corners and lets a bot already on the upper rim return to its deck',()=>{
-  for(const [id,x,z] of [['canopy',-4.895,-8.73],['switchyard',-15.039,-32.039]]){
+test('Walls, roofs, steps and perpendicular probes match independent sorted grid intersections',()=>{
+  const random=randomSequence(7021)
+  for(const id of Object.keys(regions)){
     const a=getArena(id)
-    checkRoute(a,x,z,a.markers[0])
+    let vertical=0
+    for(const p of a.nodes){
+      const k=a.indexOf(p.x,p.z),gap=(a.ceiling[k]-a.floor[k])*.01
+      const origin={x:p.x,z:p.z,y:a.floor[k]*.01+1.6}
+      near(a.wallDistance(origin,{x:0,y:-1,z:0}),1.6)
+      near(a.wallDistance(origin,{x:0,y:1,z:0}),gap>0?gap-1.6:138)
+      if(gap>0)vertical++
+    }
+    assert.ok(vertical>40)
+    for(let i=0;i<1200;i++){
+      const {x,z}=a.nodes[Math.floor(random()*a.nodes.length)]
+      const p={x,z,y:a.elevation(x,z)+(i%4?1.61:random()*12)}
+      const angle=random()*Math.PI*2,cap=15+random()*126
+      const d={x:i%7?Math.cos(angle):0,z:i%9?Math.sin(angle):0,y:i%3?random()-.43:0}
+      near(a.wallDistance(p,d,cap),referenceDistance(a,p,d,cap))
+    }
   }
-  const a=getArena('highrise')
-  for(const side of [-1,1]){
-    const x=side*15.665,z=side*-12.585
-    const p={x,y:a.elevation(x,z),z}
-    a.resolve(p)
-    assert.equal(p.x,x)
-    assert.equal(p.y,2.32)
-    assert.ok(a.clear(x,z,side*16.3,z,radius))
-    assert.equal(a.clear(side*14.4,z,side*16.3,z,radius),false)
-    checkRoute(a,x,z,a.markers[1])
+})
+test('The default campaign camera leaves the center of the screen clear at all starting positions',async()=>{
+  const {openingYaw}=await import('../src/battle.js')
+  const {look}=await import('../src/ordnance.js')
+  for(const id of arenas){
+    const arena=getArena(id)
+    for(const team of arena.spawns)for(const [i,[x,z]] of team.slice(0,4).entries()){
+      for(const [gx,gz] of i?arena.goals:[arena.goals[0]]){
+        const p={x,z,y:arena.elevation(x,z)}
+        const towards=Math.atan2(x-gx,z-gz)
+        const yaw=openingYaw(arena,p,towards)
+        assert.ok(Math.abs(yaw-towards)<Math.PI*.43)
+        const distance=arena.wallDistance({...p,y:p.y+1.56},look(yaw,0))
+        assert.ok(distance>6,id+' '+i+' '+distance)
+      }
+    }
   }
 })

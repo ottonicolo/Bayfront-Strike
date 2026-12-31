@@ -1,66 +1,79 @@
-<h1 align="center"><img src="site/icon.svg" width="34" height="34" align="absmiddle" alt=""> &nbsp;Bayfront Strike</h1>
 <p align="center"><b>English</b> &nbsp;·&nbsp; <a href="README.zh-Hans.md">简体中文</a> &nbsp;·&nbsp; <a href="README.zh-Hant.md">繁體中文</a></p>
 
-<p align="center">A single-player shooter on the waterfront. Fight 5v5 or take on 99 bots across Bay Campus.</p>
-<p align="center"><a href="https://ottonicolo.github.io/Bayfront-Strike/"><img src="docs/readme/play-en.svg" alt="Play now" height="42"></a> &nbsp; <a href="https://github.com/ottonicolo/Bayfront-Strike/releases/latest/download/Bayfront-Strike.zip"><img src="docs/readme/download-en.svg" alt="Download ZIP" height="42"></a></p>
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en"><img width="100%" src="site/cover.jpg" alt="PolyU Battleground"></a></p>
 
-<p align="center">
-  <a href="https://ottonicolo.github.io/Bayfront-Strike/?mode=royale"><img width="100%" src="docs/readme/lobby.webp" alt="Game menu"></a>
-</p>
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en"><img src="docs/readme/play-en.svg" alt="Play" height="42"></a> &nbsp; <a href="https://github.com/ottonicolo/PolyU-Battleground/releases/latest/download/PolyU-Battleground.zip"><img src="docs/readme/download-en.svg" alt="Download for Windows and macOS" height="42"></a></p>
 
-## Play
+<p align="center"><b>Drop over Hung Hom. Land on the library roof. Meet your squad in University Square.</b></p>
 
-[Play in the browser](https://ottonicolo.github.io/Bayfront-Strike/) or [jump into Royale](https://ottonicolo.github.io/Bayfront-Strike/?mode=royale&view=third). Choose a difficulty and press **Play** to take control of the crosshair. The web edition resets when you reload.
+On a computer, pick a character after loading and press **Play**. On your first visit, choose the guided practice or go straight into a match. Phones and tablets show a preview with a link to copy.
 
-- **[Royale](https://ottonicolo.github.io/Bayfront-Strike/?mode=royale)** · One life, 100 players and seven shrinking rings. Walk up to supply cases to replenish health, armor and ammunition. Be the last one standing.
-- **[Uplink](https://ottonicolo.github.io/Bayfront-Strike/?mode=relay)** · Attackers hold **E** at A or B, then protect the upload for 25 seconds. Defenders can cut the link with **E**. Sides switch each round. First to four wins.
-- **[Team clash](https://ottonicolo.github.io/Bayfront-Strike/?mode=clash)** · Respawn and race to 30 eliminations. A tie at the time limit goes to sudden death.
-- **[Range](https://ottonicolo.github.io/Bayfront-Strike/?mode=range)** · Hit moving targets for 60 seconds with unlimited reserve ammo.
+## Choose a match
 
-<p align="center">
-  <a href="https://ottonicolo.github.io/Bayfront-Strike/?arena=canopy"><img width="32%" src="docs/readme/canopy.webp" alt="Canopy"></a> <a href="https://ottonicolo.github.io/Bayfront-Strike/?arena=switchyard"><img width="32%" src="docs/readme/switchyard.webp" alt="Switchyard"></a> <a href="https://ottonicolo.github.io/Bayfront-Strike/?arena=highrise"><img width="32%" src="docs/readme/highrise.webp" alt="Highrise"></a>
-</p>
+| Mode | Objective |
+| --- | --- |
+| [**Solo Royale**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=royale) | Jump with 99 bots. Collect supplies and outlast the field as nine rings close in. |
+| [**Squad Royale**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=squad) | Four per squad, 25 squads. Mark a landing spot and keep your team together. |
+| [**Solo Campaign**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign) | Take on two to four opponents. Link a terminal at A or B, or defend both sites. |
+| [**Squad Campaign**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop) | Lead a squad of four. Switch sides after 12 rounds. First to 13 wins, with a draw at 12–12. |
 
-## Camera and map
+**Solo Royale** and **Normal** are the defaults. Pick from five difficulties. A full Royale can run for 28 min 50 s. Both campaigns rotate areas every four rounds.
 
-<p align="center">
-  <a href="https://ottonicolo.github.io/Bayfront-Strike/?mode=royale&amp;view=third"><img src="docs/readme/campus.webp" alt="Third person on Bay Campus" width="48%"></a> &nbsp; <a href="https://ottonicolo.github.io/Bayfront-Strike/?mode=royale"><img src="docs/readme/map.webp" alt="Bay Campus map and waypoint" width="48%"></a>
-</p>
+**Play online** opens a private room for up to four people. Send a link or room code. The guest applies, the host accepts and the guest confirms readiness. Start with any number of ready teammates. Bots fill all other seats.
 
-Press **V** to switch between first and third person. Hold the right mouse button to look down the sights. The camera moves in close when a wall is behind you.
+<details>
+<summary>How rooms connect</summary>
 
-Press **M** to open the [map](docs/maps.md#english) in any mode. Click to set a waypoint or middle-click while aiming. Scroll to zoom and drag to pan. Press **M** again to resume. On touch screens, tap the minimap, pinch to zoom and tap to mark. Move with the left stick and swipe on the right to look around.
+Rooms use PeerJS and WebRTC. Play with people you trust. A peer connection can reveal your IP address. The host keeps the match running.
 
-## Store
+</details>
 
-<p align="center">
-  <a href="https://ottonicolo.github.io/Bayfront-Strike/?outfit=003"><img src="docs/readme/store.webp" alt="Seven animated effects on seven outfits" width="48%"></a> &nbsp; <a href="https://ottonicolo.github.io/Bayfront-Strike/?outfit=014"><img src="docs/readme/effects.webp" alt="Fitting room effects" width="48%"></a>
-</p>
+## The main campus
 
-[Try on a suit](https://ottonicolo.github.io/Bayfront-Strike/?outfit=003) or mix individual pieces in the **Store**. Choose a face, headgear, jacket, pants, pack, color and effect. The starter suit is static. Of 128 sets, 124 have animated effects. [Browse all 128 outfits](docs/outfits.md)
+Royale spans the main campus. Campaign starts in University Square, at Innovation Tower or by Li Ka Shing Tower. Both use the same campus geometry.
 
-Start with **1,200 CR** and earn more by finishing matches. The store charges only for missing pieces. Outfits are cosmetic. Uplink has a separate budget for weapons and armor.
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=squad"><img width="49%" src="docs/readme/flight.webp" alt="Squad Royale"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=royale&amp;view=third"><img width="49%" src="docs/readme/campus.webp" alt="The main campus"></a></p>
 
-## Offline edition
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=canopy"><img width="32%" src="docs/readme/canopy.webp" alt="University Square"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=switchyard"><img width="32%" src="docs/readme/switchyard.webp" alt="Innovation Tower"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=highrise"><img width="32%" src="docs/readme/highrise.webp" alt="Li Ka Shing Tower"></a></p>
 
-[Download the ZIP](https://github.com/ottonicolo/Bayfront-Strike/releases/latest/download/Bayfront-Strike.zip) for Windows or macOS. On Windows, right-click the ZIP and choose **Extract All**. On macOS, double-click the ZIP. Keep the **data** folder next to **Start.html** and **开始.html**. Either page opens the same local game. Chrome or Edge with WebGL 2 is recommended.
+Land on a rooftop and use **E** at the door to reach the stairs. Explore 33 buildings, wings and venues with 209 playable indoor levels. Interiors and entrances are adapted for play. Daylight follows Hong Kong time. Matches start with an equal chance of sun, rain or overcast skies. The weather can change once.
 
-The game saves the current match, career, credits, clothing, camera preference and settings in your browser profile. Open **Career → Export save** before moving the folder, switching browsers or clearing browser data. Use **Import save** to restore the JSON file. In private browsing or when storage is blocked, export before closing.
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=canopy"><img width="49%" src="docs/readme/library.webp" alt="Building guide"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=royale"><img width="49%" src="docs/readme/map.webp" alt="Maps and markers"></a></p>
+
+[Maps and markers](docs/maps.md#english) · [Building guide](docs/campus-buildings.md#english)
+
+## Choose a character
+
+Start as a random animal, or pick one below. All 128 outfits are free for animals. The human characters use credits earned by playing. Each wardrobe keeps its own outfit.
+
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=red-panda&amp;outfit=014"><img width="82%" src="docs/readme/store.webp" alt="Choose a character"></a></p>
+
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=panda">Panda</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=red-panda">Red panda</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=dog">Dog</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=cat">Cat</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=fox">Fox</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=rabbit">Rabbit</a><br>
+<a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=wolf">Wolf</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=ox">Ox</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=sheep">Sheep</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=lion">Lion</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=tiger">Tiger</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=koala">Koala</a></p>
+
+[Browse all 128 outfits](docs/outfits.md)
 
 ## Controls
 
-| Action | Default |
+| Input | Action |
 | --- | --- |
-| Move, sprint, crouch, jump | **W A S D** · **Shift** · **Ctrl** · **Space** |
-| Look, fire, aim | Move mouse · Left click · Hold right button |
-| Switch view, map, mark, clear | **V** · **M** · Middle click · **Delete** or **Backspace** |
-| Loadout, skip preparation, use terminal | **B** · **Space** · Hold **E** |
-| Reload, swap, primary, sidearm | **R** · **Q** or wheel · **1** · **2** |
-| Scoreboard, pause, free cursor | Hold **Tab** · **Esc** · Hold left **Alt** or **Option** |
-| Settings, full screen, frame rate | **H** · **F** · **F3** |
+| `W A S D` / `Shift` / `Ctrl` | Move · sprint · crouch |
+| `Space` | Jump out · open parachute · jump on foot |
+| `Mouse` | Aim with the mouse · left to fire · hold right to zoom |
+| `R` / `Q` / `B` | Reload · swap weapons · loadout |
+| `E` | Use a door · hold at a terminal |
+| `V` / `M` / `Middle click` | Switch camera · open map · place a marker |
+| `Esc` / `Alt ⌥` / `H` | Release pointer · hold for temporary cursor · settings and key bindings |
+| `F` / `F3` | Full screen · frame counter |
 
-Press **H** to rebind keys or adjust sensitivity, field of view and graphics. If the browser declines pointer lock, move the mouse to look around. Keep it near a side edge to continue turning. Click the game to retry capture.
+## Keep your progress
 
-[Build and run](docs/development.md) · [Testing](docs/verification.md) · [Releases](https://github.com/ottonicolo/Bayfront-Strike/releases) · [Credits and data sources](site/NOTICE.txt)
+The web edition remembers the first-visit choice only. To keep a solo or bot match, gear and career stats, extract the entire [ZIP](https://github.com/ottonicolo/PolyU-Battleground/releases/latest/download/PolyU-Battleground.zip) and open **Start.html** or **开始.html** in Chrome or Edge. Keep the data folder beside the launchers.
 
-Built with [Three.js](https://github.com/mrdoob/three.js) and [Yuka](https://github.com/Mugen87/yuka). The arenas are fictional. The surrounding city uses adapted data from the Hong Kong Lands Department. See the [data notices](site/NOTICE.txt) and [CSDI terms](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC).
+Saves live in the current browser profile. Use **Career → Export save** before moving the game or changing browsers. Online rooms require a connection and do not resume from a local save.
+
+---
+
+[Development](docs/development.md) · [Testing](docs/verification.md) · [Releases](https://github.com/ottonicolo/PolyU-Battleground/releases) · [Credits and data sources](site/NOTICE.txt)
+
+An independent game set at The Hong Kong Polytechnic University. The scenery includes adapted data from the Hong Kong Lands Department. [CSDI](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC)

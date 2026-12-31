@@ -2,100 +2,29 @@ const side=8
 const grid=(n,span)=>Math.max(0,Math.min(span-1,Math.floor(n/side)))
 const blank=n=>Array.from({length:n},()=>[])
 
-export class ArenaIndex{
-  constructor(arena,line,slab){
-    this.w=arena.width
-    this.d=arena.depth
-    this.nx=Math.ceil(this.w*2/side)
-    this.nz=Math.ceil(this.d*2/side)
-    this.cells=blank(this.nx*this.nz)
-    this.ceiling=blank(this.nx*this.nz)
-    this.line=line
-    this.slab=slab
-    const add=(cells,b,pad)=>{
-      const x0=this.ix(b.x0-pad),x1=this.ix(b.x1+pad),z0=this.iz(b.z0-pad),z1=this.iz(b.z1+pad)
-      for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++)cells[j*this.nx+i].push(b)
-    }
-    for(const b of arena.blocks)add(this.cells,b,1)
-    for(const t of arena.canopies){
-      const {x,z,w,d,h}=t
-      add(this.ceiling,{x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y0:h,y1:h+.38},.01)
-    }
-  }
-  ix(x){return grid(x+this.w,this.nx)}
-  iz(z){return grid(z+this.d,this.nz)}
-  at(x,z){return this.cells[this.iz(z)*this.nx+this.ix(x)]}
-  clear(x,z,a,b,margin){
-    const m=Math.max(0,margin-1)
-    const x0=this.ix(Math.min(x,a)-m),x1=this.ix(Math.max(x,a)+m)
-    const z0=this.iz(Math.min(z,b)-m),z1=this.iz(Math.max(z,b)+m)
-    const u=a-x,v=b-z
-    for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
-      const list=this.cells[j*this.nx+i]
-      for(let k=0;k<list.length;k++)if(this.line(x,z,u,v,list[k],margin))return false
-    }
-    return true
-  }
-  trace(p,dir,limit){
-    const dx=dir.x,dz=dir.z,sx=dx>0?1:-1,sz=dz>0?1:-1
-    let i=this.ix(p.x),j=this.iz(p.z)
-    const stepX=dx===0?Infinity:side/Math.abs(dx)
-    const stepZ=dz===0?Infinity:side/Math.abs(dz)
-    let tx=dx===0?Infinity:((i+(dx>0))*side-this.w-p.x)/dx
-    let tz=dz===0?Infinity:((j+(dz>0))*side-this.d-p.z)/dz
-    const checkRoof=p.y>4||dir.y>0
-    while(i>=0&&j>=0&&i<this.nx&&j<this.nz){
-      const key=j*this.nx+i
-      const cell=this.cells[key]
-      for(let k=0;k<cell.length;k++){
-        const d=this.slab(p.x,p.y,p.z,dx,dir.y,dz,cell[k])
-        if(d<limit)limit=d
-      }
-      if(checkRoof){
-        const list=this.ceiling[key]
-        for(let k=0;k<list.length;k++){
-          const d=this.slab(p.x,p.y,p.z,dx,dir.y,dz,list[k])
-          if(d<limit)limit=d
-        }
-      }
-      if(Math.min(tx,tz)>=limit)break
-      if(tx<tz){i+=sx;tx+=stepX}
-      else{j+=sz;tz+=stepZ}
-    }
-    return limit
-  }
-}
-
 export class CampusGraph{
-  constructor(arena){
+  constructor(arena,points,edges){
     this.arena=arena
+    const nx=Math.ceil(arena.width*2/side),nz=Math.ceil(arena.depth*2/side)
+    this.index={nx,nz,ix:x=>grid(x+arena.width,nx),iz:z=>grid(z+arena.depth,nz)}
     this.nodes=arena.nodes
-    this.index=arena.index
-    this.cells=blank(this.index.cells.length)
-    const add=(x,z,kind)=>{
-      if(!arena.safe(x,z,.55)||this.nearby(x,z,1.17).length)return
-      const id=this.nodes.length
-      const n={x,z,id,kind}
-      this.nodes.push(n)
-      this.cells[this.index.iz(z)*this.index.nx+this.index.ix(x)].push(n)
-      if(kind==='cover')arena.footholds.push(id)
-    }
-    for(const b of arena.blocks){
-      for(const x of [b.x0-.94,b.x1+.94])for(const z of [b.z0-.94,b.z1+.94])add(x,z,'cover')
-    }
-    for(let x=-arena.width+3;x<arena.width;x+=6)for(let z=-arena.depth+3;z<arena.depth;z+=6)add(x,z,'')
-    const total=this.nodes.length
+    this.cells=blank(nx*nz)
+    const total=points.length/3
     this.edges=blank(total)
     this.cost=blank(total)
-    for(const n of this.nodes){
-      for(const k of this.nearby(n.x,n.z,11.5)){
-        if(k>=n.id)continue
-        const v=this.nodes[k]
-        if(!arena.clear(n.x,n.z,v.x,v.z,.54))continue
-        const cost=Math.sqrt((n.x-v.x)**2+(n.z-v.z)**2)
-        this.edges[n.id].push(k);this.edges[k].push(n.id)
-        this.cost[n.id].push(cost);this.cost[k].push(cost)
-      }
+    for(let id=0;id<total;id++){
+      const x=points[3*id]*.5-159.75-arena.campusCenter[0]
+      const z=points[3*id+1]*.5-199.75-arena.campusCenter[1]
+      const kind=points[3*id+2]?'':'cover'
+      this.nodes.push({x,z,id,kind})
+      this.cells[this.index.iz(z)*nx+this.index.ix(x)].push(this.nodes[id])
+      if(kind)arena.footholds.push(id)
+    }
+    for(let i=0;i<edges.length;i+=2){
+      const j=edges[i],k=edges[i+1],a=this.nodes[j],b=this.nodes[k]
+      const cost=Math.sqrt((a.x-b.x)**2+(a.z-b.z)**2)
+      this.edges[j].push(k);this.edges[k].push(j)
+      this.cost[j].push(cost);this.cost[k].push(cost)
     }
     this.heap=new Int32Array(total)
     this.where=new Int32Array(total)
@@ -104,7 +33,6 @@ export class CampusGraph{
     this.dist=new Float64Array(total)
     this.score=new Float64Array(total)
     this.iteration=0
-    this.spawnGrid()
   }
   hasEdge(a,b){return this.edges[a]?.includes(b)===true}
   nearby(x,z,r){
@@ -118,14 +46,14 @@ export class CampusGraph{
   }
   nearest(x,z){
     let id=-1,best=Infinity
-    const g=this.index,inside=!g.clear(x,z,x,z,.3599)
+    const g=this.index,inside=!this.arena.safe(x,z,.3599)
     for(let r=6;r<=48;r*=2){
       const x0=g.ix(x-r),x1=g.ix(x+r),z0=g.iz(z-r),z1=g.iz(z+r)
       for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
         const nodes=this.cells[j*g.nx+i]
         for(const n of nodes){
           const d=(x-n.x)**2+(z-n.z)**2
-          if(d>best||d===best&&(!inside||n.id>id)||!inside&&!g.clear(x,z,n.x,n.z,.3599))continue
+          if(d>best||d===best&&(!inside||n.id>id)||!inside&&!this.arena.clear(x,z,n.x,n.z,.3599))continue
           best=d
           id=n.id
         }
@@ -141,7 +69,7 @@ export class CampusGraph{
   path(x,z,to){
     const end=this.nodes[to],g=this.index
     if(!end)return []
-    if(g.clear(x,z,end.x,end.z,.39))return [to]
+    if(this.arena.clear(x,z,end.x,end.z,.39))return [to]
     const start=this.nearest(x,z)
     if(start<0)return []
     const {heap,where,visited,prev,dist,score,edges,cost,nodes}=this
@@ -157,7 +85,7 @@ export class CampusGraph{
         let k=out.length-1
         while(k>0){
           const n=nodes[out[k-1]]
-          if(!g.clear(x,z,n.x,n.z,.407))break
+          if(!this.arena.clear(x,z,n.x,n.z,.407))break
           k--
         }
         out.length=k+1
@@ -195,30 +123,5 @@ export class CampusGraph{
       }
     }
     return []
-  }
-  spawnGrid(){
-    const arena=this.arena
-    const spots=[]
-    for(const {x,z} of arena.districts){
-      const options=[]
-      for(const id of this.nearby(x,z,46)){
-        const n=this.nodes[id]
-        if(Math.max(Math.abs(n.x-x),Math.abs(n.z-z))>32||!arena.safe(n.x,n.z,1.35))continue
-        const open=arena.safe(n.x,n.z,5)
-        options.push({n,score:open?0:56})
-      }
-      for(let j=0;j<6;j++){
-        let best=null,top=-Infinity
-        for(const {n,score} of options){
-          let gap=38*38
-          for(const [a,b] of spots)gap=Math.min(gap,(n.x-a)**2+(n.z-b)**2)
-          if(gap<19*19)continue
-          const rank=gap+score-((n.x-x)**2+(n.z-z)**2)*.05
-          if(rank>top){best=n;top=rank}
-        }
-        if(best)spots.push([best.x,best.z])
-      }
-    }
-    arena.starts=spots
   }
 }

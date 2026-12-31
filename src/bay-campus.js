@@ -192,7 +192,7 @@ function streetApproach(site,r){
   }
   const wall=rotated(site,wingPoint,.281,0)
   wall.box('structure',9.9,9.35,0,21.4,10.73,.42,0x4f4c49)
-  site.panel(wall,10.2,8.24,.229,8.76,1.3,'海濱競技場','Bayfront Arena',1,'transparent')
+  site.panel(wall,10.2,8.24,.229,8.76,1.3,'海濱競技場','PolyU Arena',1,'transparent')
   r.box('structure',10.116,9.664,-1.262,20.346,11.14,.37,0x464341)
   for(let j=0;j<12;j++)r.box('fixture',10.092,4.735+j*.889,-1.456,20.298,.016,.021,0x2f2c2b,'B')
   for(let j=0;j<15;j++)r.box('fixture',.54+j*1.378,9.664,-1.457,.017,11.076,.018,0x363231,'B')
@@ -200,8 +200,8 @@ function streetApproach(site,r){
     r.box('fixture',u,13.695,-1.722,.113,.119,.657,0x494442)
     r.box('glow',u,13.616,-1.911,.147,.073,.29,white)
   }
-  site.panel(r,11.65,11.822,-1.506,10.97,1.58,'海濱競技場','Bayfront Arena',-1,'transparent','#f2ecda')
-  site.panel(r,11.652,10.518,-1.503,7.2,.846,'海濱中心   Bayfront Centre','',-1,'transparent','#f2ecda')
+  site.panel(r,11.65,11.822,-1.506,10.97,1.58,'海濱競技場','PolyU Arena',-1,'transparent','#f2ecda')
+  site.panel(r,11.652,10.518,-1.503,7.2,.846,'海濱中心   PolyU Centre','',-1,'transparent','#f2ecda')
   site.panel(r,4.129,6.903,-1.51,3.76,.715,'紅樂道八號','8   HUNG LOK ROAD',-1,'transparent')
   r.box('structure',11.074,14.684,-2.076,19.037,.879,2.396,0x898578)
   for(let j=0;j<49;j++){
@@ -366,7 +366,7 @@ function mainDoor(site,r){
     for(let j=0;j<11;j++)r.box('fixture',x-.692+j*.135,ug+1.465,z-.252,.059,.059,.021,0xc64b3b)
   }
   r.box('case',23.21,ug+3.544,z,4.928,1.343,.237,0x26333a)
-  site.panel(r,23.21,ug+3.209,z-.127,4.82,.61,'海濱中心','Bayfront Centre',-1,'#772d28')
+  site.panel(r,23.21,ug+3.209,z-.127,4.82,.61,'海濱中心','PolyU Centre',-1,'#772d28')
   site.panel(r,23.21,ug+3.48,z+.127,4.82,1.066,'出口    Exit','紅磡站   Hung Hom Station')
   r.box('carpet',23.19,ug-.022,-1.054,3.31,.059,1.77,0x5e6364)
   for(let i=0;i<16;i++)r.box('fixture',23.19,ug+.012,-1.834+i*.103,3.27,.009,.01,dark,'T')
@@ -523,9 +523,9 @@ function lifts(site,r,y,v,face,n){
   }
   if(n===4){
     for(let j=0;j<21;j++)r.box('lacquer',17.842,y+.11+j*.211,v+1.551,11.485,.207,.053,j===4||j===5?0xe6c155:0xc79330)
-    site.panel(r,17.842,y+1.963,v+1.594,3.853,.586,y===ug?'UG    海濱中心':'1/F    海濱中心','Bayfront Centre',1,'#c79330','#482923')
+    site.panel(r,17.842,y+1.963,v+1.594,3.853,.586,y===ug?'UG    海濱中心':'1/F    海濱中心','PolyU Centre',1,'#c79330','#482923')
     r.box('case',19.261,y+1.978,lobby-.141,.801,.618,.234,0x232830)
-    site.panel(r,19.261,y+1.974,lobby-.264,.749,.564,'Bayfront','HHB',-1,'#ad1934')
+    site.panel(r,19.261,y+1.974,lobby-.264,.749,.564,'PolyU','HHB',-1,'#ad1934')
   }
   for(const dir of [-1,1]){
     const end=rotated(site,towerPoint,17.84+dir*5.787,v,-dir)

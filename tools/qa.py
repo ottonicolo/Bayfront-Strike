@@ -19,7 +19,7 @@ root=Path(__file__).resolve().parents[1]
 target=root/'target'
 web=target/'web'
 offline=target/'offline'
-archive=target/'archive'/'Bayfront-Strike.zip'
+archive=target/'archive'/'PolyU-Battleground.zip'
 py=(sys.executable,'-B')
 npm=shutil.which('npm') or 'npm'
 
@@ -49,7 +49,9 @@ def verify_bundle(tmp):
     js=tmp/'app.js'
     options="require('esbuild').buildSync({entryPoints:['src/app.js'],outfile:process.argv[1],bundle:true,minify:true,format:'esm',legalComments:'external'})"
     run('node','-e',options,js)
-    for file in [js,js.with_suffix('.js.LEGAL.txt')]:
+    lobby=tmp/'lobby.js'
+    run('node','-e',options.replace('src/app.js','src/lobby.js').replace("format:'esm',legalComments:'external'","format:'iife'"),lobby)
+    for file in [js,js.with_suffix('.js.LEGAL.txt'),lobby]:
         require(digest(file)==digest(SITE/file.name),'Run npm run build and check in '+file.name)
 
 def compare_packages():
@@ -84,7 +86,7 @@ def package_check(tmp):
     print('ZIP SHA256',digest(archive),flush=True)
     place=tmp/'本地 # folder'
     install(archive,place)
-    extra=place/'release'/'Bayfront Strike'/'Player.json'
+    extra=place/'release'/'PolyU Battleground'/'Player.json'
     extra.write_bytes(b'{}')
     install(archive,place)
     require(extra.read_bytes()==b'{}','Installer overwrote local files')
@@ -134,7 +136,7 @@ def main():
         run(*py,'tests/matches.py','--archive',archive)
         for name in ['stairs-qa','routes-qa']:
             run(*py,'tests/'+name+'.py')
-        if (root/'assets'/'Bayfront-Strike-City-HD.glb').is_file():run(*py,'tests/models.py')
+        if (root/'assets'/'PolyU-Battleground-City-HD.glb').is_file():run(*py,'tests/models.py')
     print('All checks passed for',digest(archive),flush=True)
 
 if __name__=='__main__':main()

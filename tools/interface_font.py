@@ -13,8 +13,8 @@ with TTFont(src,recalcTimestamp=False) as font:
     selected=subset.Subsetter(options=opts)
     selected.populate(unicodes=chars)
     selected.subset(font)
-    family='Bayfront UI CJK'
-    records={1:family,2:'Medium',3:'BayfrontUICJK-Medium',4:family+' Medium',6:'BayfrontUICJK-Medium'}
+    family='Battleground UI CJK'
+    records={1:family,2:'Medium',3:'BattlegroundUICJK-Medium',4:family+' Medium',6:'BattlegroundUICJK-Medium'}
     for rec in font['name'].names:
         if rec.nameID in records:
             rec.string=records[rec.nameID].encode(rec.getEncoding())

@@ -1,17 +1,25 @@
 import {clamp} from './arena.js'
-import {districtName,t} from './language.js'
+import {mapLabels,bearing,localName,locationName,atlasFrame,legendText} from './polyu-atlas.js'
+import {cores} from './polyu-outlines.js'
 import {paintGround} from './map-art.js'
+import {dropRules,dropPlane,dropTarget,deckSpot} from './drop.js'
+import {building,buildings,roofAt} from './places.js'
+import {furnishings,roomName} from './floorplan.js'
+import {storey,sameSpace} from './storeys.js'
+import {languageIndex} from './language.js'
 
 const ink='#0d2532',white='#fffaf0',mint='#60ffdb',ember='#ff6942',sun='#ffd45d'
 const tau=Math.PI*2
 const font=' "Badge","Harbor","PingFang SC","Microsoft YaHei",sans-serif'
 const columns='ABCDE'
-const campusTiles=[-216,-126,-42,42,126,216]
 const divisions=(half,count)=>Array.from({length:count+1},(_,i)=>half*(2*i/count-1))
-
+const grids=new WeakMap()
 function cells(layout){
-  if(layout.id==='campus')return [campusTiles,campusTiles]
-  return [divisions(layout.width,3),divisions(layout.depth,5)]
+  if(!grids.has(layout)){
+    const [cols,rows]=layout.id==='campus'?[5,7]:layout.depth>layout.width?[3,5]:[5,4]
+    grids.set(layout,[divisions(layout.width,cols),divisions(layout.depth,rows)])
+  }
+  return grids.get(layout)
 }
 export function sector(layout,p){
   const [x,z]=cells(layout)
@@ -21,8 +29,40 @@ export function sector(layout,p){
     return i
   }
   const i=locate(x,p.x),j=locate(z,p.z)
-  const district=layout.districts?.[i+j*5]
-  return columns[i]+(j+1)+' · '+(district?districtName(district.id):t(layout.id))
+  return columns[i]+(j+1)+' · '+locationName(layout,p)
+}
+const floorCode=(h,i)=>h.code+' '+(i===0?'G':i===h.floors?'R':i+'F')
+export function areaName(game){
+  const a=game.view
+  const house=a.place&&building(game.arena,a.place)
+  if(!house)return sector(game.arena,a.position)
+  if(!a.inside)return house.code+' · '+legendText('deck')
+  const i=storey(house,a.position)
+  return floorCode(house,i)+' · '+roomName(house,i,languageIndex())
+}
+export function radarName(game){
+  const a=game.view,h=a.inside&&building(game.arena,a.place)
+  const name=h?localName(h):areaName(game)
+  return name.length>17?name.replace(/ Building$/,'').replace('Jockey Club ',''):name
+}
+function sameLevel(game,item){
+  const a=game.view
+  if(!sameSpace(a,item))return false
+  if(!a.inside)return true
+  const h=building(game.arena,a.place)
+  return !!h&&storey(h,a.position)===storey(h,item.position??item)
+}
+export function pinName(game,p){
+  const h=roofAt(game.arena,p.x,p.z)
+  if(!h)return sector(game.arena,p)
+  return h.code+' · '+legendText('deck')
+}
+export function airborne(game){
+  return !!(game.drop&&!game.drop.done&&game.view.drop&&game.view.drop.stage!=='landed')
+}
+export function roofPin(h,x,z){
+  const point=deckSpot(h,x,z)
+  return {x:point.x,z:point.z}
 }
 export function pinAt(layout,x,z){
   if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>layout.width+.001||Math.abs(z)>layout.depth+.001)return null
@@ -31,7 +71,7 @@ export function pinAt(layout,x,z){
 export function course(origin,target){
   const x=target.x-origin.x,z=target.z-origin.z
   const angle=x||z?Math.atan2(x,-z):0
-  return {angle,metres:Math.round(Math.hypot(x,z)),heading:(Math.round(angle*360/tau)+360)%360}
+  return {angle,metres:Math.round(Math.hypot(x,z)),heading:x||z?(Math.round((angle+bearing)*360/tau)+360)%360:0}
 }
 
 export class MapView{
@@ -85,6 +125,8 @@ export class MapView{
       if(!spot.edge&&Math.hypot(x,y-icon)<(touch?19:13))return null
     }
     const {x,z}=this.point(u,v)
+    const h=this.airborne&&roofAt(this.layout,x,z)
+    if(h)return roofPin(h,x,z)
     return pinAt(this.layout,x,z)??undefined
   }
 }
@@ -132,60 +174,170 @@ function guideGrid(g,v){
   const [cols,rows]=cells(v.layout)
   const q=v.pad*.5
   const size=clamp(v.pad*.62,9,13)
-  g.save()
+  g.save();g.setLineDash([3,4])
   for(let i=0;i<cols.length-1;i++){
     const a=v.px(cols[i]),b=v.px(cols[i+1])
-    if(a>v.w-v.pad||b<v.pad)continue
-    if(i)line(g,a,v.py(-v.layout.depth),a,v.py(v.layout.depth),'#142c3b41')
-    label(g,columns[i],clamp((a+b)*.5,v.pad+12,v.w-v.pad-12),q,size,'#daebee')
+    if(a>v.w-v.pad||b<v.pad||b-Math.max(a,v.pad)<15||Math.min(b,v.w-v.pad)-a<15)continue
+    if(i)line(g,a,v.py(-v.layout.depth),a,v.py(v.layout.depth),'#142c3b37')
+    label(g,columns[i],clamp((a+b)*.5,v.pad+12,v.w-v.pad-16),q,size,'#daebee')
   }
   for(let j=0;j<rows.length-1;j++){
     const a=v.py(rows[j]),b=v.py(rows[j+1])
-    if(a>v.h-v.pad||b<v.pad)continue
-    if(j)line(g,v.px(-v.layout.width),a,v.px(v.layout.width),a,'#142c3b41')
+    if(a>v.h-v.pad||b<v.pad||b-Math.max(a,v.pad)<15||Math.min(b,v.h-v.pad)-a<15)continue
+    if(j)line(g,v.px(-v.layout.width),a,v.px(v.layout.width),a,'#142c3b37')
     label(g,String(j+1),q,clamp((a+b)*.5,v.pad+12,v.h-v.pad-12),size,'#daebee')
   }
   g.restore()
 }
 
 const signs={
-  lab:[[[-2,-5],[2,-5]],[[1,-5],[1,-1],[5,5],[-5,5],[-1,-1],[-1,-5]],[[-2,2],[2,2]]],
   library:[[[-6,-4],[-2,-4],[0,-3],[2,-4],[6,-4],[6,4],[2,4],[0,5],[-2,4],[-6,4],[-6,-4]],[[0,-3],[0,4]]],
-  academy:[[[-6,-2],[0,-5],[6,-2],[0,1],[-6,-2]],[[-4,0],[-4,3],[0,5],[4,3],[4,0]],[[6,-2],[6,2]]],
-  market:[[[-5,0],[-5,5],[5,5],[5,0]],[[-6,0],[-4,-5],[4,-5],[6,0],[-6,0]],[[-1,5],[-1,2],[2,2],[2,5]]],
-  station:[[[-4,3],[-4,-5],[4,-5],[4,3],[-4,3]],[[-4,-1],[4,-1]],[[-2,3],[-4,5]],[[2,3],[4,5]]],
+  tower:[[[-5,5],[5,5]],[[-3.5,5],[-3.5,-4],[1,-6],[1,5]],[[1,-1],[4,-1],[4,5]]],
+  gate:[[[-6,-3],[6,-3]],[[-4,5],[-4,-5],[4,-5],[4,5]],[[-2,5],[-2,0],[2,0],[2,5]]],
+  stage:[[[-6,-4],[6,-4],[6,4],[-6,4],[-6,-4]],[[-2,-4],[-3,1],[-6,2]],[[2,-4],[3,1],[6,2]]],
+  pool:[[[-5,-3],[-2,-4],[2,-2],[5,-3]],[[-5,0],[-2,-1],[2,1],[5,0]],[[-5,3],[-2,2],[2,4],[5,3]]],
+  design:[[[-5,5],[0,-5],[5,5],[0,2],[-5,5]]],
   sport:[[[-6,-4],[6,-4],[6,4],[-6,4],[-6,-4]],[[0,-4],[0,4]]],
-  arts:[[[-3,4],[-3,-3],[4,-5],[4,2]],[[-3,-1],[4,-3]]],
   garden:[[[0,5],[0,1]],[[-4,1],[0,-6],[4,1],[-4,1]]],
-  plaza:[[[-5,5],[5,5]],[[-3,5],[-1,-5],[1,-5],[3,5]]],
-  residence:[[[-6,-.5],[0,-5],[6,-.5]],[[-4,-2],[-4,5],[4,5],[4,-2]],[[0,5],[0,2]]]
+  square:[[[-5,5],[5,5]],[[-3,5],[-1,-5],[1,-5],[3,5]]],
+  clock:[[[0,-3],[0,0],[3,1]]]
 }
 function symbol(g,kind,x,y){
-  dot(g,x,y,10,'#102d3bdf')
+  dot(g,x,y,10,'#112938ef')
   g.save();g.translate(x,y)
-  g.strokeStyle='#fff8dd';g.lineWidth=1.35
+  g.strokeStyle='#fff7db';g.lineWidth=1.35
   for(const path of signs[kind]){
     g.beginPath()
     for(const [u,v] of path)g.lineTo(u,v)
     g.stroke()
   }
-  if(kind==='sport')dot(g,0,0,1.87,white,1.17)
-  if(kind==='arts'){dot(g,-4.4,4,1.94,white);dot(g,2.6,2,1.94,white)}
+  if(kind==='sport'||kind==='clock')dot(g,0,0,kind==='sport'?1.87:5.4,'#fff7db',1.15)
   g.restore()
 }
-function regions(g,v){
-  if(!v.layout.districts)return
-  const step=v.k*84,wide=step>95
-  const size=clamp(step*.13,9,16)
-  for(const a of v.layout.districts){
-    const x=v.px(a.x),y=v.py(a.z)
+function labels(text){
+  if(text.length<=13)return [text]
+  const words=text.split(' ')
+  if(['BUILDING','SQUARE','AMPHITHEATRE','TOWER','LIBRARY','AUDITORIUM'].includes(words.at(-1)))return [words.slice(0,-1).join(' '),words.at(-1)]
+  let at=1
+  for(let j=2;j<words.length;j++){
+    if(Math.abs(words.slice(0,j).join(' ').length-text.length*.5)<Math.abs(words.slice(0,at).join(' ').length-text.length*.5))at=j
+  }
+  return [words.slice(0,at).join(' '),words.slice(at).join(' ')]
+}
+function regions(g,v,game,pin,peers,arrival){
+  const [cx,cz]=atlasFrame(v.layout)
+  const taken=[]
+  const block=(x,y,w,h=w)=>taken.push({x,y,w,h})
+  const fits=(x,y,w,h)=>{
+    if(x-w<v.pad||y-h<v.pad||x+w>v.w-v.pad||y+h>v.h-v.pad)return false
+    if(x-w<v.px(-v.layout.width)||x+w>v.px(v.layout.width)||y-h<v.py(-v.layout.depth)||y+h>v.py(v.layout.depth))return false
+    return !taken.some(b=>Math.abs(x-b.x)<w+b.w&&Math.abs(y-b.y)<h+b.h)
+  }
+  const p=game.view.position
+  block(v.px(p.x),v.py(p.z),18)
+  for(const q of [arrival?.plane,arrival?.target])if(q)block(v.px(q.x),v.py(q.z),15)
+  if(pin){
+    const q=pinLocation(v,pin,false)
+    block(q.x,q.y,29,47)
+  }
+  for(const q of peers)block(q.x,q.y,12)
+  for(const h of buildings(v.layout)){
+    if(arrival){
+      if(v.k>=2.6&&v.k*h.width>29&&v.k*h.depth>18)block(v.px(h.x),v.py(h.z),14,10)
+    }else if(v.k>=2.4)block(v.px(h.door.x),v.py(h.door.z),10)
+  }
+  if(game.mode==='relay')for(const [x,z] of game.arena.goals)block(v.px(x),v.py(z),16)
+  for(const a of game.actors)if(tracked(game,a))block(v.px(a.position.x),v.py(a.position.z),12)
+  if(game.mode==='royale')for(const q of game.loot){
+    if(!sameLevel(game,q))continue
+    if((p.x-q.x)**2+(p.z-q.z)**2<=56**2)block(v.px(q.x),v.py(q.z),8)
+  }
+  for(const entry of mapLabels(v.layout)){
+    if(v.k<entry.minimum)continue
+    const u=entry.x-cx,a=entry.z-cz
+    if(Math.abs(u)>v.layout.width||Math.abs(a)>v.layout.depth)continue
+    const x=v.px(u),y=v.py(a)
     if(x<0||x>v.w||y<0||y>v.h)continue
-    if(wide)symbol(g,a.kind,x,y-10)
-    label(g,districtName(a.id).toUpperCase(),x,y+(wide?9:0),size,white,step*.88,size*.26)
+    const small=entry.minimum>2
+    const size=clamp(9.6+v.k*2.5-(small?1.4:0),10,small?14:17)
+    const lines=labels(localName(entry).toUpperCase())
+    const height=size*(lines.length+.1)
+    const maxWidth=clamp(v.k*43,75,162)
+    g.font='700 '+size+'px'+font
+    const width=Math.min(maxWidth,Math.max(...lines.map(word=>g.measureText(word)?.width??(word.length*.63*size))))
+    const hw=width*.5+4
+    const wide=v.k>=1.7&&!small
+    const rise=wide?22:0
+    const hh=(height+rise)*.5+4
+    const step=Math.min(v.k*11,42)
+    let placed=false
+    for(const [dx,dz] of [[0,0],[0,-1],[0,1],[1,0],[-1,0]]){
+      const u=x+dx*step,a=y+dz*step
+      if(!fits(u,a,hw,hh))continue
+      if(wide)symbol(g,entry.kind,u,a-height*.5)
+      for(let j=0;j<lines.length;j++)label(g,lines[j],u,a+rise*.5+(j-(lines.length-1)/2)*size*1.04,size,white,maxWidth,Math.max(2.8,size*.24))
+      block(u,a,hw,hh)
+      placed=true;break
+    }
+    if(!placed&&wide&&fits(x,y,hw,height*.5+3)){
+      for(let j=0;j<lines.length;j++)label(g,lines[j],x,y+(j-(lines.length-1)/2)*size*1.04,size,white,maxWidth,Math.max(2.8,size*.24))
+      block(x,y,hw,height*.5+3)
+    }
+  }
+  if(v.k<1.25)return
+  const radius=clamp(v.k*3.6,6.1,11.4)
+  for(const [code,u,z] of cores){
+    const x=v.px(u-cx),y=v.py(z-cz)
+    if(!fits(x,y,radius+2,radius+2))continue
+    dot(g,x,y,radius,'#163444de')
+    dot(g,x,y,radius,'#ffe4ba',1)
+    label(g,code,x,y+.5,radius*1.4,white,99,0)
+    block(x,y,radius+2)
   }
 }
+function flightRoute(g,v,game,mini){
+  const stage=game.view.drop?.stage
+  if(!game.drop||game.drop.done||!stage||stage==='landed')return null
+  const plane=dropPlane(game)
+  const target=dropTarget(game,game.view)
+  const aboard=stage==='plane'
+  if(aboard){
+    const {from,to}=dropRules
+    const u=v.px(to.x),w=v.py(to.z)
+    line(g,v.px(from.x),v.py(from.z),u,w,'#122a3d8c',mini?2.7:4)
+    g.setLineDash(mini?[4,3]:[9,5])
+    line(g,v.px(plane.x),v.py(plane.z),u,w,'#d0f3ff',mini?1.6:2.5)
+    g.setLineDash([])
+  }
+  if(target){
+    const x=v.px(target.x),y=v.py(target.z),p=game.view.position
+    g.setLineDash(mini?[2,3]:[4,4])
+    line(g,v.px(p.x),v.py(p.z),x,y,'#123249ba',mini?1.55:2.25)
+    g.setLineDash([])
+    const r=mini?5:9
+    dot(g,x,y,r,ink,mini?2.85:4.25)
+    dot(g,x,y,r,'#b1efff',mini?1.44:2.22)
+    dot(g,x,y,mini?1.5:2.82,ink)
+  }
+  return {plane:aboard?plane:null,target}
+}
+function flightIcon(g,v,plane,mini){
+  g.save()
+  g.translate(v.px(plane.x),v.py(plane.z))
+  g.rotate(-plane.yaw)
+  const scale=mini?.74:1.23
+  g.scale(scale,scale)
+  g.beginPath()
+  g.moveTo(0,-12)
+  for(const [x,y] of [[1.6,-10],[1.8,-4],[10,2],[10,4],[1.8,2],[1.2,7],[4,9],[4,10],[0,9.5],[-4,10],[-4,9],[-1.2,7],[-1.8,2],[-10,4],[-10,2],[-1.8,-4],[-1.6,-10]])g.lineTo(x,y)
+  g.closePath()
+  g.strokeStyle=ink;g.lineWidth=3.6;g.stroke()
+  g.fillStyle=white;g.fill()
+  g.restore()
+}
+
 function rings(g,v,game,small){
-  const r=game.zone,p=game.hero.position,k=v.k
+  const r=game.zone,p=game.view.position,k=v.k
   const x=v.px(r.x),z=v.py(r.z),radius=Math.max(.01,r.radius*k)
   const nx=v.px(r.nextX),nz=v.py(r.nextZ),next=Math.max(.01,r.nextRadius*k)
   g.fillStyle='#b342325e'
@@ -204,8 +356,9 @@ function rings(g,v,game,small){
   g.setLineDash([])
 }
 function supplies(g,v,game,small){
-  const p=game.hero.position
+  const p=game.view.position
   for(const item of game.loot){
+    if(!sameLevel(game,item))continue
     const x=v.px(item.x),y=v.py(item.z)
     if(x<0||y<0||x>v.w||y>v.h||(p.x-item.x)**2+(p.z-item.z)**2>56*56)continue
     const r=small?3.16:4.8
@@ -216,24 +369,82 @@ function supplies(g,v,game,small){
   }
 }
 export function tracked(game,a){
-  if(!a.alive||a===game.view)return false
-  if(game.mode==='range')return true
-  if(game.mode!=='royale')return a.team===0||a.spotted>0
-  const p=game.hero.position,q=a.position
-  return a.spotted>0&&(p.x-q.x)**2+(p.z-q.z)**2<=56**2
+  if(!a.alive||a.inactive||a.active===false||a.drop?.stage==='plane'||a===game.view||a===game.hero)return false
+  if(!sameLevel(game,a))return false
+  if(a.team===game.hero.team)return true
+  if(!(a.spotted>0))return false
+  if(game.mode!=='royale')return true
+  const p=game.view.position,q=a.position
+  return (p.x-q.x)**2+(p.z-q.z)**2<=56**2
 }
 function actors(g,v,game,mini){
   for(const a of game.actors){
     if(!tracked(game,a))continue
     const x=v.px(a.position.x),y=v.py(a.position.z)
-    if(x<0||y<0||x>v.w||y>v.h)continue
-    if(!a.team)chevron(g,x,y,-a.yaw,mini?4.8:7.2,mint)
-    else{
+    if(a.team===game.hero.team){
+      const point=pinLocation(v,a.position,mini)
+      const yaw=point.edge?Math.atan2(x-point.x,point.y-y):-a.yaw
+      if(point.edge)dot(g,point.x,point.y,mini?6:9,'#123346cf')
+      chevron(g,point.x,point.y,yaw,mini?4.8:7.2,mint)
+    }else if(x>=0&&y>=0&&x<=v.w&&y<=v.h){
       const r=mini?3.6:5.2
       dot(g,x,y,r+1.3,ink)
       dot(g,x,y,r,ember)
-      if(game.mode!=='range')dot(g,x,y,r*(1.54+1.6*(1-clamp(a.spotted/1.4,0,1))),'#ff7959cd',1.35)
+      dot(g,x,y,r*(1.54+1.6*(1-clamp(a.spotted/1.4,0,1))),'#ff7959cd',1.35)
     }
+  }
+}
+export function peerPins(game,v,pin,mini=false){
+  if(!game.pings?.length)return []
+  const peers=[],occupied=[]
+  const margin=mini?6:10
+  const reserve=(x,y,w,h=w)=>occupied.push({x,y,w,h})
+  reserve(v.px(game.view.position.x),v.py(game.view.position.z),mini?9:17)
+  if(pin){
+    const local=pinLocation(v,pin,mini)
+    reserve(local.x,local.y,mini?16:25,mini?34:50)
+  }
+  for(const a of game.actors)if(tracked(game,a)){
+    const q=pinLocation(v,a.position,mini)
+    reserve(q.x,q.y,mini?5:8)
+  }
+  if(game.mode==='relay')for(const [x,z] of game.arena.goals)reserve(v.px(x),v.py(z),mini?10:15)
+  for(const ping of game.pings){
+    if(!ping||ping.id===game.hero.id||!pinAt(game.arena,ping.x,ping.z))continue
+    const actor=game.actors.find(a=>a.id===ping.id)
+    if(!actor||actor.team!==game.hero.team)continue
+    const point=pinLocation(v,ping,mini)
+    let spot=null
+    for(let j=0;j<=6&&!spot;j++){
+      const span=margin*j*1.6
+      for(let k=0;k<(j?12:1);k++){
+        const x=point.x+span*Math.cos(k*tau/12),y=point.y+span*Math.sin(k*tau/12)
+        if(x<margin||y<margin||x>v.w-margin||y>v.h-margin)continue
+        if(occupied.some(a=>Math.abs(x-a.x)<a.w+margin&&Math.abs(y-a.y)<a.h+margin))continue
+        spot={x,y,point,edge:point.edge,angle:Math.atan2(v.px(ping.x)-point.x,point.y-v.py(ping.z))}
+        break
+      }
+    }
+    if(spot){peers.push(spot);reserve(spot.x,spot.y,margin)}
+    if(peers.length>=3)break
+  }
+  return peers
+}
+function teamPins(g,peers,mini){
+  for(const {x,y,point,edge,angle} of peers){
+    if(x!==point.x||y!==point.y){
+      line(g,point.x,point.y,x,y,ink,mini?2:3)
+      line(g,point.x,point.y,x,y,mint,mini?1:1.5)
+    }
+    g.save()
+    g.translate(x,y)
+    const r=mini?5.2:8.9
+    g.beginPath();g.moveTo(0,-r);g.lineTo(r,0);g.lineTo(0,r);g.lineTo(-r,0);g.closePath()
+    g.fillStyle=mint;g.strokeStyle=ink;g.lineWidth=mini?1.5:2
+    g.fill();g.stroke()
+    if(edge)chevron(g,0,0,angle,r*.39,ink)
+    else dot(g,0,0,r*.3,ink)
+    g.restore()
   }
 }
 function terminals(g,v,game,mini){
@@ -245,15 +456,18 @@ function terminals(g,v,game,mini){
     label(g,'AB'[i],x,y+.5,r*1.61,ink,99,0)
   })
 }
-function target(g,v,p,pin,mini){
+function bearingLine(g,v,p,pin,mini){
   const x=v.px(pin.x),y=v.py(pin.z)
   const dx=v.px(p.x),dy=v.py(p.z)
-  const {metres}=course(p,pin)
-  const {x:a,y:b,edge}=pinLocation(v,pin,mini)
   g.setLineDash(mini?[3,3]:[6,4])
   line(g,dx,dy,x,y,'#473924b8',mini?2.8:4)
   line(g,dx,dy,x,y,sun,mini?1.5:2)
   g.setLineDash([])
+}
+function target(g,v,p,pin,mini){
+  const x=v.px(pin.x),y=v.py(pin.z)
+  const {metres}=course(p,pin)
+  const {x:a,y:b,edge}=pinLocation(v,pin,mini)
   if(edge)chevron(g,a,b,Math.atan2(x-a,b-y),mini?6:8,sun)
   else{
     const r=mini?5.2:9.5
@@ -283,13 +497,109 @@ function scaleBar(g,v){
   label(g,Number(size.toPrecision(2))+' m',x+w+24,y,clamp(v.pad*.64,10,13))
 }
 function north(g,v,mini){
-  const x=v.w-(mini?10:Math.max(15,v.pad*.7)),y=mini?10:23
-  dot(g,x,y,mini?8.2:11.5,'#0e2333d4')
+  const x=v.w-(mini?12:Math.max(16,v.pad*.74)),y=mini?13:22
+  dot(g,x,y,mini?8.2:11.5,'#0e2333e6')
   label(g,'N',x,y,mini?10:14)
-  if(!mini){
-    g.fillStyle=ember
-    g.beginPath();g.moveTo(x,y-19);g.lineTo(x-3.8,y-10);g.lineTo(x+3.8,y-10);g.fill()
+  g.save()
+  g.translate(x,y);g.rotate(-bearing)
+  g.fillStyle=ember
+  const r=mini?7:10
+  g.beginPath();g.moveTo(0,-r*1.72);g.lineTo(-r*.39,-r);g.lineTo(r*.39,-r);g.fill()
+  g.restore()
+}
+function entry(g,x,y,yaw,r){
+  g.save()
+  g.translate(x,y);g.rotate(-yaw)
+  dot(g,0,0,r,'#123743')
+  dot(g,0,0,r-.5,mint,1)
+  const a=r*.46
+  line(g,-a,-a,-a,a,white,1.35)
+  line(g,a,-a,a,a,white,1.35)
+  line(g,-a,a,a,a,white,1.35)
+  line(g,0,-a*1.33,0,a*.34,mint,1.2)
+  line(g,0,a*.34,a*.57,-a*.31,mint,1.2)
+  line(g,0,a*.34,-a*.57,-a*.31,mint,1.2)
+  g.restore()
+}
+function access(g,v,game,mini,pin){
+  const flying=airborne(game),a=game.view,p=a.position
+  for(const h of buildings(game.arena)){
+    const marked=pin&&Math.abs(pin.x-h.x)<=h.width*.5&&Math.abs(pin.z-h.z)<=h.depth*.5
+    if(flying||!a.inside&&a.place===h.id||marked){
+      const x=v.px(h.x-h.width*.5),y=v.py(h.z-h.depth*.5),w=v.k*h.width,d=v.k*h.depth
+      if(x>v.w||x+w<0||y>v.h||y+d<0)continue
+      const chosen=marked||a.id!=null&&(a.place===h.id||a.drop?.roof===h.id)
+      g.fillStyle=chosen?'#ffd76f94':'#64eada4a'
+      g.fillRect(x,y,w,d)
+      g.strokeStyle=chosen?sun:'#baffee'
+      g.lineWidth=chosen?2.1:1.2
+      g.strokeRect(x,y,w,d)
+      if(chosen||!mini&&v.k>=2.6&&w>29&&d>18){
+        if(!marked&&flying)label(g,h.code,x+w*.5,y+d*.5,mini?9:12,white,Math.max(13,w-4),2.6)
+      }
+      if(!a.inside&&a.place===h.id)entry(g,x+w*.5,y+d-.93*v.k,0,mini?6.4:9.2)
+    }
+    if(flying||a.place||a.inside)continue
+    const {x,z,yaw}=h.door
+    if(mini?Math.hypot(x-p.x,z-p.z)>34:v.k<2.4)continue
+    const u=v.px(x),b=v.py(z)
+    if(u<3||u>v.w-3||b<3||b>v.h-3)continue
+    entry(g,u,b,yaw,mini?6.2:8.7)
   }
+}
+function floorView(g,game,v,h){
+  const a=game.view,i=storey(h,a.position),top=i===h.floors
+  const pad=8,header=22
+  const k=Math.min((v.w-2*pad)/(top?10:20),(v.h-header-22)/(top?13:18))
+  const cx=v.w*.5+(top?7.8*k:0),cy=(v.h+header)*.5-(top?.55*k:0)
+  const x=u=>cx+u*k,z=u=>cy+u*k
+  function span(l,b,w,d,color){
+    g.fillStyle=color
+    g.fillRect(x(l),z(b),w*k,d*k)
+  }
+  const lx=top?-5.6:10,end=top?6.6:9
+  span(-10,-5.5,4.4,end+5.5,'#9b846a')
+  if(!top)span(-5.6,-9,15.6,18,'#cfc6a4')
+  span(-10,2.5,4.4,end-2.5,'#d5c493')
+  span(-10,-5.5,4.4,3,'#d1b289')
+  for(let j=0;j<14;j++)for(const [side,on] of [[-10,!top],[-7.8,i>0]]){
+    span(side,-2.5+j*5/14,2.2,.34,on?j%2?'#d8bd8e':'#f1d7b0':'#665948')
+  }
+  for(const b of furnishings(h,i)){
+    const tone=b.kind==='partition'?'#2c3d46':b.kind==='glass'?'#488899':b.kind==='planter'?'#32765d':b.kind==='chair'?'#766f68':b.kind==='bookcase'?'#844f3d':'#78675a'
+    span(b.x-b.w*.5,b.z-b.d*.5,b.w,b.d,tone)
+  }
+  line(g,x(-7.8),z(-2.5),x(-7.8),z(2.5),ink,1.6)
+  line(g,x(-5.6),z(-5.5),x(-5.6),z(2.5),ink,1.8)
+  g.strokeStyle='#d6e6d9';g.lineWidth=1.65
+  g.beginPath();g.moveTo(x(-10),z(-5.5));g.lineTo(x(-5.6),z(-5.5))
+  if(!top){g.lineTo(x(-5.6),z(-9));g.lineTo(x(10),z(-9))}
+  g.lineTo(x(lx),z(end));g.lineTo(x(-10),z(end));g.closePath();g.stroke()
+  for(const [u,on,name] of [[-8.9,!top,'↑'],[-6.7,i>0,'↓']]){
+    if(on)label(g,name,x(u),z(.05),Math.min(19,k*2.15),name==='↑'?mint:sun,14,3)
+  }
+  if(i===0||top){
+    const doorX=x(top?-6.7:-7.8),doorY=z(top?6.4:8.75)
+    entry(g,doorX,doorY,0,Math.min(8,k))
+    label(g,legendText(top?'deck':'exit'),Math.min(v.w-26,doorX+29),doorY,10.8,mint,34,2.6)
+  }
+  if(game.mode==='royale')for(const q of game.loot){
+    if(!sameSpace(a,q)||storey(h,q)!==i)continue
+    const u=x(q.x-h.x),b=z(q.z-h.z)
+    dot(g,u,b,4.2,ink)
+    line(g,u-2.23,b,u+2.23,b,mint,1.74)
+    line(g,u,b-2.23,u,b+2.23,mint,1.74)
+  }
+  for(const f of game.actors){
+    if(!tracked(game,f)||storey(h,f.position)!==i)continue
+    const u=x(f.position.x-h.x),b=z(f.position.z-h.z)
+    if(f.team===game.hero.team)chevron(g,u,b,-f.yaw,4.8,mint)
+    else{dot(g,u,b,4.72,ink);dot(g,u,b,3.32,ember)}
+  }
+  const px=x(a.position.x-h.x),pz=z(a.position.z-h.z)
+  chevron(g,px,pz,-a.yaw,6.55,white,true)
+  label(g,areaName(game),v.w*.5,11,13.9,white,v.w-58,2.5)
+  north(g,v,true)
 }
 export function drawChart(g,base,game,v,pin,mini=false,detail=null){
   const player=game.view,p=player.position,arena=game.arena
@@ -299,6 +609,12 @@ export function drawChart(g,base,game,v,pin,mini=false,detail=null){
   g.setTransform(g.canvas.width/v.w,0,0,g.canvas.height/v.h,0,0)
   g.lineCap='round';g.lineJoin='round'
   g.fillStyle='#122935';g.fillRect(0,0,v.w,v.h)
+  const inside=mini&&player.inside&&building(arena,player.place)
+  if(inside){
+    floorView(g,game,v,inside)
+    g.restore()
+    return
+  }
   if(!mini){
     for(let i=0;i<v.w;i+=32)line(g,i,0,i,v.h,'#5a819323')
     for(let i=0;i<v.h;i+=32)line(g,0,i,v.w,i,'#5a819323')
@@ -314,19 +630,25 @@ export function drawChart(g,base,game,v,pin,mini=false,detail=null){
   }
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip()
   if(game.mode==='royale')rings(g,v,game,mini)
-  if(!mini)regions(g,v)
-  if(game.mode==='royale')supplies(g,v,game,mini)
+  access(g,v,game,mini,pin)
+  const arrival=flightRoute(g,v,game,mini)
+  if(pin)bearingLine(g,v,p,pin,mini)
+  const peers=peerPins(game,v,pin,mini)
+  if(!mini)regions(g,v,game,pin,peers,arrival)
+  if(game.mode==='royale'&&!arrival?.plane&&(!mini||!arrival||p.y-(arrival.target?.y??0)<25))supplies(g,v,game,mini)
   if(game.mode==='relay')terminals(g,v,game,mini)
   g.restore()
   if(!mini)guideGrid(g,v)
   actors(g,v,game,mini)
+  teamPins(g,peers,mini)
   if(pin)target(g,v,p,pin,mini)
   const hx=v.px(p.x),hy=v.py(p.z)
-  if(!mini){
+  if(!mini&&!arrival?.plane){
     dot(g,hx,hy,15,'#1032487a')
     dot(g,hx,hy,15,'#edffffdd',1.3)
   }
-  chevron(g,hx,hy,-player.yaw,mini?6.55:9.42,white,true)
+  if(arrival?.plane)flightIcon(g,v,arrival.plane,mini)
+  else chevron(g,hx,hy,-player.yaw,mini?6.55:9.42,white,true)
   if(!mini)scaleBar(g,v)
   north(g,v,mini)
   g.restore()

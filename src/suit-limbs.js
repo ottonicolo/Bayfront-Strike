@@ -1,6 +1,8 @@
 import {SuitPart,cloth,fold,panel,weave,patch,strap,shade,rubber,pip,carbon,nickel,steel,amber,white,silk,pale,tone,thread} from './suit-geometry.js'
+import {jersey} from './suit-field.js'
 
 const signs=[-1,1],sole=tone(0x202329,0,.06,.9),toecap=tone(0x343b3e,0,.063,.656)
+const piping=tone(0xd6cadf,15,.022,.511),inset=tone(0xd5c9e0,16,.031,.636)
 function cuff(q,c,y,w,d,h,z=0,x=0){
   q.loft(c,[[y-h*.5,w,d,z,x,.83],[y+h*.5,w,d,z,x]],q.high?18:q.far?6:8,.79)
 }
@@ -11,7 +13,7 @@ function beltClip(q,x,y,z,small){
 }
 export function makePelvis(quality){
   const q=new SuitPart(quality)
-  q.drape(cloth,[[-82,174,142,17],[-41,309,212,13],[11,375,252,11],[87,392,239],[123,363,211],[162,333,198]],.63,.752)
+  q.drape(inset,[[-82,174,142,17],[-41,309,212,13],[11,375,252,11],[87,392,239],[123,363,211],[162,333,198]],.49,.814)
   cuff(q,rubber,95,385,262,57)
   if(q.detail){
     cuff(q,strap,97,403,266,39)
@@ -43,12 +45,22 @@ export function makePelvis(quality){
 
 export function makeUpper(quality,k=0){
   const q=new SuitPart(quality)
-  const rows=[[-369,83,97],[-336,136,146],[-304,147,150],[-276,141,148],[-254,149,148],[-237,157,158],[-195,159,163],[-119,164,169],[-41,182,174],[15,166,164],[54,141,131],[73,96,91],[84,44,56]]
-  q.drape(k===7?strap:k===6?pale:cloth,q.high?rows:rows.filter((_,i)=>q.far?[0,3,8,11].includes(i):[0,1,3,4,5,8,9,11,12].includes(i)),k===7?.27:1.13,.872)
-  cuff(q,strap,-123,177,187,73)
-  cuff(q,patch,-119,182,192,26)
+  const rows=[[-369,83,97],[-336,136,146],[-304,147,150],[-276,141,148],[-254,149,148],[-237,157,158],[-195,159,163],
+    [-152,161,167],[-119,165,170],[-89,169,173],[-49,174,177],[-18,178,182],[5,180,182],[24,176,179],
+    [41,163,167],[56,147,151],[67,129,130],[76,107,106],[83,86,85],[88,62,61],[91,38,37],[92.3,19,18],[92.7,2,2]]
+  const cuts=q.high?rows:rows.filter((_,i)=>(q.far?[0,3,10,16,19]:[0,1,3,4,5,9,11,13,15,17,19,22]).includes(i))
+  q.loft(k===7?strap:k===6?pale:k?cloth:jersey,cuts,q.high?23:q.size,.961,(p,t,i,u,v)=>{
+    const deep=Math.min(1,Math.max(0,(24-p.y)/131))
+    const pleat=Math.sin(.081*p.y+2.5*Math.cos(3*t))+.43*Math.sin(.113*p.y-3*t)
+    const ripple=(k===7?.63:2.27)*deep*pleat
+    p.x+=ripple*u;p.z-=ripple*v
+    p.y+=.74*ripple
+    p.shade=1+.035*ripple
+  })
+  cuff(q,k?strap:piping,-123,177,187,73)
+  cuff(q,patch,-119,182,192,23)
   if(q.detail){
-    cuff(q,k===6?amber:fold,-198,169,166,k===6?54:22)
+    cuff(q,k===6?amber:k?fold:inset,-198,169,166,k===6?54:22)
     for(const s of signs){
       q.pouch(carbon,s*87,-121,2,15,70,72)
       q.block(patch,s*94,-121,2,5,54,63)
@@ -59,8 +71,7 @@ export function makeUpper(quality,k=0){
       q.arc(shade,-156,177,188,0,0,2)
       q.arc(weave,-86,179,188,0,0,3)
       q.arc(pip,-193,169,168,0,0,1.9)
-      q.pipe(weave,[[9,74,0],[7,65,-44],[3,28,-79],[1,-42,-91],[1,-89,-92]],2.4)
-      q.pipe(weave,[[9,74,0],[7,65,44],[3,28,79],[1,-42,91],[1,-89,92]],2.4)
+      for(const s of signs)q.pipe(k?weave:inset,[[9,92,0],[8,88,29*s],[6,76,52*s],[4,55,76*s],[1,21,89*s],[1,-18,91*s],[1,-53,89*s],[1,-89,87*s]],1.7)
       q.loft(weave,[[-357,96,74,25],[-327,126,79,42],[-293,134,82,47],[-249,119,63,43]],13,.7)
       q.pouch(fold,0,-301,79,93,67,18,.161)
       q.stitch(thread,[[-37,-287,89],[37,-287,89]])
@@ -85,14 +96,15 @@ export function makeUpper(quality,k=0){
       q.stitch(thread,[[-47,22,100],[47,22,100]])
     }
   }
+  if(!k)for(let i=3;i<q.tex.length;i+=4)q.tex[i]=3
   return q.finish()
 }
 
 export function makeForearm(quality){
   const q=new SuitPart(quality)
   const rows=[[-317,93,92],[-288,108,109],[-240,112,106],[-209,117,122],[-164,115,123],[-143,137,135],[-121,132,132],[-90,146,143],[-54,148,153],[-16,144,146],[26,136,132],[53,87,84]]
-  q.drape(cloth,q.high?rows:rows.filter((_,i)=>q.far?[0,4,7,11].includes(i):[0,2,5,6,7,9,11].includes(i)),1.07,.842)
-  cuff(q,cloth,-124,149,143,49)
+  q.drape(jersey,q.high?rows:rows.filter((_,i)=>q.far?[0,4,7,11].includes(i):[0,2,5,6,7,9,11].includes(i)),.566,.911)
+  cuff(q,piping,-124,149,143,49)
   cuff(q,rubber,-269,120,122,63)
   if(q.detail){
     cuff(q,strap,-264,128,126,34)
@@ -112,6 +124,7 @@ export function makeForearm(quality){
       q.arc(silk,-98,153,146,0,0,1.9)
     }
   }
+  for(let i=3;i<q.tex.length;i+=4)q.tex[i]=3
   return q.finish()
 }
 
@@ -123,12 +136,12 @@ export function makeThigh(quality,k){
   for(const row of cuts){
     if(slim||swell){row[1]*=slim?.946:1.055;row[2]*=slim?.94:1.045}
   }
-  q.drape(k===7?fold:cloth,cuts,slim?.413:1.12,.819)
+  q.drape(k===7?fold:k?cloth:inset,cuts,slim?.413:k?1.12:.653,.856)
   if(!q.far){
     const width=k===0?143:k===3?157:121
     if([0,2,3,6].includes(k)){
       const y=k===2?-143:-179
-      q.pouch(k===3?panel:k===6?pale:fold,0,y,-95,width,k===3?206:144,k===2?67:53)
+      q.pouch(k===3?panel:k===6?pale:k?fold:piping,0,y,-95,width,k===3?206:144,k===2?67:53)
       q.block(k===6?white:weave,0,y+38,-119,width-5,42,21)
       q.block(strap,0,y-2,-122,29,102,12)
       beltClip(q,0,y+11,-132,true)
@@ -268,7 +281,7 @@ export function makeShin(quality,k=0){
   const rows=[[-437,101,93],[-404,122,111],[-354,128,122],[-338,119,128],[-314,141,129],[-296,126,125],[-265,139,127],[-218,148,143,5],[-147,158,171,12],[-91,152,156,5],[-60,139,138],[0,151,147],[49,119,111]]
   const layer=rows.filter((_,i)=>q.far?[0,7,10,12].includes(i):[0,2,5,8,10,11,12].includes(i))
   if(k===7||k===1)for(const row of rows){row[1]*=.91;row[2]*=.914}
-  q.drape(k===6?cloth:fold,q.high?rows:layer,k===7?.116:k===1?.531:1.14,.852)
+  q.drape(k===6?cloth:k?fold:inset,q.high?rows:layer,k===7?.116:k===1?.531:k?1.14:.617,.877)
   if(k===1||k===5||k===7){
     flexibleShin(q,k)
     return q.finish()
@@ -325,17 +338,26 @@ export function makeBoot(quality){
   return q.finish()
 }
 
-export function makeGlove(side){
+export function makeGlove(side,gesture=''){
   const q=new SuitPart(1)
+  const peace=gesture==='peace',fist=gesture==='flex'
   q.loft(carbon,[[-106,46,82,8],[-87,64,94,4],[-34,62,105],[14,69,79,4],[33,73,74]],12,.643)
   q.pouch(weave,side*27,-60,3,17,62,71)
   for(let i=0;i<4;i++){
     const z=-30+22*i,y=-149-18*Math.sin(Math.PI*i/3)
-    q.pipe(carbon,[[0,-86,z,16],[-side*7,-116,z,13],[-side*19,y+14,z,11],[-side*31,y,z,9]],12,9)
+    if(peace&&i<2){
+      const bend=i===0?-1:1
+      q.pipe(carbon,[[0,-86,z,14],[-side*4,-119,z+13*bend,12],[-side*4,-161,z+30*bend,11],[0,-179,z+37*bend,10],[0,-187,z+39*bend,4]],12,9)
+      q.pipe(steel,[[0,-143,z+23*bend],[0,-150,z+26*bend]],11.7,8)
+    }else{
+      const tip=peace||fist?-81:y
+      q.pipe(carbon,[[0,-86,z,16],[-side*7,-116,z,13],[-side*26,peace||fist?-111:y+14,z,11],[-side*31,tip,z,9]],12,9)
+    }
     q.oval(steel,side*27,-87,z,13,19,17,7)
-    q.pipe(rubber,[[-side*3,-112,z],[-side*5,-116,z]],13.4,8)
+    if(!peace||i>1)q.pipe(rubber,[[-side*3,-112,z],[-side*5,-116,z]],13.4,8)
   }
-  q.pipe(shade,[[-side*12,-27,-35,24],[-side*24,-47,-59,18],[-side*33,-89,-56,16],[-side*35,-109,-48,12]],15,10)
+  if(fist)q.pipe(shade,[[-side*12,-27,-35,24],[-side*24,-47,-55,18],[-side*42,-73,-29,16],[-side*44,-85,-4,12]],15,10)
+  else q.pipe(shade,[[-side*12,-27,-35,24],[-side*24,-47,-59,18],[-side*33,-89,-56,16],[-side*35,-109,-48,12]],15,10)
   cuff(q,strap,3,101,103,46)
   q.block(steel,side*46,-5,1,13,34,43)
   q.block(pip,side*53,-4,1,9,13,39)

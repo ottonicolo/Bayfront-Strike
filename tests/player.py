@@ -24,7 +24,7 @@ Object.defineProperty(window,'readPlayer',{value:()=>{
   sight.y+=readEye(a)
   const subjects=[]
   for(const b of game.actors){
-    if(!b.alive||!b.team)continue
+    if(!b.alive||b.team===a.team)continue
     const d=b.position.clone()
     d.y+=readEye(b)
     const head=readRay(game.arena,game.actors,a,sight,d.clone().sub(sight).normalize()).target===b
@@ -32,13 +32,26 @@ Object.defineProperty(window,'readPlayer',{value:()=>{
     const chest=readRay(game.arena,game.actors,a,sight,d.sub(sight).normalize()).target===b
     if(head||chest)subjects.push({id:b.id,head,hp:b.hp,at:b.position.toArray(),vx:b.moveX,vz:b.moveZ})
   }
-  return {...base,clock:game.time,phase:game.phase,mode:game.mode,arena:game.options.arena,
+  return {...base,clock:game.time,phase:game.phase,mode:game.options.mode,arena:game.arena.id,
     yaw:a.yaw,pitch:a.pitch,sway:a.sway,punch:a.punch,eye:sight.toArray(),grounded:a.grounded,
     gain:.00224*profile.options.sensitivity/(1+a.ads*(gear[a.weapon].zoom-1)),
     crouch:a.crouch,sprint:a.sprint,speed:a.speed,weapon:a.weapon,primary:a.primary,draw:a.draw,
     ammo:[...readAmmo(a)],ads:a.ads,reload:a.reload,shield:a.shield,credits:a.credits,
     shots:a.fired,hits:a.hits,kills:a.kills,damage:a.damage,subjects,eliminated:game.actors.filter(b=>b.team&&!b.alive).map(b=>b.id)}
 }})
+"""
+
+practice_fixture="""
+window.stationaryOpponents=(aim=false)=>{
+  if(game.options.mode!=='campaign'||game.phase!=='prepare')throw Error('Expected campaign preparation')
+  for(const bot of game.actors.slice(1))game.remotes.set(bot.id,{input:{},held:false})
+  if(!aim)return
+  const a=game.hero,b=game.actors[1],angle=a.yaw+.28
+  const x=a.position.x-Math.sin(angle)*6,z=a.position.z-Math.cos(angle)*6
+  if(!game.arena.clear(a.position.x,a.position.z,x,z,.42))throw Error('Blocked test position')
+  b.position.set(x,game.arena.elevation(x,z),z)
+  if(!readPlayer().subjects.some(s=>s.id===b.id&&s.head))throw Error('No visible practice target')
+}
 """
 
 def bundle(inspect=True,extra='',minify=True):
@@ -88,7 +101,7 @@ class Player:
         self.x=0
         self.y=0
         self.errors=[]
-        self.page.set_default_timeout(7000)
+        self.page.set_default_timeout(45000 if args.swiftshader else 16000)
         self.page.on('pageerror',lambda e:self.errors.append(str(e)[:440]))
         self.page.on('console',lambda e:self.errors.append(e.text[:440]) if e.type=='error' else None)
         self.page.on('response',lambda r:self.errors.append([r.status,r.url]) if r.status>=400 else None)
@@ -97,7 +110,7 @@ class Player:
         return self.page.evaluate('readPlayer()')
 
     def wait(self,condition,timeout=3400):
-        self.page.wait_for_function('()=>{const a=readPlayer();return '+condition+'}',timeout=timeout)
+        self.page.wait_for_function('()=>{const a=readPlayer();return '+condition+'}',timeout=max(timeout,45000 if self.args.swiftshader else 6000))
 
     def snap(self,name):
         if self.args.photos:
@@ -120,16 +133,24 @@ class Player:
     def locked(self):
         self.wait("a.state==='playing'&&a.lock==='world'&&!a.drag&&!a.free",1300)
 
-    def start(self,arena,mode):
-        self.click('[data-mode="'+mode+'"]')
+    def start(self,arena,mode='campaign',fallback=False):
+        self.click('#modes [data-mode="'+mode+'"]')
         self.click('#play')
+        self.wait("a.state==='welcome'||a.state==='playing'")
+        if self.read()['state']=='welcome':self.click('#veteran')
         self.wait("a.state==='playing'",90000)
-        self.locked()
+        if fallback:self.wait("a.drag&&!a.lock")
+        else:self.locked()
         self.wait("a.clock>0&&a.phase!==undefined")
         s=self.read()
         check(s['arena']==arena and s['mode']==mode,'Selected arena and mode')
         check(s['shots']==0 and not s['ads'],'The play click fired or aimed')
         return s
+
+    def live(self,aim=False):
+        self.page.evaluate('aim=>stationaryOpponents(aim)',aim)
+        self.key.press('Space')
+        self.wait("a.phase==='live'&&a.grounded")
 
     def pause(self):
         self.key.press('Escape')
@@ -183,7 +204,7 @@ class Player:
             self.follow(self.read(),target)
             self.mouse.down()
             try:
-                end=time.monotonic()+3.5
+                end=time.monotonic()+(35 if self.args.swiftshader else 3.5)
                 while time.monotonic()<end:
                     s=self.read()
                     if s['kills'] or s['reload']:break
@@ -206,14 +227,15 @@ class Player:
         self.page.wait_for_timeout(120)
         self.mouse.up()
         check(self.read()['shots']==killed['shots'],'Reload permitted a shot')
-        self.wait("!a.reload&&a.ammo[0]===24&&a.ammo[1]===72",5000)
+        self.wait("!a.reload&&a.ammo[0]===24",5000)
+        check(self.read()['ammo'][1]==72-killed['shots'],'Unexpected reserve after reload')
         self.reticle()
         return dict(id=target,shots=killed['shots'],hits=killed['hits'],clock=killed['clock'],center=center)
 
     def motion(self):
         before=self.read()
         self.key.press('Space')
-        self.wait("!a.grounded&&a.eye[1]>2")
+        self.wait("!a.grounded&&a.eye[1]>"+str(before['eye'][1]+.25))
         peak=self.read()['eye'][1]
         self.wait("a.grounded")
         self.key.down('Control')
@@ -225,7 +247,7 @@ class Player:
         self.key.down('w')
         self.key.down('Shift')
         self.wait("a.sprint&&a.speed>6.5")
-        self.page.wait_for_timeout(180)
+        self.wait("Math.hypot(a.eye[0]-("+str(before['eye'][0])+"),a.eye[2]-("+str(before['eye'][2])+"))>1.1")
         self.key.up('Shift')
         self.key.up('w')
         self.wait("a.speed<.07")
@@ -248,18 +270,21 @@ class Player:
         return dict(jump=round(peak,3),crouch=round(crouched['eye'][1],3),meters=round(moved,2),turn=round(math.degrees(delta),1))
 
     def gear(self):
+        self.leave()
+        self.start('canopy')
         self.key.press('b')
         self.wait("a.state==='shop'&&!a.lock")
         self.click('[data-item="smg"]')
         self.click('#equip')
         self.locked()
         self.wait("a.weapon==='smg'&&a.draw===1")
+        self.live()
         self.mouse.down()
         try:
             self.wait("a.ammo[0]<=30")
             self.key.press('2')
             self.wait("a.weapon==='pistol'&&a.draw===1")
-            self.page.wait_for_timeout(330)
+            self.wait('a.clock>='+str(self.read()['clock']+.33))
             side=self.read()
             check(side['ammo'][0]>=11,'Held trigger fired the sidearm repeatedly')
             self.key.press('1')
@@ -268,17 +293,28 @@ class Player:
             self.mouse.up()
         self.key.press('q')
         self.wait("a.weapon==='pistol'&&a.draw===1")
-        mag=self.read()['ammo'][0]
+        ready=self.read()
         self.mouse.down()
-        self.page.wait_for_timeout(470)
-        self.mouse.up()
-        check(self.read()['ammo'][0]==mag-1,'A held sidearm click fired more than once')
+        try:
+            self.wait('a.shots>'+str(ready['shots']))
+            self.wait('a.clock>='+str(self.read()['clock']+.47))
+            fired=self.read()
+        finally:
+            self.mouse.up()
+        check(fired['weapon']=='pistol' and fired['ammo'][0]==ready['ammo'][0]-1 and fired['shots']==ready['shots']+1,
+              f"Expected one sidearm shot, magazine {ready['ammo'][0]} to {fired['ammo'][0]}, shots {ready['shots']} to {fired['shots']}")
+        self.key.press('b')
+        self.locked()
+        check(self.read()['weapon']=='pistol','Live shopping changed loadout')
+        self.leave()
+        self.start('canopy')
         self.key.press('b')
         self.wait("a.state==='shop'&&!a.lock")
         self.click('[data-item="rifle"]')
         self.key.press('b')
         self.locked()
         self.wait("a.weapon==='rifle'&&a.draw===1")
+        self.live()
         self.key.down('Tab')
         self.page.locator('#board .lineup').wait_for()
         self.key.up('Tab')
@@ -296,10 +332,10 @@ class Player:
         self.locked()
         self.page.wait_for_timeout(310)
         check(self.read()['shots']==stopped['shots'],'Trigger remained held across pause')
-        self.key.down('b')
-        self.key.down('b')
-        self.wait("a.state==='shop'&&!a.lock")
-        self.key.up('b')
+        self.key.down('m')
+        self.key.down('m')
+        self.wait("a.state==='tactical'&&!a.lock")
+        self.key.up('m')
         self.key.press('Escape')
         self.locked()
         self.key.press('h')
@@ -317,12 +353,12 @@ class Player:
         check(frozen['clock']==after['clock'] and frozen['yaw']==after['yaw'],'Temporary cursor release changed play')
         self.key.up('Alt')
         self.locked()
-        for key in ['b','Alt']:
+        for key in ['m','Alt']:
             for delay in [0,2,7,16,40,110]:
-                if key=='b':self.key.press('b')
+                if key=='m':self.key.press('m')
                 else:self.key.down('Alt')
                 if delay:self.page.wait_for_timeout(delay)
-                if key=='b':self.key.press('b')
+                if key=='m':self.key.press('m')
                 else:self.key.up('Alt')
                 self.page.wait_for_timeout(55)
                 self.locked()
@@ -330,18 +366,18 @@ class Player:
         self.move(-31,0)
         check(self.read()['yaw']>before['yaw']+.05,'Pointer did not turn after fast toggles')
         for i in range(5):
-            self.key.press('b')
-            self.key.press('b')
+            self.key.press('m')
+            self.key.press('m')
         self.key.press('Escape')
         self.wait("a.state==='paused'&&!a.lock")
         self.page.wait_for_timeout(390)
         check(self.read()['state']=='paused' and not self.read()['lock'],'Deferred lock interrupted pause')
         self.click('#resume')
         self.locked()
-        return dict(kit=12,temporary=7)
+        return dict(map=12,temporary=7)
 
     def purchase(self):
-        self.start('highrise','relay')
+        self.start('highrise')
         self.key.press('b')
         self.wait("a.state==='shop'&&!a.lock")
         choices=[]
@@ -366,9 +402,7 @@ class Player:
         return choices
 
     def drag(self):
-        self.click('[data-mode="range"]')
-        self.click('#play')
-        self.wait("a.state==='playing'&&a.drag&&!a.lock",90000)
+        self.start('canopy',fallback=True)
         before=self.read()
         self.move(81,0)
         hover=self.read()
@@ -390,24 +424,27 @@ class Player:
 def run(options):
     options.output.mkdir(parents=True,exist_ok=True)
     flags=['--mute-audio','--disable-background-networking']
-    if sys.platform=='darwin':flags.append('--use-angle=metal')
+    if options.swiftshader:flags.extend(['--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+    elif sys.platform=='darwin':flags.append('--use-angle=metal')
     report={'arenas':{},'errors':[]}
-    with local_site(bundle()) as url, sync_playwright() as driver:
+    with local_site(bundle(extra=practice_fixture)) as url, sync_playwright() as driver:
         browser=driver.chromium.launch(channel='chrome',headless=True,args=flags)
         report['chrome']=browser.version
         try:
             for fallback in [False,True]:
-                page=browser.new_page(viewport={'width':1280,'height':720},device_scale_factor=1,service_workers='block')
+                page=browser.new_page(viewport={'width':1280,'height':720},device_scale_factor=.4 if options.swiftshader else 1,service_workers='block')
                 if fallback:
                     page.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:undefined})")
                 user=Player(page,options)
-                page.goto(url,wait_until='domcontentloaded',timeout=75000)
+                page.goto(url+'?mode=campaign',wait_until='domcontentloaded',timeout=90000)
+                page.locator('body[data-loaded=true]').wait_for(state='attached',timeout=180000)
                 if fallback:
                     report['drag']=user.drag()
                 else:
                     for index,arena in enumerate(['canopy','switchyard','highrise']):
                         if index:user.click('#following')
-                        user.start(arena,'range')
+                        user.start(arena)
+                        user.live(aim=True)
                         data=report['arenas'][arena]={}
                         data['kill']=user.first_elimination(arena)
                         data['motion']=user.motion()
@@ -436,4 +473,5 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--output',type=Path,default=root/'test-output'/'player')
     parser.add_argument('--photos',action='store_true')
+    parser.add_argument('--swiftshader',action='store_true')
     run(parser.parse_args())

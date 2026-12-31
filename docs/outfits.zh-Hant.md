@@ -1,14 +1,27 @@
-[Bayfront Strike](../README.zh-Hant.md) · [English](outfits.md) · [简体中文](outfits.zh-Hans.md) · [繁體中文](outfits.zh-Hant.md)
+[理大戰場](../README.zh-Hant.md) · [English](outfits.md) · [简体中文](outfits.zh-Hans.md) · **繁體中文**
 
-# 防護服圖鑑
+# 128 套造型
 
-每排由左至右按編號排列。點選編號即可免費試穿，拖動角色可以轉身。購買時只扣除尚未擁有的部件費用。001、033、065 和 097 為靜態套裝。
+在電腦上按圖片下方的編號即可試穿。每排由左至右排列，拖動角色可以轉身。
+
+編號對應服裝。想換角色時，先在**面容**選擇人物或小動物，再回到**套裝**選擇同一編號。
+
+| 角色 | 穿戴方式 |
+| --- | --- |
+| 小動物 · 衣櫥 | 12 種小動物均可免費使用全部 128 套造型、單件、配色和特效。選好後按**裝備**。 |
+| 人類 · 商城 | 試穿免費。按**購買並裝備**時，只需為缺少的部件支付積分。集齊後按**裝備**。 |
+
+商城的起始餘額為 **1,200 CR**。對局獎勵自動計入餘額。戰役中購買武器和護盾使用獨立的局內餘額。
+
+人類和小動物各自保留一套配搭。重新整理網頁後，配搭和積分會重設。[下載版](../README.zh-Hant.md#儲存進度)可在本機儲存兩者。
+
+**001、033、065 和 097** 為靜態套裝，其餘 124 套配有動態特效。可以在**套裝**篩選，亦可單獨更換**特效**。
 
 ## 001 – 008
 
-![防護服圖鑑 001–008](outfits/001-front.webp)
+![正面 001–008](outfits/001-front.webp)
 
-[**001**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=001&lang=zh-Hant) · [**002**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=002&lang=zh-Hant) · [**003**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=003&lang=zh-Hant) · [**004**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=004&lang=zh-Hant) · [**005**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=005&lang=zh-Hant) · [**006**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=006&lang=zh-Hant) · [**007**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=007&lang=zh-Hant) · [**008**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=008&lang=zh-Hant)
+[**001**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=001) · [**002**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=002) · [**003**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=003) · [**004**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=004) · [**005**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=005) · [**006**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=006) · [**007**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=007) · [**008**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=008)
 
 <details><summary>查看背面</summary>
 
@@ -18,9 +31,9 @@
 
 ## 009 – 016
 
-![防護服圖鑑 009–016](outfits/009-front.webp)
+![正面 009–016](outfits/009-front.webp)
 
-[**009**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=009&lang=zh-Hant) · [**010**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=010&lang=zh-Hant) · [**011**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=011&lang=zh-Hant) · [**012**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=012&lang=zh-Hant) · [**013**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=013&lang=zh-Hant) · [**014**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=014&lang=zh-Hant) · [**015**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=015&lang=zh-Hant) · [**016**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=016&lang=zh-Hant)
+[**009**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=009) · [**010**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=010) · [**011**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=011) · [**012**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=012) · [**013**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=013) · [**014**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=014) · [**015**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=015) · [**016**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=016)
 
 <details><summary>查看背面</summary>
 
@@ -30,9 +43,9 @@
 
 ## 017 – 024
 
-![防護服圖鑑 017–024](outfits/017-front.webp)
+![正面 017–024](outfits/017-front.webp)
 
-[**017**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=017&lang=zh-Hant) · [**018**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=018&lang=zh-Hant) · [**019**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=019&lang=zh-Hant) · [**020**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=020&lang=zh-Hant) · [**021**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=021&lang=zh-Hant) · [**022**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=022&lang=zh-Hant) · [**023**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=023&lang=zh-Hant) · [**024**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=024&lang=zh-Hant)
+[**017**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=017) · [**018**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=018) · [**019**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=019) · [**020**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=020) · [**021**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=021) · [**022**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=022) · [**023**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=023) · [**024**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=024)
 
 <details><summary>查看背面</summary>
 
@@ -42,9 +55,9 @@
 
 ## 025 – 032
 
-![防護服圖鑑 025–032](outfits/025-front.webp)
+![正面 025–032](outfits/025-front.webp)
 
-[**025**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=025&lang=zh-Hant) · [**026**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=026&lang=zh-Hant) · [**027**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=027&lang=zh-Hant) · [**028**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=028&lang=zh-Hant) · [**029**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=029&lang=zh-Hant) · [**030**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=030&lang=zh-Hant) · [**031**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=031&lang=zh-Hant) · [**032**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=032&lang=zh-Hant)
+[**025**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=025) · [**026**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=026) · [**027**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=027) · [**028**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=028) · [**029**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=029) · [**030**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=030) · [**031**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=031) · [**032**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=032)
 
 <details><summary>查看背面</summary>
 
@@ -54,9 +67,9 @@
 
 ## 033 – 040
 
-![防護服圖鑑 033–040](outfits/033-front.webp)
+![正面 033–040](outfits/033-front.webp)
 
-[**033**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=033&lang=zh-Hant) · [**034**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=034&lang=zh-Hant) · [**035**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=035&lang=zh-Hant) · [**036**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=036&lang=zh-Hant) · [**037**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=037&lang=zh-Hant) · [**038**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=038&lang=zh-Hant) · [**039**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=039&lang=zh-Hant) · [**040**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=040&lang=zh-Hant)
+[**033**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=033) · [**034**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=034) · [**035**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=035) · [**036**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=036) · [**037**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=037) · [**038**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=038) · [**039**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=039) · [**040**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=040)
 
 <details><summary>查看背面</summary>
 
@@ -66,9 +79,9 @@
 
 ## 041 – 048
 
-![防護服圖鑑 041–048](outfits/041-front.webp)
+![正面 041–048](outfits/041-front.webp)
 
-[**041**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=041&lang=zh-Hant) · [**042**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=042&lang=zh-Hant) · [**043**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=043&lang=zh-Hant) · [**044**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=044&lang=zh-Hant) · [**045**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=045&lang=zh-Hant) · [**046**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=046&lang=zh-Hant) · [**047**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=047&lang=zh-Hant) · [**048**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=048&lang=zh-Hant)
+[**041**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=041) · [**042**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=042) · [**043**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=043) · [**044**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=044) · [**045**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=045) · [**046**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=046) · [**047**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=047) · [**048**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=048)
 
 <details><summary>查看背面</summary>
 
@@ -78,9 +91,9 @@
 
 ## 049 – 056
 
-![防護服圖鑑 049–056](outfits/049-front.webp)
+![正面 049–056](outfits/049-front.webp)
 
-[**049**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=049&lang=zh-Hant) · [**050**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=050&lang=zh-Hant) · [**051**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=051&lang=zh-Hant) · [**052**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=052&lang=zh-Hant) · [**053**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=053&lang=zh-Hant) · [**054**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=054&lang=zh-Hant) · [**055**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=055&lang=zh-Hant) · [**056**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=056&lang=zh-Hant)
+[**049**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=049) · [**050**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=050) · [**051**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=051) · [**052**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=052) · [**053**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=053) · [**054**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=054) · [**055**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=055) · [**056**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=056)
 
 <details><summary>查看背面</summary>
 
@@ -90,9 +103,9 @@
 
 ## 057 – 064
 
-![防護服圖鑑 057–064](outfits/057-front.webp)
+![正面 057–064](outfits/057-front.webp)
 
-[**057**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=057&lang=zh-Hant) · [**058**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=058&lang=zh-Hant) · [**059**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=059&lang=zh-Hant) · [**060**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=060&lang=zh-Hant) · [**061**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=061&lang=zh-Hant) · [**062**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=062&lang=zh-Hant) · [**063**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=063&lang=zh-Hant) · [**064**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=064&lang=zh-Hant)
+[**057**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=057) · [**058**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=058) · [**059**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=059) · [**060**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=060) · [**061**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=061) · [**062**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=062) · [**063**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=063) · [**064**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=064)
 
 <details><summary>查看背面</summary>
 
@@ -102,9 +115,9 @@
 
 ## 065 – 072
 
-![防護服圖鑑 065–072](outfits/065-front.webp)
+![正面 065–072](outfits/065-front.webp)
 
-[**065**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=065&lang=zh-Hant) · [**066**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=066&lang=zh-Hant) · [**067**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=067&lang=zh-Hant) · [**068**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=068&lang=zh-Hant) · [**069**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=069&lang=zh-Hant) · [**070**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=070&lang=zh-Hant) · [**071**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=071&lang=zh-Hant) · [**072**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=072&lang=zh-Hant)
+[**065**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=065) · [**066**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=066) · [**067**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=067) · [**068**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=068) · [**069**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=069) · [**070**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=070) · [**071**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=071) · [**072**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=072)
 
 <details><summary>查看背面</summary>
 
@@ -114,9 +127,9 @@
 
 ## 073 – 080
 
-![防護服圖鑑 073–080](outfits/073-front.webp)
+![正面 073–080](outfits/073-front.webp)
 
-[**073**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=073&lang=zh-Hant) · [**074**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=074&lang=zh-Hant) · [**075**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=075&lang=zh-Hant) · [**076**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=076&lang=zh-Hant) · [**077**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=077&lang=zh-Hant) · [**078**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=078&lang=zh-Hant) · [**079**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=079&lang=zh-Hant) · [**080**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=080&lang=zh-Hant)
+[**073**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=073) · [**074**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=074) · [**075**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=075) · [**076**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=076) · [**077**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=077) · [**078**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=078) · [**079**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=079) · [**080**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=080)
 
 <details><summary>查看背面</summary>
 
@@ -126,9 +139,9 @@
 
 ## 081 – 088
 
-![防護服圖鑑 081–088](outfits/081-front.webp)
+![正面 081–088](outfits/081-front.webp)
 
-[**081**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=081&lang=zh-Hant) · [**082**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=082&lang=zh-Hant) · [**083**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=083&lang=zh-Hant) · [**084**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=084&lang=zh-Hant) · [**085**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=085&lang=zh-Hant) · [**086**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=086&lang=zh-Hant) · [**087**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=087&lang=zh-Hant) · [**088**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=088&lang=zh-Hant)
+[**081**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=081) · [**082**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=082) · [**083**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=083) · [**084**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=084) · [**085**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=085) · [**086**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=086) · [**087**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=087) · [**088**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=088)
 
 <details><summary>查看背面</summary>
 
@@ -138,9 +151,9 @@
 
 ## 089 – 096
 
-![防護服圖鑑 089–096](outfits/089-front.webp)
+![正面 089–096](outfits/089-front.webp)
 
-[**089**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=089&lang=zh-Hant) · [**090**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=090&lang=zh-Hant) · [**091**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=091&lang=zh-Hant) · [**092**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=092&lang=zh-Hant) · [**093**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=093&lang=zh-Hant) · [**094**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=094&lang=zh-Hant) · [**095**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=095&lang=zh-Hant) · [**096**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=096&lang=zh-Hant)
+[**089**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=089) · [**090**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=090) · [**091**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=091) · [**092**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=092) · [**093**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=093) · [**094**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=094) · [**095**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=095) · [**096**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=096)
 
 <details><summary>查看背面</summary>
 
@@ -150,9 +163,9 @@
 
 ## 097 – 104
 
-![防護服圖鑑 097–104](outfits/097-front.webp)
+![正面 097–104](outfits/097-front.webp)
 
-[**097**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=097&lang=zh-Hant) · [**098**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=098&lang=zh-Hant) · [**099**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=099&lang=zh-Hant) · [**100**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=100&lang=zh-Hant) · [**101**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=101&lang=zh-Hant) · [**102**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=102&lang=zh-Hant) · [**103**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=103&lang=zh-Hant) · [**104**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=104&lang=zh-Hant)
+[**097**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=097) · [**098**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=098) · [**099**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=099) · [**100**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=100) · [**101**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=101) · [**102**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=102) · [**103**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=103) · [**104**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=104)
 
 <details><summary>查看背面</summary>
 
@@ -162,9 +175,9 @@
 
 ## 105 – 112
 
-![防護服圖鑑 105–112](outfits/105-front.webp)
+![正面 105–112](outfits/105-front.webp)
 
-[**105**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=105&lang=zh-Hant) · [**106**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=106&lang=zh-Hant) · [**107**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=107&lang=zh-Hant) · [**108**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=108&lang=zh-Hant) · [**109**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=109&lang=zh-Hant) · [**110**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=110&lang=zh-Hant) · [**111**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=111&lang=zh-Hant) · [**112**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=112&lang=zh-Hant)
+[**105**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=105) · [**106**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=106) · [**107**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=107) · [**108**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=108) · [**109**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=109) · [**110**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=110) · [**111**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=111) · [**112**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=112)
 
 <details><summary>查看背面</summary>
 
@@ -174,9 +187,9 @@
 
 ## 113 – 120
 
-![防護服圖鑑 113–120](outfits/113-front.webp)
+![正面 113–120](outfits/113-front.webp)
 
-[**113**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=113&lang=zh-Hant) · [**114**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=114&lang=zh-Hant) · [**115**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=115&lang=zh-Hant) · [**116**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=116&lang=zh-Hant) · [**117**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=117&lang=zh-Hant) · [**118**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=118&lang=zh-Hant) · [**119**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=119&lang=zh-Hant) · [**120**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=120&lang=zh-Hant)
+[**113**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=113) · [**114**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=114) · [**115**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=115) · [**116**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=116) · [**117**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=117) · [**118**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=118) · [**119**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=119) · [**120**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=120)
 
 <details><summary>查看背面</summary>
 
@@ -186,9 +199,9 @@
 
 ## 121 – 128
 
-![防護服圖鑑 121–128](outfits/121-front.webp)
+![正面 121–128](outfits/121-front.webp)
 
-[**121**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=121&lang=zh-Hant) · [**122**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=122&lang=zh-Hant) · [**123**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=123&lang=zh-Hant) · [**124**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=124&lang=zh-Hant) · [**125**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=125&lang=zh-Hant) · [**126**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=126&lang=zh-Hant) · [**127**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=127&lang=zh-Hant) · [**128**](https://ottonicolo.github.io/Bayfront-Strike/?outfit=128&lang=zh-Hant)
+[**121**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=121) · [**122**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=122) · [**123**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=123) · [**124**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=124) · [**125**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=125) · [**126**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=126) · [**127**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=127) · [**128**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&outfit=128)
 
 <details><summary>查看背面</summary>
 

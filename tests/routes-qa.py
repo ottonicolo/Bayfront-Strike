@@ -4,7 +4,7 @@ import json,subprocess,sys,tempfile
 
 root=Path(__file__).resolve().parents[1]
 project=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root
-with tempfile.TemporaryDirectory(prefix='bayfront-strike-routes-') as directory:
+with tempfile.TemporaryDirectory(prefix='polyu-battleground-routes-') as directory:
     bundle=Path(directory)/'test.js'
     subprocess.run(['node_modules/.bin/esbuild','tests/routes-browser.js','--bundle','--format=esm','--log-level=error','--outfile='+str(bundle)],cwd=project,check=True)
     server=subprocess.Popen([sys.executable,'tools/serve.py','0'],cwd=root,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)

@@ -1,7 +1,8 @@
-#hud #map{background:#0b2230ef;border-color:#c8e5df6e;box-shadow:0 3px 16px #02101d4d;overflow:hidden}
+#hud #map{grid-template-columns:minmax(0,1fr);background:#0b2230ef;border-color:#c8e5df6e;box-shadow:0 3px 16px #02101d4d;overflow:hidden}
 body[data-state=playing]:not([data-look]) #hud #map{pointer-events:auto;cursor:pointer;touch-action:manipulation}
 #hud #radar{width:100%;height:auto;min-width:0}
-#hud #place{margin:0;padding:4px 3px 5px;max-width:100%;justify-content:center;white-space:nowrap;font-size:clamp(11px,1.46vh,14px);line-height:1.14;color:#edf8eb}
+#hud #place{text-align:center;overflow:hidden;text-overflow:ellipsis;margin:0;padding:4px 3px 5px;max-width:100%;justify-content:center;white-space:nowrap;font-size:clamp(11px,1.46vh,14px);line-height:1.14;color:#edf8eb}
+@media(min-width:651px) and (min-height:516px) and (min-aspect-ratio:4/5){#hud #place{display:block}}
 #mapKey,.atlas-return kbd{font:700 13px/1 var(--bold);color:#f0faf2;background:#0c2334ee;border:1px solid #c5dbda77;min-width:19px;padding:3px 4px;text-align:center;text-transform:none;border-radius:3px}
 #mapKey{position:absolute;top:3px;left:3px;display:grid;place-items:center;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mapKey svg{width:13px;height:13px}
@@ -30,7 +31,7 @@ body[data-state=tactical] #overlay{grid-template-columns:minmax(0,1fr);grid-temp
 #atlasClose svg,#atlasClear svg{width:18px;height:18px}
 .atlas-location{margin-top:-4px;padding:11px 0;display:flex;align-items:center;gap:9px;color:#e5f4ec;border-block:1px solid #d1e5ea25;letter-spacing:.04em}
 .atlas-location svg{color:var(--mint);width:17px;height:17px}
-.atlas-legend{display:grid;gap:clamp(9px,1.6vh,17px);font:600 15px/1.15 var(--font);color:#dae4e7}
+.atlas-legend{display:grid;gap:clamp(8px,1.23vh,14px);font:600 15px/1.15 var(--font);color:#dae4e7}
 .atlas-legend>div{display:flex;align-items:center;gap:11px}
 .atlas-legend i{width:18px;height:16px;display:grid;place-items:center;flex-shrink:0}
 .legend-hero::before,.legend-ally::before{content:"";width:14px;height:16px;background:#fffaf0;clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%)}
@@ -40,12 +41,14 @@ body[data-state=tactical] #overlay{grid-template-columns:minmax(0,1fr);grid-temp
 .legend-safe::before,.legend-next::before{content:"";width:18px;border-top:3px solid var(--mint)}
 .legend-next::before{border-top:2px dashed white}
 .legend-loot::before{content:"+";color:var(--mint);font:700 23px/14px var(--bold)}
-.legend-low::before,.legend-high::before,.legend-cargo::before,.legend-ramp::before{content:"";width:16px;height:9px;background:linear-gradient(145deg,#d29b56,#ffd479);border:1px solid #895828}
-.legend-high::before{background:linear-gradient(145deg,#647f89,#b2cbce);border-color:#364c5c}
-.legend-cargo::before{background:linear-gradient(90deg,#75abca 47%,#324554 47% 53%,#f08960 53%);border-color:#233749}
-.legend-ramp::before{background:repeating-linear-gradient(0deg,#8096a7 0 2px,#f8e4ad 2px 3px);border-color:#8496a6}
-@media(max-width:700px),(max-height:584px){
-.atlas-legend>div:has(.legend-low,.legend-high,.legend-cargo,.legend-ramp){display:none}
+.legend-walkway::before,.legend-roof::before,.legend-stairs::before{content:"";width:16px;height:10px;background:#efdbb4;border:1px solid #ab9276}
+.legend-roof::before{background:linear-gradient(135deg,#b86349,#dd926a);border-color:#ffcd9a}
+.legend-deck::before{content:"";width:16px;height:10px;background:#569b91;border:1px solid #baffee}
+.legend-access::before{content:"↓";font:700 15px/14px var(--bold);width:15px;height:15px;text-align:center;color:var(--mint);border:1px solid var(--mint);border-radius:50%;background:#123743}
+.legend-stairs::before{background:repeating-linear-gradient(0deg,#b99169 0 2px,#f9deb3 2px 3px);border-color:#785645}
+.legend-ping::before{content:"";width:8px;height:8px;border:3px solid var(--mint);transform:rotate(45deg)}
+@media(max-width:700px),(max-height:790px){
+.atlas-legend>div:has(.legend-walkway,.legend-roof,.legend-stairs){display:none}
 }
 @media(min-width:651px) and (max-aspect-ratio:4/5){
 #hud #map{width:clamp(108px,15.8vw,140px)}
@@ -123,6 +126,11 @@ body[data-state=tactical] #overlay{padding:max(10px,env(safe-area-inset-top)) ma
 #tactical .atlas-info{position:relative}
 .atlas-tools{grid-column:1/-1;grid-row:3;gap:8px}
 .atlas-help{display:none}
+}
+@media(max-width:505px) and (orientation:portrait){
+#tactical.marked h2{max-width:calc(100% - 140px);font-size:20px}
+#atlasClear span{display:none}
+#tactical #atlasClear{right:60px;min-width:36px}
 }
 @media(max-width:360px) and (orientation:portrait){
 #atlasClear span{display:none}

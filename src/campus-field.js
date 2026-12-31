@@ -1,11 +1,11 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {campusKit,ink,gunmetal,bone,mint} from './campus-kit.js'
-import {campusBuildings} from './campus-buildings.js'
-import {campusGround} from './campus-ground.js'
-import {campusGrove} from './campus-grove.js'
-import {campusCulling} from './campus-culling.js'
+import {placement} from './field.js'
 import {royaleRules} from './royale.js'
+import {building} from './places.js'
+import {sameSpace,storey} from './storeys.js'
+
+const ink=0x192e3a,gunmetal=0x354855,bone=0xe3e5df,mint=0x50f4d8
 
 function caseBody(){
   const parts=[]
@@ -33,8 +33,8 @@ function caseBody(){
   return mergeGeometries(parts)
 }
 
-function supplies(group){
-  const capacity=royaleRules.supplies+royaleRules.players
+export function supplies(group){
+  const capacity=royaleRules.supplies+royaleRules.players+64
   const props=new T.InstancedMesh(caseBody(),new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.143}),capacity)
   const clock={value:0}
   const badges=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
@@ -78,14 +78,20 @@ function supplies(group){
     group.add(batch)
   }
   const world=new T.Matrix4(),s=new T.Sphere(new T.Vector3(),1.18)
-  return (game,p,clip,hidden)=>{
+  return (game,p,clip)=>{
     clock.value=game.time
     let count=0
-    for(const box of game.loot){
-      s.center.set(box.x,box.y+.56,box.z)
-      if(s.center.distanceToSquared(p)>119*119||!clip.intersectsSphere(s)||hidden?.(s.center.x,s.center.y,s.center.z,s.radius))continue
+    const a=game.view
+    const room=a.inside&&building(game.arena,a.place)
+    const floorIndex=room?storey(room,a.position):null
+    for(const box of game.loot??[]){
+      if(count===capacity)break
+      if(!sameSpace(a,box)||room&&storey(room,box)!==floorIndex)continue
+      const floor=box.y??game.arena.elevation(box.x,box.z)
+      s.center.set(box.x,floor+.56,box.z)
+      if(s.center.distanceToSquared(p)>119*119||!clip.intersectsSphere(s))continue
       world.makeRotationY((box.x+box.z)*.51)
-      world.setPosition(box.x,box.y+.011,box.z)
+      world.setPosition(box.x,floor+.017,box.z)
       props.setMatrixAt(count,world);badges.setMatrixAt(count,world)
       count++
     }
@@ -100,16 +106,21 @@ function supplies(group){
   }
 }
 
-function storm(group){
+function storm(group,layout){
   const time={value:0},radius={value:1}
-  const wall=new T.Mesh(new T.CylinderGeometry(1,1,82,384,1,true),new T.ShaderMaterial({
+  const segments=384,geometry=new T.CylinderGeometry(1,1,82,segments,1,true)
+  const position=geometry.attributes.position
+  const ground=new T.BufferAttribute(new Float32Array(position.count),1).setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('ground',ground)
+  const wall=new T.Mesh(geometry,new T.ShaderMaterial({
     transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true,uniforms:{time,radius},
     vertexShader:`
       varying vec2 plane;
       varying float reach;
       uniform float radius;
+      attribute float ground;
       void main(){
-        plane=vec2(uv.x*max(3.,floor(3.14159265*radius)),uv.y*82.);
+        plane=vec2(uv.x*max(3.,floor(3.14159265*radius)),uv.y*82.-ground);
         vec4 v=modelViewMatrix*vec4(position,1.);
         reach=length(v.xyz);
         gl_Position=projectionMatrix*v;
@@ -127,7 +138,7 @@ function storm(group){
         float h=max(.866*q.x+.5*q.y,q.y);
         float line=smoothstep(.271,.296,h)*(1.-smoothstep(26.,89.,reach));
         float wave=.5+.5*sin(.96*y-2.*time+.62*sin(plane.x*.64));
-        float rim=exp(-max(0.,y-.35)*4.76);
+        float rim=exp(-abs(y-.35)*4.76);
         float band=1.-smoothstep(.018,.08,abs(y-1.46));
         float haze=.12+.18*wave+line*.42+rim*.81+band*.47;
         float alpha=min(.91,haze)*(1.-smoothstep(4.,80.,y))*(1.-smoothstep(157.,452.,reach));
@@ -139,27 +150,32 @@ function storm(group){
   wall.name='Safe zone'
   wall.renderOrder=6
   group.add(wall)
+  let oldX,oldZ,oldR=-1
   return game=>{
-    const z=game.zone,r=z.radius
-    wall.visible=r>.006&&r<Math.hypot(216+Math.abs(z.x),216+Math.abs(z.z))+.5
-    wall.position.set(z.x,40.95,z.z)
+    const {x,z,radius:r}=game.zone
+    wall.visible=r>.006&&r<Math.hypot(layout.width+Math.abs(x),layout.depth+Math.abs(z))+.5
+    if(!wall.visible)return
+    if(Math.abs(r-oldR)>.14||Math.abs(x-oldX)>.14||Math.abs(z-oldZ)>.14){
+      for(let i=0;i<=segments;i++){
+        const y=layout.elevation(x+position.getX(i)*r,z+position.getZ(i)*r)
+        ground.setX(i,y)
+        ground.setX(i+segments+1,y)
+      }
+      ground.needsUpdate=true
+      oldX=x;oldZ=z;oldR=r
+    }
+    wall.position.set(x,40.95,z)
     wall.scale.set(r,1,r)
     time.value=game.time;radius.value=r
   }
 }
 
-export function campusField(layout,compact,cube,basic){
-  const group=new T.Group(),kit=campusKit(layout,cube,basic)
-  group.name='Bay Campus'
-  campusGround(kit,group,layout)
-  campusBuildings(kit,group,layout)
-  const cull=campusCulling(group,compact)
-  const grove=campusGrove(group,layout,compact)
-  const stock=supplies(group),ring=storm(group)
-  return {group,angle:0,scale:1,hidden:grove.hidden,update(game,camera,frustum){
-    cull(frustum)
-    grove(game.time,camera.position,camera,frustum)
-    stock(game,camera.position,frustum,grove.hidden)
+export function campusField(layout){
+  const stage=placement(layout)
+  const stock=supplies(stage.group),ring=storm(stage.group,layout)
+  stage.update=(game,eye,frustum)=>{
+    stock(game,eye,frustum)
     ring(game)
-  }}
+  }
+  return stage
 }

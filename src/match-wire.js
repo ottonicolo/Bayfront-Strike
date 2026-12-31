@@ -1,0 +1,164 @@
+import {Vector3} from 'three'
+import {angular,gear,loadout} from './ordnance.js'
+import {castSize,rules,chapterOf} from './battle.js'
+import {dropRules} from './drop.js'
+import {clamp} from './arena.js'
+
+const version=5
+const phases=['prepare','live','between','end']
+const reasons=['','eliminated','held','cut','uploaded','survived','draw']
+const kinds=['start','step','jump','land','draw','reload','empty','out','loot','storm','shot','kill','hit','prepare','link','break','pulse','buy','result']
+const priorities=k=>k==='step'?0:k==='shot'||k==='reload'||k==='land'?1:2
+const byte=n=>clamp(Math.round(n*255),0,255)
+const speed=n=>clamp(Math.round(n*100),-32767,32767)
+const maximum=16384
+const assert=ok=>{if(!ok)throw Error('Invalid match frame')}
+export const swap=(id,self)=>id===self?0:!id?self:id
+
+export function matchFrame(game,list){
+  const buffer=new ArrayBuffer(maximum),v=new DataView(buffer)
+  let at=0
+  const u=n=>v.setUint8(at++,n)
+  const i=n=>{v.setInt16(at,n,true);at+=2}
+  const w=n=>{v.setUint16(at,n,true);at+=2}
+  const point=p=>{i(speed(p.x));i(speed(p.y));i(speed(p.z))}
+  u(version)
+  v.setFloat64(at,Date.now(),true);at+=8
+  v.setUint32(at,game.ticks,true);at+=4
+  u(phases.indexOf(game.phase));u(game.chapter||0);u(game.round)
+  v.setUint32(at,Math.round(Math.max(0,game.remaining)*120),true);at+=4
+  u(game.score[0]);u(game.score[1]);u(game.winner+1);u(reasons.indexOf(game.reason))
+  u(game.attack);u(game.linked+1);u(game.linker+1)
+  u(game.alive);u(game.teams);u(game.placement)
+  u(game.actors.length)
+  u(game.drop?1:0)
+  for(const a of game.actors){
+    point(a.position);u(a.place)
+    if(game.drop){
+      const d=a.drop
+      u(dropRules.stages.indexOf(d.stage));w(Math.round(d.elapsed*120));point(d);u(d.roof||0)
+    }
+    i(Math.round(angular(a.yaw)*10000));i(Math.round(a.pitch*10000))
+    i(speed(a.moveX));i(speed(a.moveZ));i(speed(a.vy))
+    u(a.hp);u(a.shield)
+    u(loadout.indexOf(a.weapon)|(loadout.indexOf(a.primary)<<2)|(+a.grounded<<4)|(+a.sprint<<5)|(+a.inside<<6))
+    u(byte(a.crouch));u(byte(a.ads));u(byte(a.reload));u(byte(a.draw))
+    u(byte(a.death/2));u(byte(a.fire/2));u(byte(a.hit/2));u(byte(a.grace/6))
+    u(byte(a.step));u(byte(a.spotted/1.4));u(byte(a.progress));u(a.interact+1)
+    u(a.kills);u(a.deaths)
+    if(a.id<4){
+      u(a.assists);u(a.heads);u(a.objectives);u(a.best);u(a.streak)
+      w(a.damage);w(a.hits);w(a.fired);w(a.credits)
+      i(Math.round(a.punch*10000));i(Math.round(a.sway*10000));u(byte(a.bloom*10))
+      for(const [mag,reserve] of a.ammo){u(mag);u(reserve)}
+    }
+  }
+  const loot=game.loot??[]
+  w(loot.length)
+  for(const p of loot){point(p);u(+p.drop|(+!!p.inside<<1));u(p.place||0)}
+  const pings=game.waypoint?[{id:0,...game.waypoint},...game.pings]:game.pings
+  u(pings.length)
+  for(const p of pings){u(p.id);i(speed(p.x));i(speed(p.z))}
+  if(list.length>150)list=list.slice().sort((a,b)=>priorities(a.kind)-priorities(b.kind)).slice(-150).sort((a,b)=>a.t-b.t)
+  u(list.length)
+  for(const e of list){
+    u(kinds.indexOf(e.kind));u(e.id);u((e.target??-1)+1)
+    u(loadout.indexOf(e.weapon)+1)
+    u(Number(!!e.head)|Number(!!e.solid)<<1|Number(!!e.final)<<2)
+    u(e.amount);u(e.streak);u(e.node);u(e.winner)
+    if(e.kind==='shot'){point(e.start);point(e.point)}
+  }
+  return new Uint8Array(buffer,0,at)
+}
+
+export function readFrame(data,mode,self){
+  if(!(data instanceof Uint8Array)||data.byteLength>maximum)return null
+  try{
+    const v=new DataView(data.buffer,data.byteOffset,data.byteLength)
+    let at=0
+    const u=()=>v.getUint8(at++)
+    const i=()=>{const n=v.getInt16(at,true);at+=2;return n}
+    const w=()=>{const n=v.getUint16(at,true);at+=2;return n}
+    const point=()=>new Vector3(i()/100,i()/100,i()/100)
+    if(u()!==version)return null
+    const serverTime=v.getFloat64(at,true);at+=8
+    assert(Number.isSafeInteger(serverTime)&&serverTime>0&&serverTime<8640000000000000)
+    const ticks=v.getUint32(at,true);at+=4
+    const phase=phases[u()],chapter=u(),round=u(),remaining=v.getUint32(at,true)/120;at+=4
+    const score=[u(),u()],winner=u()-1,reason=reasons[u()]
+    const attack=u(),linked=u()-1,linker=swap(u()-1,self)
+    const alive=u(),teams=u(),placement=u(),count=u(),flight=u()
+    const royale=mode==='squad',campaign=rules.relay
+    const budget=royale?rules.royale.time:campaign.rounds*(campaign.time+campaign.buy+campaign.interval+campaign.upload)
+    assert((royale||mode==='coop')&&count===castSize(mode,chapter)&&ticks<=120*budget)
+    assert(phase&&reason!==undefined&&winner<=2&&attack<2&&linked<=1&&linker<count&&round>0&&round<=(royale?1:campaign.rounds))
+    assert(chapter===chapterOf({round})&&score.every(s=>s<=campaign.goal)&&alive<=count&&teams<=25&&placement<=25)
+    assert(remaining<=(royale?rules.royale.time:campaign.time))
+    if(winner===2)assert(!royale&&phase==='end'&&reason==='draw'&&score.every(s=>s===campaign.half))
+    if(!royale)assert(attack===Number(round>campaign.half))
+    assert(phase==='end'||phase==='between'?winner>=0:winner<0)
+    const state={serverTime,ticks,time:ticks/120,phase,chapter,round,remaining,score,winner,reason,attack,linked,linker}
+    if(mode==='squad')Object.assign(state,{alive,teams,placement})
+    assert(flight===0||flight===1&&mode==='squad'&&ticks<=dropRules.duration*120)
+    state.drop=flight?{time:ticks/120,done:false}:null
+    const actors=[]
+    for(let j=0;j<count;j++){
+      const position=point(),place=u(),drop=flight?{stage:dropRules.stages[u()],elapsed:w()/120,...point(),roof:u()}:null
+      if(drop)assert(drop.stage&&drop.elapsed<=dropRules.duration&&Math.abs(drop.x)<=128&&Math.abs(drop.z)<=194&&drop.y>=0&&drop.y<=125&&drop.roof<255)
+      const yaw=i()/10000,pitch=i()/10000
+      const moveX=i()/100,moveZ=i()/100,vy=i()/100
+      const hp=u(),shield=u(),bits=u()
+      const weapon=loadout[bits&3],primary=loadout[(bits>>2)&3]
+      const grounded=!!(bits&16),sprint=!!(bits&32),inside=!!(bits&64)
+      const crouch=u()/255,ads=u()/255,reload=u()/255,draw=u()/255
+      const death=u()*2/255,fire=u()*2/255,hit=u()*2/255,grace=u()*6/255
+      const step=u()/255,spotted=u()*1.4/255,progress=u()/255,interact=u()-1
+      const kills=u(),deaths=u()
+      assert(hp<=100&&shield<=45&&Math.abs(pitch)<=1.58&&interact<=1&&bits<128&&place<255&&(!inside||place>0)&&(!place||!drop||drop.stage==='landed')&&Math.abs(moveX)<=(flight?55:8)&&Math.abs(moveZ)<=(flight?55:8)&&Math.abs(vy)<=60)
+      assert(Math.abs(position.x)<=(inside?138:128)&&Math.abs(position.z)<=(inside?203:194)&&position.y>=0&&position.y<=(flight?183:place?126:80))
+      const a={position,place,inside,drop,yaw,pitch,moveX,moveZ,vy,hp,shield,alive:hp>0,weapon,primary,grounded,sprint,crouch,ads,reload,draw,
+        death,fire,hit,grace,step,spotted,progress,interact,kills,deaths,speed:Math.hypot(moveX,moveZ)}
+      if(j<4){
+        a.assists=u();a.heads=u();a.objectives=u();a.best=u();a.streak=u()
+        a.damage=w();a.hits=w();a.fired=w();a.credits=w()
+        a.punch=i()/10000;a.sway=i()/10000;a.bloom=u()/2550
+        a.ammo=loadout.map(k=>{
+          const mag=u(),reserve=u()
+          assert(mag<=gear[k].mag&&reserve<=gear[k].mag*3)
+          return [mag,reserve]
+        })
+      }
+      actors[swap(j,self)]=a
+    }
+    const size=w(),loot=[]
+    assert(size<=252)
+    for(let j=0;j<size;j++){
+      const {x,y,z}=point()
+      const bits=u(),place=u()
+      assert(bits<4&&place<255&&(place||bits<2)&&Math.abs(x)<=138&&Math.abs(z)<=203&&y>=0&&y<=126)
+      const item={x,y,z,drop:!!(bits&1)}
+      if(place)Object.assign(item,{place,inside:!!(bits&2)})
+      loot.push(item)
+    }
+    const pins=u(),pings=[]
+    assert(pins<=4)
+    for(let j=0;j<pins;j++){
+      const id=swap(u(),self),x=i()/100,z=i()/100
+      assert(id<=3&&Math.abs(x)<=128&&Math.abs(z)<=194)
+      if(id)pings.push({id,x,z})
+    }
+    const n=u(),events=[]
+    assert(n<=150)
+    for(let j=0;j<n;j++){
+      const kind=kinds[u()],id=swap(u(),self),target=swap(u()-1,self),weapon=loadout[u()-1],flags=u()
+      const amount=u(),streak=u(),node=u(),winner=u()
+      assert(kind&&id<count&&target<count&&node<=1&&winner<=2)
+      if(kind==='kill'||kind==='hit')assert(target>=0)
+      if(kind==='kill'||kind==='shot')assert(weapon)
+      const e={kind,t:state.time,id,target,weapon,head:!!(flags&1),solid:!!(flags&2),final:!!(flags&4),amount,streak,node,winner}
+      if(kind==='shot'){e.start=point();e.point=point()}
+      events.push(e)
+    }
+    return at===data.byteLength?{state,actors,events,loot,pings}:null
+  }catch{return null}
+}

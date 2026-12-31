@@ -1,3 +1,7 @@
+from picker import choose
+from portable import INTRO, choose_veteran, flight, launch_button, launcher, mode_select
+from streaming import LAYERS
+from transfer import WEB_WATCH
 import argparse
 import json
 from pathlib import Path
@@ -12,16 +16,12 @@ def check(value,description):
     if not value:raise AssertionError(description)
 
 def script():
-    return """
-    window.gameStorage=[]
-    for(const key of ['localStorage','sessionStorage','indexedDB','caches']){
-      const old=Object.getOwnPropertyDescriptor(window,key)
-      if(!old||!old.get||!old.configurable)continue
-      Object.defineProperty(window,key,{configurable:true,get(){
-        gameStorage.push(key)
-        return old.get.call(window)
-      }})
-    }
+    return '('+WEB_WATCH+')();'+"""
+    const cache=Object.getOwnPropertyDescriptor(window,'caches')
+    if(cache?.configurable&&cache.get)Object.defineProperty(window,'caches',{get(){
+      storageAudit().access.push('caches')
+      return cache.get.call(window)
+    }})
     window.requestedPrograms=0
     const proto=WebGL2RenderingContext.prototype
     const link=proto.linkProgram
@@ -30,6 +30,13 @@ def script():
       return link.apply(this,args)
     }
     """
+
+AREAS=(('canopy','University Square'),('switchyard','Innovation Tower'),('highrise','Li Ka Shing Tower'))
+
+def storage(page, initialized=True):
+    expected=[[INTRO,'done']] if initialized else []
+    audit=page.evaluate('storageAudit()')
+    check(audit==dict(access=[],writes=expected,keys=[INTRO],intro='done'),'Web storage '+str(audit))
 
 def run(driver,args,engine):
     launch={'headless':True}
@@ -45,11 +52,12 @@ def run(driver,args,engine):
     output=args.output/engine
     output.mkdir(parents=True,exist_ok=True)
     report=dict(browser=engine,version=browser.version,errors=[],frames=[],modeChecks=0)
-    context=browser.new_context(viewport={'width':1440,'height':900},device_scale_factor=1,service_workers='block')
+    viewport={'width':960,'height':560} if args.swiftshader else {'width':1440,'height':900}
+    context=browser.new_context(viewport=viewport,device_scale_factor=.5 if args.swiftshader else 1,service_workers='block')
     context.add_init_script(script())
     if engine=='webkit':context.add_init_script("globalThis.AudioContext=globalThis.webkitAudioContext=undefined")
     page=context.new_page()
-    page.set_default_timeout(100000 if args.swiftshader else 16000)
+    page.set_default_timeout(180000 if args.swiftshader else 45000)
     errors=report['errors']
     requests=[]
     page.on('console',lambda e:errors.append(e.text[:220]) if e.type=='error' else None)
@@ -66,7 +74,7 @@ def run(driver,args,engine):
     def start(url):
         tick=time.monotonic()
         page.goto(url,wait_until='domcontentloaded',timeout=70000)
-        page.locator('body[data-loaded=true]').wait_for(state='attached',timeout=110000)
+        page.locator('body[data-loaded=true]').wait_for(state='attached',timeout=180000)
         return round(time.monotonic()-tick,3)
     def text(s):return page.locator('#'+s).text_content()
     def visible(s):return page.locator('#'+s).is_visible()
@@ -76,14 +84,16 @@ def run(driver,args,engine):
     try:
         report['launchSeconds']=start(args.url)
         layers=[urlsplit(url).path.rsplit('/',1)[-1] for url in requests if urlsplit(url).path.endswith('.bin')]
-        check(sorted(layers)==['bounce.bin','city.bin','district.bin','shore.bin','skyline.bin','timber.bin'],
+        launcher(page,False)
+        check(sorted(layers)==LAYERS,
               'Expected one request per layer, got '+str(layers))
-        check(page.title()=='Bayfront Strike','title')
+        check(page.title()=='PolyU Battleground','title')
         check(page.evaluate('document.documentElement.lang')=='en','initial language')
         check(not visible('continue') and visible('web') and not visible('career'),'web mode')
+        check(text('arena')=='PolyU Main Campus' and visible('online'),'default campus')
         snap('lobby')
         for lang,words in [('zh-Hans','开始'),('zh-Hant','開始'),('en','Play')]:
-            page.select_option('#language',lang)
+            choose(page,'#language',lang)
             check(text('action')==words and page.evaluate('document.documentElement.lang')==lang,'language '+lang)
             snap('lobby-'+lang)
         click('settings')
@@ -94,21 +104,28 @@ def run(driver,args,engine):
         check(page.locator('[data-binding=KeyW]').text_content()=='↑','rebinding')
         click('reset')
         check(page.locator('[data-binding=KeyW]').text_content()=='W','reset')
-        page.select_option('#quality','ultra')
+        choose(page,'#quality','ultra')
         snap('keys')
-        if args.swiftshader:page.select_option('#quality','auto')
+        if args.swiftshader:choose(page,'#quality','auto')
         key('Escape')
         state('menu')
+        page.wait_for_function("!!document.body.dataset.cover")
+        page.evaluate("document.fonts.ready")
+        check(page.evaluate('storageAudit()')==dict(access=[],writes=[],keys=[],intro=None),'Web settings persisted')
         count=len(requests)
         context.set_offline(True)
-        for i,arena in enumerate(['Canopy','Switchyard','Highrise']):
+        mode_select(page,'campaign')
+        for i,(area,arena) in enumerate(AREAS):
             if i:click('following')
-            check(text('arena')==arena,'arena switch')
-            for j,mode in enumerate(['relay','clash','range']):
-                page.locator('[data-mode="'+mode+'"]').click()
-                page.select_option('#level',['normal','easy','expert'][(i+j)%3])
-                click('play')
+            check(text('arena')==arena,'area switch')
+            for j,mode in enumerate(('campaign','coop')):
+                mode_select(page,mode)
+                choose(page,'#level',['normal','easy','expert','friendly','hard'][(i*2+j)%5])
+                launch_button(page)
+                choose_veteran(page,expected=i+j==0)
                 state('playing')
+                check(page.locator('body').get_attribute('data-game-mode')==mode,'active mode')
+                page.locator('#world[data-phase=prepare][data-area='+area+']').wait_for(state='attached')
                 page.wait_for_function('v=>document.getElementById("place").textContent===v',arg=arena)
                 if engine!='webkit' and i+j==0:
                     page.wait_for_function("document.pointerLockElement===document.getElementById('world')")
@@ -116,19 +133,24 @@ def run(driver,args,engine):
                     page.wait_for_function('!document.pointerLockElement')
                     page.keyboard.up('Alt')
                     page.wait_for_function("document.pointerLockElement===document.getElementById('world')")
-                snap(arena+'-'+mode)
+                snap(area+'-'+mode)
                 key('b')
                 state('shop')
-                expected=['rifle','smg','marksman'][j]
+                weapon=(i+j)%3
+                expected=['rifle','smg','marksman'][weapon]
                 page.locator('[data-item="'+expected+'"]').click()
-                if mode=='relay':
-                    page.locator('[data-item="shield"]').click()
-                    page.locator('[data-item="shield"]').click()
-                snap('kit-'+mode)
+                shield=page.locator('[data-item="shield"]')
+                balance=text('balance')
+                shield.click()
+                check(text('balance')!=balance,'shield transaction')
+                shield.click()
+                check(text('balance')==balance,'shield refund')
+                snap('kit-'+area+'-'+mode)
                 click('equip')
                 state('playing')
-                if mode=='relay':key('Space')
-                initial=[24,32,10][j]
+                key('Space')
+                page.locator('#world[data-phase=live]').wait_for(state='attached')
+                initial=[24,32,10][weapon]
                 page.wait_for_function('n=>Number(document.getElementById("ammo").textContent)===n',arg=initial)
                 page.wait_for_timeout(360)
                 before=page.evaluate('requestedPrograms')
@@ -144,7 +166,9 @@ def run(driver,args,engine):
                 key('1')
                 page.keyboard.down('Tab')
                 page.locator('#board .lineup').wait_for()
-                snap('board-'+mode)
+                check(page.locator('#board .lineup .mine').count()==1,'missing local scoreboard row')
+                check(page.locator('#board .lineup>div>div').count()==(5 if mode=='campaign' else 10),'opening roster')
+                snap('board-'+area+'-'+mode)
                 page.keyboard.up('Tab')
                 check(not visible('board'),'scoreboard release')
                 page.keyboard.down('w')
@@ -153,7 +177,7 @@ def run(driver,args,engine):
                 page.keyboard.up('w')
                 page.mouse.down(button='right')
                 page.wait_for_timeout(290)
-                snap('scope-'+mode)
+                snap('scope-'+area+'-'+mode)
                 page.mouse.up(button='right')
                 turns=page.evaluate("""async n=>{
                   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
@@ -175,7 +199,7 @@ def run(driver,args,engine):
                 report['frames'].append(turns)
                 check(turns['gl']==0,'WebGL error')
                 pause()
-                snap('paused')
+                snap('paused-'+area+'-'+mode)
                 click('resume')
                 state('playing')
                 page.wait_for_timeout(100)
@@ -185,18 +209,40 @@ def run(driver,args,engine):
                 check(not visible('continue'),'web resume hidden')
                 report['modeChecks']+=1
                 print(engine,arena,mode,turns,flush=True)
+        for mode in ('royale','squad'):
+            mode_select(page,mode)
+            launch_button(page)
+            choose_veteran(page,expected=False)
+            state('playing')
+            flight(page,'plane')
+            check(page.get_attribute('body','data-game-mode')==mode,'active mode '+mode)
+            page.locator('#blue:text-is("100")').wait_for(state='attached')
+            squad=mode=='squad'
+            page.locator('#squadmates').wait_for(state='visible' if squad else 'hidden')
+            check(page.locator('#squadmates>div').count()==(3 if squad else 0),'squad display '+mode)
+            key('m')
+            state('tactical')
+            page.locator('#atlas').wait_for()
+            click('atlasPlus')
+            snap('map-'+mode)
+            key('m')
+            state('playing')
+            pause()
+            click('leave')
+            state('menu')
+            report['modeChecks']+=1
         check(count==len(requests),'asset streamed after ready '+str(requests[count:]))
-        check(page.evaluate('gameStorage')==[],'web storage access')
+        storage(page)
         context.set_offline(False)
-        page.select_option('#language','zh-Hans')
+        choose(page,'#language','zh-Hans')
         page.reload(wait_until='domcontentloaded')
-        page.locator('body[data-loaded=true]').wait_for(state='attached',timeout=90000)
-        check(page.evaluate('document.documentElement.lang')=='en' and text('arena')=='Canopy','web state carried across reload')
-        check(page.evaluate('gameStorage')==[],'storage access at reload')
+        page.locator('body[data-loaded=true]').wait_for(state='attached',timeout=180000)
+        check(page.evaluate('document.documentElement.lang')=='en' and text('arena')=='PolyU Main Campus' and page.locator('body').get_attribute('data-menu-mode')=='royale','web state carried across reload')
+        storage(page,False)
         check(not errors,errors)
     except BaseException:
         page.screenshot(path=output/'failure.png')
-        print('State',page.evaluate('[document.body.dataset.state,document.body.innerText.slice(0,520),gameStorage]'))
+        print('State',page.evaluate('[document.body.dataset.state,document.body.innerText.slice(0,520),storageAudit()]'))
         raise
     finally:
         browser.close()

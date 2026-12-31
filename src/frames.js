@@ -1,8 +1,15 @@
 import * as T from 'three'
-import {makeHead,makeBun,shieldLine} from './suit-head.js'
+import {airPosture} from './airlift.js'
+import {makeHead,makeBun,makeHaircut,haircutId,shieldLine} from './suit-head.js'
+import {makeAnimal,animalNames} from './animal-head.js'
+import {makeAnimalHat,hatMounts} from './animal-gear.js'
+import {animalPose,animalArm} from './animal-poses.js'
+import {wildlife,bodyWidth} from './animal-outfit.js'
+import {makePaw} from './animal-sleeves.js'
 import {makeBody,makePack} from './suit-body.js'
 import {makePelvis,makeUpper,makeForearm,makeThigh,makeShin,makeBoot,makeGlove} from './suit-limbs.js'
 import {suitMaterial,suitEffects,suitVisor} from './suit-material.js'
+import {portraitMaterial} from './portrait-material.js'
 
 const pi=Math.PI,rad=pi/180
 const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(v,h))
@@ -303,8 +310,9 @@ const steelTip=coat(0x455964,.49,.36)
 
 export function createFrames(count){
   const {material,clock,advance}=suitMaterial()
+  const portrait=portraitMaterial(clock)
   const group=new T.Group()
-  group.name='Bayfront Strike / Operators'
+  group.name='PolyU Battleground / Operators'
   const batches=[]
   function batch(name,geometry,mat=material,multiple=1){
     const capacity=Math.max(1,count*multiple)
@@ -316,7 +324,7 @@ export function createFrames(count){
     mesh.name=name
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.frustumCulled=false
-    mesh.receiveShadow=mat===material
+    mesh.receiveShadow=mat===material||mat===portrait
     mesh.count=0
     mesh.visible=false
     batches.push(mesh)
@@ -324,9 +332,9 @@ export function createFrames(count){
     return mesh
   }
   function costume(quality){
-    function piece(name,build,many=1,id=0){
+    function piece(name,build,many=1,id=0,mat=material){
       const key=(quality===1?'Close ':quality===-1?'Distant ':'')+name+(id?' '+id:'')
-      return batch(key,shellFor(key,()=>build(quality,id)),material,many)
+      return batch(key,shellFor(key,()=>build(quality,id)),mat,many)
     }
     function collection(name,build,many=1,shared=false){
       if(shared)return new Array(8).fill(piece(name,build,many))
@@ -334,6 +342,10 @@ export function createFrames(count){
     }
     return {
       heads:collection('Helmet',makeHead),
+      haircuts:collection('Wind hair',makeHaircut),
+      pets:animalNames.map((name,id)=>piece('Animal '+name,()=>makeAnimal(quality,id),1,0,portrait)),
+      wild:wildlife(quality,piece),
+      hats:collection('Animal hat',makeAnimalHat),
       bodies:collection('Chest',makeBody),
       packs:collection('Backpack',makePack,1,quality<0),
       hips:piece('Pelvis',makePelvis),
@@ -349,6 +361,10 @@ export function createFrames(count){
   visor.renderOrder=2
   const bun=batch('Tied hair',shellFor('Tied hair',makeBun))
   const gloves=[-1,1].map(s=>batch('Glove '+s,shellFor('Glove '+s,()=>makeGlove(s))))
+  const pawSet=(name,style)=>[-1,1].map(s=>batch(name+s,shellFor(name+s,()=>makePaw(s,style))))
+  const paws=pawSet('Paw ',''),bare=pawSet('Bare paw ','bare')
+  const greeting=batch('Peace sign',shellFor('Peace sign',()=>makePaw(-1,'peace')))
+  const fists=pawSet('Raised fist ','fist')
   const guns={}
   for(const name of Object.keys(weapons))guns[name]=batch(name,shellFor(name,()=>part(b=>weapon(name,b))))
   const farGun=batch('Distant carbine',shellFor('Distant carbine',()=>part(distantWeapon)))
@@ -360,6 +376,7 @@ export function createFrames(count){
   shade.renderOrder=-1
 
   const root=new T.Matrix4(),world=new T.Matrix4(),local=new T.Matrix4(),gun=new T.Matrix4()
+  const turnPart=new T.Matrix4()
   const waist=new T.Matrix4(),spine=new T.Matrix4(),angle=new T.Euler(0,0,0,'YXZ')
   const start=new T.Vector3(),end=new T.Vector3(),center=new T.Vector3(),scale=new T.Vector3()
   const axis=new T.Vector3(),pole=new T.Vector3(),middle=new T.Vector3()
@@ -371,20 +388,32 @@ export function createFrames(count){
   function muzzle(index,out=new T.Vector3()){
     return active[index]?out.copy(tips[index]):null
   }
-  const levels=new Int8Array(count)
+  const levels=new Int8Array(count),air={},grip=new T.Vector3()
+  const posture={},handAngles=new T.Vector3(),elbow=new T.Vector3()
   let team,flash,dissolve,reload,dye,fx,face,seed,width
 
-  function put(mesh,m,signal=team){
+  function put(mesh,m,signal=team,motion=reload){
     const i=mesh.count++
     mesh.setMatrixAt(i,world.multiplyMatrices(root,m))
     mesh.geometry.attributes.outfit.setXYZW(i,dye,fx,face,seed)
-    mesh.geometry.attributes.pulse.setXYZW(i,signal,flash,dissolve,reload)
+    mesh.geometry.attributes.pulse.setXYZW(i,signal,flash,dissolve,motion)
   }
   function place(m,point,pitch,yaw,roll){
     angle.set(pitch,yaw,roll)
     return m.makeRotationFromEuler(angle).setPosition(point)
   }
-  function segment(mesh,a,b,length,ca,sa){
+  function wrist(mesh,limit){
+    x.set(0,-1,0).transformDirection(local)
+    y.subVectors(end,middle).normalize()
+    const cosine=clamp(x.dot(y),-1,1)
+    if(cosine<Math.cos(limit)){
+      z.crossVectors(x,y)
+      if(z.lengthSq()<.000001)z.set(1,0,0).transformDirection(local)
+      local.premultiply(turnPart.makeRotationAxis(z.normalize(),Math.acos(cosine)-limit)).setPosition(end)
+    }
+    put(mesh,local.scale(scale.setScalar(.58+.42*width)))
+  }
+  function segment(mesh,a,b,length,ca,sa,swivel=0){
     y.subVectors(a,b)
     const extent=y.length()
     y.multiplyScalar(1/extent)
@@ -394,9 +423,11 @@ export function createFrames(count){
     x.crossVectors(y,z)
     y.multiplyScalar(extent/length)
     if(width!==1){x.multiplyScalar(width);z.multiplyScalar(width)}
-    put(mesh,local.makeBasis(x,y,z).setPosition(a))
+    local.makeBasis(x,y,z).setPosition(a)
+    if(swivel)local.multiply(turnPart.makeRotationY(swivel))
+    put(mesh,local)
   }
-  function jointPair(first,last,a,b,l1,l2,px,py,pz,ca=1,sa=0){
+  function jointPair(first,last,a,b,l1,l2,px,py,pz,ca=1,sa=0,swivel=0,knee=0){
     axis.subVectors(b,a)
     const dist=axis.length()
     axis.multiplyScalar(1/dist)
@@ -404,15 +435,27 @@ export function createFrames(count){
     const height=Math.sqrt(Math.max(0,l1*l1-along*along))
     pole.set(px,py,pz)
     pole.addScaledVector(axis,-pole.dot(axis)).normalize()
-    middle.copy(a).addScaledVector(axis,along).addScaledVector(pole,height)
-    segment(first,a,middle,l1,ca,sa)
+    middle.copy(a).addScaledVector(axis,along)
+    if(knee&&height>.0001&&middle.y+pole.y*height<knee){
+      x.set(0,1,0).addScaledVector(axis,-axis.y)
+      const up=x.length()
+      if(up>.0001){
+        x.multiplyScalar(1/up)
+        z.crossVectors(axis,x)
+        const t=clamp((knee-middle.y)/(height*up),-1,1)
+        const side=pole.dot(z)<0?-1:1
+        pole.copy(x).multiplyScalar(t).addScaledVector(z,side*Math.sqrt(1-t*t))
+      }
+    }
+    middle.addScaledVector(pole,height)
+    segment(first,a,middle,l1,ca,sa,swivel)
     segment(last,middle,b,l2,ca,sa)
   }
   function shadow(u,v,w,d,strength){
     local.makeScale(w,1,d).setPosition(u,.027,v)
     put(shade,local,strength*(1-dissolve))
   }
-  function update(actors,time=0,dt=0,wardrobe,eye){
+  function update(actors,time=0,dt=0,wardrobe,eye,observer){
     advance(time)
     active.fill(0)
     for(const mesh of batches)mesh.count=0
@@ -428,22 +471,37 @@ export function createFrames(count){
         continue
       }
       const preview=actor.preview===true
+      const flight=actor.drop&&airPosture(actor,time,air)
       const style=wardrobe?.[i]
       const headId=style?.head&7,bodyId=style?.body&7,packId=style?.pack&7,pantsId=style?.pants&7
-      face=style?.face&7;dye=style?.dye&15;fx=style?.fx&7
+      face=style?.face|0;dye=style?.dye&15;fx=style?.fx&7
+      if(face<0||face>=8+animalNames.length)face=0
+      const animal=face>=8
+      const pose=preview&&animal?animalPose(face-8,time,posture):null
       seed=((actor.id??i)*.61803399+face*.067)%1
-      width=(face>=4?.867:.931)*(1-.009*(face%4))
+      const species=face-8
+      width=animal?bodyWidth[species]:(face>=4?.867:.931)*(1-.009*(face%4))
       let level=0
       if(preview)level=1
       else if(eye){
-        const dx=actor.position.x-eye.x,dz=actor.position.z-eye.z,range=dx*dx+dz*dz
+        const dx=actor.position.x-eye.x,dy=actor.position.y-eye.y,dz=actor.position.z-eye.z,range=dx*dx+dy*dy+dz*dz
         level=range<(levels[i]===1?225:144)?1:range>(levels[i]===-1?1024:1444)?-1:0
+        if(flight&&(observer?actor!==observer:actor.id!==0))level=range<324?0:-1
       }
       levels[i]=level
-      const {heads,bodies,packs,hips,sleeves,lower,legs,shins:calves,boots}=level===1?detailed:level===-1?distant:medium
-      const shins=calves[pantsId]
-      const upper=sleeves[bodyId]
-      const head=heads[headId],torso=bodies[bodyId],pack=packs[packId],thighs=legs[pantsId]
+      const suit=level===1?detailed:level===-1?distant:medium
+      const {heads,haircuts,pets,hats,wild}=suit
+      const coat=animal?wild.outer[species][bodyId]:null
+      const suitLegs=animal?wild.inner[species][pantsId]:null
+      const shins=animal?suitLegs.shin:suit.shins[pantsId]
+      const upper=animal?coat.upper:suit.sleeves[bodyId]
+      const lower=animal?coat.lower:suit.lower
+      const head=heads[headId],torso=animal?coat.jacket:suit.bodies[bodyId]
+      const pack=animal?(packId||species===2||species===6?wild.packs[packId]:null):suit.packs[packId]
+      const hips=animal?suitLegs.belt:suit.hips
+      const thighs=animal?suitLegs.thigh:suit.legs[pantsId]
+      const boots=animal?suitLegs.shoe:suit.boots
+      const arms=animal?(species===3||species===11?bare:paws):gloves
       team=actor.team?1:0
       reload=clamp(actor.reload??0)
       const hit=1-ease(.015,.186,actor.hit??10),fire=actor.fire??10
@@ -452,12 +510,12 @@ export function createFrames(count){
       dissolve=ease(.83,1.23,death)
       const dip=ease(.02,.47,death),fall=ease(.13,.67,death),rest=ease(.33,.69,death)
       const standing=1-fall
-      const speed=clamp(actor.speed??0,0,9),yaw=actor.yaw??0,pitch=clamp(actor.pitch??0,-1,1)
+      const speed=flight?0:clamp(actor.speed??0,0,9),yaw=actor.yaw??0,pitch=clamp(actor.pitch??0,-1,1)
       const running=ease(2.5,6.3,speed)
       const frequency=1.03+.218*speed
       const step=clamp(dt,0,.1)
       motion[i]+=(ease(.03,1.3,speed)-motion[i])*(1-Math.exp(-18*step))
-      const walk=motion[i]*(1-dip)
+      const walk=flight?0:motion[i]*(1-dip)
       const vx=actor.moveX??0,vz=actor.moveZ??0,len=Math.hypot(vx,vz)
       const forward=len>.01?(Math.sin(yaw)*vx+Math.cos(yaw)*vz)/len:-1
       const lateral=len>.01?(Math.cos(yaw)*vx-Math.sin(yaw)*vz)/len:0
@@ -472,31 +530,51 @@ export function createFrames(count){
       const sway=wave*walk*.03+side*.066*fall
       const crouch=clamp(actor.crouch??0)
       const crouching=crouch*(1-dip)
-      const h=.852+breath*.004-(.031+.048*running+.017*bounce)*walk-.014*hit*standing-.399*dip-.199*rest-crouch*(.598-.399*dip-.199*rest)
-      const roll=preview?.012+.004*breath:(.03*wave*walk-.105*lateral*walk+.062*hit*side)*standing
+      const h=flight?flight.hip:.852+breath*.004-(.031+.048*running+.017*bounce)*walk-.014*hit*standing-.399*dip-.199*rest-crouch*(.598-.399*dip-.199*rest)
+      const roll=flight?flight.bank:pose?pose.roll:preview?.012+.004*breath:(.03*wave*walk-.105*lateral*walk+.062*hit*side)*standing
       const high=ease(.08,.92,pitch)*standing
-      const twist=preview?.034+.021*breath:(-.235+.113*wave*walk+.051*recoil-.089*hit*side-.135*high)*standing
-      const lean=preview?-.018+.007*breath:(-.076-.104*walk+pitch*.096+.121*hit-.205*(dip-rest))*standing+1.582*fall
+      const twist=flight?0:pose?pose.turn:preview?.034+.021*breath:(-.235+.113*wave*walk+.051*recoil-.089*hit*side-.135*high)*standing
+      const lean=flight?flight.lean:preview?-.018+.007*breath:(-.076-.104*walk+pitch*.096+.121*hit-.205*(dip-rest))*standing+1.582*fall
       root.makeRotationY(yaw).setPosition(actor.position)
-      center.set(sway+(preview?.011:0),h,.07*fall+.087*crouching)
-      place(waist,center,fall*.72,facing+.097*wave*walk,preview?-.019:.015*wave*walk)
-      put(hips,local.copy(waist).scale(scale.set(.161+.839*width,1,width)))
+      center.set(sway+(preview?.011:0),h+(pose?.lift??0),.07*fall+.087*crouching)
+      const spineY=center.y
+      if(animal)center.y-=.108*(1-crouching)*standing-.061*crouching*walk
+      place(waist,center,flight?lean*.82:fall*.72,facing+.097*wave*walk,preview?-.019:.015*wave*walk)
+      put(hips,local.copy(waist).scale(scale.set((.161+.839*width)*(animal?1.055:1),1,animal?1.039*width:width)))
+      if(animal&&wild.tails[species]){
+        const kick=.079*walk*wave-.861*crouching-.86*fall
+        const wag=(.077+.046*walk)*Math.sin(time*(2.46+1.17*walk)+seed*6.283)
+        local.copy(waist).multiply(turnPart.makeRotationFromEuler(angle.set(kick,wag,0)))
+        put(wild.tails[species],local.scale(scale.set(1,1-.11*crouching,width)))
+      }
+      center.y=spineY
       place(spine,center,lean,twist,roll)
-      center.set(0,.343+.026*walk,0).applyMatrix4(spine)
+      center.set(0,(animal?-.108:.343)+.026*walk,0).applyMatrix4(spine)
       place(local,center,lean,twist,roll)
-      local.scale(scale.set(width,1,width))
+      local.scale(scale.set(animal?1.061*width:width,1,animal?1.041*width:width))
       put(torso,local)
-      put(pack,local)
-      if(fx&&level>=0&&actor.alive)put(aura,local,Number(preview))
-      center.set(0,.772+.04*walk,-.008+.061*walk+(.012*pitch+.051*Math.max(0,-pitch))*standing).applyMatrix4(spine)
-      place(local,center,clamp(pitch*.81-.013+hit*.19,-.52,.58)*standing+fall*1.51,
+      if(pack)put(pack,local)
+      if(animal)put(coat.scarf,local)
+      if(fx&&level>=0&&actor.alive){
+        if(animal)local.setPosition(center.set(0,.305+.026*walk,0).applyMatrix4(spine))
+        put(aura,local,Number(preview))
+      }
+      center.set(0,(animal?.678:.772)+.04*walk,-.008+.061*walk+(.012*pitch+.051*Math.max(0,-pitch))*standing).applyMatrix4(spine)
+      if(pose)place(local,center,pose.pitch,pose.yaw,pose.tilt)
+      else place(local,center,flight?lean*.69+pitch*.13:clamp(pitch*.81-.013+hit*.19,-.52,.58)*standing+fall*1.51,
         .019*breath-.045*walk*wave+side*.22*fall,roll*.42)
-      const skull=.448+.518*width
-      local.scale(scale.set(skull,.966,skull))
-      put(head,local)
-      if(level>=0&&headId===3)put(visor,local)
-      if(level>=0&&face>=4&&headId!==2&&headId!==6&&headId!==5)put(bun,local)
-      if(actor.grounded!==false)shadow(sway,.19*fall,1.09+.23*fall,.89+1.21*fall,.35)
+      const skull=.57+.518*width
+      local.scale(animal?scale.setScalar(1.21):scale.set(skull,1.017,skull))
+      if(animal){
+        put(pets[species],local,team,headId)
+        if(headId)put(hats[headId],local.multiply(hatMounts[species]))
+      }else{
+        put(head,local)
+        if(headId===0)put(haircuts[haircutId(face)],local)
+        if(level>=0&&headId===3)put(visor,local)
+        if(level>=0&&face>=4&&headId!==2&&headId!==6&&headId!==5)put(bun,local)
+      }
+      if(!flight&&actor.grounded!==false)shadow(sway,.19*fall,1.09+.23*fall,.89+1.21*fall,.35)
 
       const type=actor.weapon??'rifle',spec=weapons[type]??weapons.rifle
       const pistol=type==='pistol'
@@ -510,20 +588,49 @@ export function createFrames(count){
         -.118+.019*recoil-.066*fall-.026*high-.044*ads-(pistol?.054*high:0)).applyMatrix4(spine)
       const gunTilt=Math.max(aim,-Math.asin(clamp((center.y-.063)/(spec.muzzle+.01))))
       place(gun,center,gunTilt,-.017*wave*walk+.49*fall+.127*service,roll-.123*walk-.362*fall-.58*service)
-      if(!preview)put(level<0&&!pistol?farGun:guns[type]??guns.rifle,gun)
-      if(actor.alive&&!preview){
+      if(!flight&&!preview)put(level<0&&!pistol?farGun:guns[type]??guns.rifle,gun)
+      if(!flight&&actor.alive&&!preview){
         center.set(0,0,-spec.muzzle-.01).applyMatrix4(gun)
         tips[i].copy(center).applyMatrix4(root)
         active[i]=1
       }
-      if(!preview&&actor.alive&&fire<.082){
+      if(!flight&&!preview&&actor.alive&&fire<.082){
         const strength=1-ease(.012,.082,fire)
         const size=(pistol?.22:type==='marksman'?.44:.316)*(.56+.44*strength)
         put(flare,local.copy(gun).setPosition(center).scale(scale.setScalar(size)),strength)
       }
+      const shoulderX=(animal?.251:.218)*width,shoulderY=animal?.363:.491
+      const hipX=animal?.036+.082*width:.029+.072*width
+      const upperLength=animal?.292:.314,lowerLength=animal?.285:.301
+      const legLength=animal?.333:.416,calfLength=animal?.327:.41
       for(let s=-1;s<=1;s+=2){
-        start.set(s*.218*width,.491+.026*high+.026*walk,preview?0:s===1?0:-.027-.042*high-.047*ads).applyMatrix4(spine)
-        if(preview){
+        if(flight){
+          const d=flight.dive,o=flight.open,swing=flight.sway*s
+          start.set(s*shoulderX,shoulderY,0).applyMatrix4(spine)
+          end.set(s*(.247+.449*d),.295+.399*d+swing*d,-.235+.186*d).applyMatrix4(spine)
+          end.lerp(grip.set(s*.317,flight.hip+.897,-.111),o)
+          jointPair(upper,lower,start,end,upperLength,lowerLength,s*.633,-.89+.23*d,.383+.32*d)
+          if(level>=0){
+            place(local,end,.19-.93*d-2.71*o,s*.17,-s*(.27+.92*d))
+            if(animal)wrist(arms[s===1?1:0],.64)
+            else put(arms[s===1?1:0],local.scale(scale.setScalar(.58+.42*width)))
+          }
+          start.set(s*hipX,animal?.029:.053,0).applyMatrix4(waist)
+          end.set(s*(.143+.149*d+.03*o),.106+d*(1.137+swing)+o*(.164-swing),s*.131*(1-d)+d*.571-o*.174)
+          jointPair(thighs,shins,start,end,legLength,calfLength,s*.216,-.92*d,-1+1.17*d,1,0,animal?-s*.827:0)
+          const size=.484+.516*width
+          put(boots,place(local,end,-1.78*d-.167*o,-s*.172,swing).scale(scale.set(size,1,size)))
+          continue
+        }
+        start.set(s*shoulderX,shoulderY+.026*high+.026*walk,preview?0:s===1?0:-.027-.042*high-.047*ads).applyMatrix4(spine)
+        if(pose){
+          const kind=animalArm(pose,s,end,handAngles,elbow)
+          end.applyMatrix4(spine)
+          jointPair(upper,lower,start,end,upperLength,lowerLength,elbow.x,elbow.y,elbow.z)
+          const glove=kind==='peace'?greeting:(kind==='flex'||kind==='paw'||kind==='heart'?fists:arms)[s===1?1:0]
+          place(local,end,handAngles.x,handAngles.y,handAngles.z)
+          wrist(glove,kind==='scout'?1.067:kind==='fold'?.734:kind==='paw'?.326:.621)
+        }else if(preview){
           end.set(s*.283*width,-.105+.004*s*breath,-.084+.015*breath+s*.018).applyMatrix4(spine)
           jointPair(upper,lower,start,end,.314,.301,s*.393,-.262,.833)
           put(gloves[s===1?1:0],place(local,end,.186+.029*breath,s*.121,-s*.082).scale(scale.setScalar(.58+.42*width)))
@@ -532,7 +639,7 @@ export function createFrames(count){
           else end.set(-.074,(pistol?-.12:-.073)-.069*grab-.136*slide,
             -spec.support+.017+(spec.support-spec.grip-(pistol?-.013:.118))*grab+.014*slide)
           end.applyMatrix4(gun)
-          jointPair(upper,lower,start,end,.314,.301,s*.88,-1+1.15*fall,.39)
+          jointPair(upper,lower,start,end,upperLength,lowerLength,s*.88,-1+1.15*fall,.39)
         }
 
         const phase=(gait[i]+(s===1?.5:0))%1
@@ -543,17 +650,17 @@ export function createFrames(count){
         const drift=stride*(phase<stance?1-2*phase/stance:2*ease(0,1,pass)-1)
         const toe=(-.405+.681*pass)*lift+.118*fall
         const across=drift*(lateral*ca-forward*sa)
-        const along=drift*(lateral*sa+forward*ca)+s*(preview?.072:.093)*(1-walk*.88)-.524*fall-(s<0?.288:.011)*crouching
-        const spread=(preview?.135:.154)+.038*Math.abs(lateral)*walk+.059*fall+.031*crouching
+        const along=drift*(lateral*sa+forward*ca)+s*(pose?pose.step:preview?.072:.093)*(1-walk*.88)-.524*fall-(s<0?.288:.011)*crouching
+        const spread=(pose?pose.spread:preview?.135:.154)+.038*Math.abs(lateral)*walk+.059*fall+.031*crouching
         const offset=s*Math.max(.126,spread+s*across)
         const u=offset*ca+along*sa,v=along*ca-offset*sa
-        const footHeight=.105+lift*(.121+.095*running)+.011*fall
-        start.set(s*(.029+.072*width),(preview?.069:.053)*(1-walk)*(1-crouching)*standing,0).applyMatrix4(waist)
+        const footHeight=(animal?.124:.105)+lift*(.121+.095*running)+.011*fall
+        start.set(s*hipX,(animal?.028:preview?.069:.053)*(1-walk)*(1-crouching)*standing,0).applyMatrix4(waist)
         end.set(u,footHeight,v)
         const out=s*(.21+.28*fall)
-        jointPair(thighs,shins,start,end,.416,.41,out*ca-standing*sa,1.18*fall,-out*sa-standing*ca,ca,sa)
+        jointPair(thighs,shins,start,end,legLength,calfLength,out*ca-standing*sa,1.18*fall+(animal?.417*crouching:0),-out*sa-standing*ca,ca,sa,animal?-s*.827:0,animal?.19:0)
         const size=.484+.516*width
-        put(boots,place(local,end,toe,facing-s*.139,0).scale(scale.set(size,1,size)))
+        put(boots,place(local,end,toe,facing-s*(pose?pose.toe:.139),0).scale(scale.set(size,1,size)))
         if(actor.grounded!==false)shadow(u,v-.045,.447,.583,.49-.36*lift)
       }
     }

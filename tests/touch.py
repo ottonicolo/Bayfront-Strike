@@ -1,275 +1,217 @@
+from picker import choose
 import argparse
-import json
-import sys
+from contextlib import nullcontext
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
-
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright
+from player import check, local_site, root
 
-
-ROOT = Path(__file__).resolve().parents[1]
-ORIGIN = 'https://bayfront.invalid/'
-LANGUAGES = ('en', 'zh-Hans', 'zh-Hant')
-SIZES = [(320, 568), (568, 320), (375, 667), (390, 844), (844, 390), (932, 430), (768, 1024), (1024, 768)]
-
-
-def require(value, message):
-    if not value:
-        raise AssertionError(message)
-
-
-def wait(page, selector):
-    page.locator(selector).wait_for(state='visible')
-
-
-def viewport(page, width, height):
-    page.set_viewport_size({'width': width, 'height': height})
-    page.wait_for_function('([x,y])=>innerWidth===x&&innerHeight===y', arg=[width, height])
-    page.wait_for_function('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))')
-
-
-def capture(page, directory, name):
-    if directory:
-        page.screenshot(path=directory / (name + '.png'))
-
-
-def layout(page):
-    return page.evaluate("""()=>{
-        const feed=document.getElementById('news')
-        const existing=Array.from(feed.childNodes)
-        const example=document.createElement('div')
-        example.textContent='NOVA   12   GARNET'
-        feed.replaceChildren(example,example.cloneNode(true),example.cloneNode(true))
-        const controls=[...document.querySelectorAll('#touch button,#stick')].filter(e=>e.offsetWidth>0)
-        const issues=[]
-        for(const el of controls){
-            const r=el.getBoundingClientRect()
-            const center=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
-            if(!el.contains(center)||r.x<0||r.y<0||r.right>innerWidth||r.bottom>innerHeight)
-                issues.push('inaccessible '+el.id)
-            for(const info of document.querySelectorAll('.vitals,.rounds,#prompt,#tips,#news')){
-                if(!info.offsetWidth)continue
-                const b=info.getBoundingClientRect()
-                const x=Math.max(b.left,Math.min(b.right,r.x+r.width/2))
-                const y=Math.max(b.top,Math.min(b.bottom,r.y+r.height/2))
-                if(Math.hypot(x-r.x-r.width/2,y-r.y-r.height/2)<Math.min(r.width,r.height)/2-4)
-                    issues.push(el.id+' covers '+(info.id||info.className))
-            }
+LANGUAGES = {
+    'en': ('PolyU Battleground', 'Play on a computer with a keyboard and mouse.', 'Copy link', 'Link copied'),
+    'zh-Hans': ('理大战场', '请在电脑上使用键鼠游玩。', '复制链接', '已复制链接'),
+    'zh-Hant': ('理大戰場', '請在電腦上使用鍵盤和滑鼠遊玩。', '複製連結', '已複製連結')
+}
+DEVICES = [
+    ('phone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',
+     [(320, 568), (568, 320), (390, 844), (844, 390)]),
+    ('android', 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36',
+     [(360, 640), (640, 360), (430, 932), (932, 430)]),
+    ('tablet', 'Mozilla/5.0 (Linux; Android 14; SM-X810) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+     [(800, 1280), (1280, 800)]),
+    ('ipad', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15',
+     [(768, 1024), (1024, 768), (1024, 1366), (1366, 1024)])
+]
+ASSETS = {'lobby.js', 'style.css', 'display.woff2', 'badge.woff2', 'label.woff2', 'cjk.woff2',
+          'icon.svg', 'panda.webp', 'wordmark.svg', 'wordmark-zh.svg'}
+SETUP = """(()=>{
+    window.audit={calls:[],copied:'',deny:false}
+    const old=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(type,...args){
+        window.audit.calls.push(type)
+        return old.call(this,type,...args)
+    }
+    for(const key of ['WebSocket','RTCPeerConnection']){
+        if(window[key])window[key]=new Proxy(window[key],{construct(){
+            window.audit.calls.push(key)
+            throw new Error('No game connection expected')
+        }})
+    }
+    Object.defineProperty(navigator,'clipboard',{value:{async writeText(value){
+        if(window.audit.deny)throw new Error('No clipboard')
+        window.audit.copied=value
+    }}})
+})()"""
+LAYOUT = """async()=>{
+    await document.fonts.ready
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+    const issues=[]
+    for(const selector of ['.solo img','.lang','h1','.titleArt','#promo p','#promoCopy','#promoLink']){
+        const el=document.querySelector(selector)
+        if(el.hidden)continue
+        const r=el.getBoundingClientRect()
+        if(!r.width||!r.height||r.x< -1||r.y< -1||r.right>innerWidth+1||r.bottom>innerHeight+1)
+            issues.push([selector,Math.round(r.x),Math.round(r.y),Math.round(r.right),Math.round(r.bottom)])
+        if(el.matches('.lang,button,input')){
+            const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+            if(!el.contains(hit)||r.height<43)issues.push([selector,'tap'])
         }
-        for(const id of ['tips','prompt','task']){
-            const el=document.getElementById(id),r=el.getBoundingClientRect()
-            if(el.offsetWidth&&(r.left< -1||r.right>innerWidth+1||r.top< -1||r.bottom>innerHeight+1))
-                issues.push(id+' outside screen')
-        }
-        feed.replaceChildren(...existing)
-        return issues
-    }""")
+    }
+    if(document.querySelector('.lang').getBoundingClientRect().bottom>document.querySelector('h1').getBoundingClientRect().top)
+        issues.push(['header','title'])
+    const title=document.getElementById('wordmark')
+    if(title.textContent!=='PolyU Battleground'||[...title.querySelectorAll('b')].map(e=>e.textContent).join('')!=='PUBg')
+        issues.push(['brand'])
+    if(getComputedStyle(title).getPropertyValue('--load-progress').trim()!=='100%')issues.push(['brand progress'])
+    if(document.querySelectorAll('#wordmark').length!==1||getComputedStyle(title).color!=='rgb(255, 105, 66)'||
+        [...title.querySelectorAll('b')].some(e=>getComputedStyle(e).color!=='rgb(160, 35, 55)'))
+        issues.push(['brand colors'])
+    const lang=document.documentElement.lang,cn=getComputedStyle(document.querySelector('.hanTitle'))
+    if(!getComputedStyle(title).backgroundImage.includes('/wordmark.svg')||(lang==='en'?cn.display!=='none':
+        !cn.backgroundImage.includes('/wordmark-zh.svg')||parseFloat(cn.backgroundPositionY)!==(lang==='zh-Hant'?100:0)))
+        issues.push(['brand image',lang])
+    const rows=[...document.querySelectorAll('.titleArt>span')].filter(el=>el.getClientRects().length)
+    if(rows.length!==(lang==='en'?1:2)||rows.some(el=>getComputedStyle(el).clipPath!=='none'))
+        issues.push(['unfinished brand',lang])
+    if(lang!=='en'){
+        const banner=document.querySelector('.hanTitle').getBoundingClientRect(),subtitle=title.getBoundingClientRect()
+        if(banner.bottom>subtitle.top+1||subtitle.width<banner.width*.4)
+            issues.push(['stacked title',lang,Math.round(banner.width),Math.round(subtitle.width)])
+    }
+    const portraits=document.getElementById('portraits')
+    if(document.body.dataset.cover||portraits?.getClientRects().length||document.querySelector('.titleArt.proof'))
+        issues.push(['desktop cover on promo'])
+    if(!getComputedStyle(document.getElementById('front')).backgroundImage.includes('/covers/panda.webp'))issues.push(['poster'])
+    if(document.querySelector('canvas,#client,#play,#store,#online,#overlay,#hud,#touch,#board,#avatar,#avatarChoice,#species,#speciesChoice,#continue,#progress'))
+        issues.push(['game controls'])
+    return issues
+}"""
 
+def check_url(raw,lang):
+    url=urlsplit(raw)
+    params=parse_qs(url.query)
+    check(url.scheme in ('https','http') and url.fragment=='room=ABCD23YZ', 'Lost room invitation '+raw)
+    check(params.get('lang',['en'])==[lang] and params.get('mode')==['coop'] and 'private' not in params, raw)
+    check(params.get('animal')==['red-panda'] and params.get('outfit')==['014'], 'Lost character selection '+raw)
 
-class Fingers:
-    def __init__(self, page):
-        self.page = page
-        self.session = page.context.new_cdp_session(page)
-        self.points = []
+def exercise(browser,url,name,agent,sizes,args):
+    width,height=sizes[0]
+    page=browser.new_page(viewport={'width':width,'height':height}, user_agent=agent, is_mobile=True,
+                          has_touch=True,service_workers='block')
+    errors,requests,issues=[],[],[]
+    page.set_default_timeout(20000)
+    page.on('pageerror',lambda e: errors.append(str(e)[:200]))
+    page.on('response',lambda r: errors.append((r.status,r.url)) if r.status>=400 else None)
+    def restrict(route):
+        request=route.request
+        ref=urlsplit(request.url)
+        source=urlsplit(url)
+        asset=ref.path.rsplit('/',1)[-1]
+        if request.resource_type=='document' and ref.netloc==source.netloc:
+            return route.continue_()
+        if ref.scheme=='data':
+            return route.continue_()
+        if ref.netloc!=source.netloc or asset not in ASSETS or asset=='panda.webp' and not ref.path.endswith('/covers/panda.webp'):
+            errors.append('Unexpected request '+request.url)
+            return route.abort()
+        requests.append(asset)
+        route.continue_()
+    page.route('**/*',restrict)
+    page.add_init_script(SETUP)
+    if name=='ipad':
+        page.add_init_script("""Object.defineProperties(navigator,{
+          platform:{value:'MacIntel'},maxTouchPoints:{value:5},userAgentData:{value:undefined}
+        })""")
+    try:
+        page.goto(url+'?mode=coop&arena=highrise&animal=red-panda&outfit=014&private=ignore#room=ABCD23YZ', wait_until='load')
+        page.locator('body[data-state=promo] #promoCopy').wait_for()
+        check(page.title()==LANGUAGES['en'][0], 'English default')
+        for lang in args.lang:
+            title,description,button,copied=LANGUAGES[lang]
+            choose(page,'#language',lang)
+            check(page.locator('html').get_attribute('lang')==lang and page.title()==title,'Language '+lang)
+            check(page.locator('#promo p').text_content()==description and page.locator('#promoAction').text_content()==button, lang)
+            for width,height in sizes:
+                page.set_viewport_size({'width':width,'height':height})
+                page.wait_for_function('s=>innerWidth===s[0]&&innerHeight===s[1]',arg=[width,height])
+                faults=page.evaluate(LAYOUT)
+                if faults:issues.append([lang,width,height,faults])
+                if args.screens and (width,height) in [(320,568),(568,320),(390,844),(768,1024),(1024,768)]:
+                    page.screenshot(path=args.screens/f'promo-{name}-{width}x{height}-{lang}.png')
+            page.locator('#promoCopy').tap()
+            page.wait_for_function("s=>document.getElementById('promoAction').textContent===s",arg=copied)
+            check_url(page.evaluate('window.audit.copied'),lang)
+        page.evaluate('window.audit.deny=true')
+        page.locator('#promoCopy').tap()
+        page.locator('#promoLink').wait_for()
+        check_url(page.locator('#promoLink').input_value(),args.lang[-1])
+        check(not page.evaluate(LAYOUT),'Manual copy layout')
+        check(not page.evaluate('window.audit.calls'),'Unexpected graphics or networking')
+        check(requests.count('lobby.js')==1 and {'panda.webp','style.css','wordmark.svg'}<=set(requests),str(requests))
+        if any(lang.startswith('zh') for lang in args.lang):
+            check('wordmark-zh.svg' in requests,str(requests))
+        check(page.locator('body').get_attribute('data-entry')=='promo' and
+              page.locator('body').get_attribute('data-loaded')=='true','Promo failed to finish')
+        check(not errors,str(errors))
+        if args.strict:check(not issues,str(issues))
+        size=page.evaluate("performance.getEntriesByType('resource').reduce((n,e)=>n+e.encodedBodySize,0)")
+        print('PASS ',name,len(sizes)*len(args.lang),'layouts,',len(requests),'resources,',size,'bytes',issues,flush=True)
+    except BaseException:
+        if args.screens:page.screenshot(path=args.screens/f'failure-{name}.png')
+        print('Resources',requests,errors,flush=True)
+        raise
+    finally:
+        page.close()
 
-    def point(self, selector):
-        r = self.page.locator(selector).bounding_box()
-        require(r, 'Missing ' + selector)
-        return (r['x'] + r['width']/2, r['y'] + r['height']/2)
-
-    def send(self, event):
-        self.session.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints': self.points})
-
-    def place(self, *targets):
-        for target in targets:
-            x, y = self.point(target) if isinstance(target, str) else target
-            self.points.append({'x': x, 'y': y, 'id': len(self.points)+1})
-            self.send('touchStart')
-
-    def slide(self, deltas):
-        for index, (x, y) in deltas.items():
-            point = self.points[index]
-            point['x'] += x
-            point['y'] += y
-        self.send('touchMove')
-
-    def release(self, cancel=False):
-        self.points.clear()
-        self.send('touchCancel' if cancel else 'touchEnd')
-
-
-def exercise(page, out, lang):
-    fingers = Fingers(page)
-    tap = lambda selector: page.locator(selector).tap()
-    ammo = lambda: int(page.locator('#ammo').inner_text())
-    gun = lambda: page.locator('#gun').inner_text()
-    viewport(page, 320, 568)
-    page.locator('#language').select_option(lang)
-    require(page.evaluate('document.documentElement.lang') == lang, 'Language switch failed')
-    tap('[data-mode=relay]')
-    capture(page, out, lang + '-menu')
-    tap('#play')
-    wait(page, '#jumpTouch')
-    wait(page, '#buyTouch')
-    tap('#buyTouch')
-    wait(page, '#shop')
-    capture(page, out, lang + '-shop')
-    tap('#equip')
-    wait(page, '#jumpTouch')
-    warnings = {}
-    for width, height in SIZES:
-        viewport(page, width, height)
-        key = f'{width}x{height}'
-        issues = layout(page)
-        if issues:
-            warnings[key] = issues
-        capture(page, out, f'{lang}-{key}')
-    viewport(page, 568, 320)
-    fingers.place('#showScore')
-    wait(page, '#board .lineup')
-    capture(page, out, lang + '-lineup')
-    fingers.release()
-    page.locator('#board').wait_for(state='hidden')
-    if page.locator('#buyTouch').is_visible():
-        tap('#jumpTouch')
-    page.wait_for_function("()=>document.querySelector('#buyTouch').hidden")
-    beacon = page.locator('.beacon').first
-    before = beacon.evaluate('e=>e.style.transform')
-    fingers.place((300, 152))
-    fingers.slide({0: (54, -12)})
-    fingers.release()
-    page.wait_for_function("s=>document.querySelector('.beacon').style.transform!==s", arg=before)
-    tap('#pauseTouch')
-    wait(page, '#resume')
-    capture(page, out, lang + '-paused')
-    tap('#leave')
-    wait(page, '#play')
-    tap('[data-mode=range]')
-    tap('#play')
-    wait(page, '#jumpTouch')
-    tap('#viewTouch')
-    page.wait_for_function("document.querySelector('#world').dataset.view==='third'")
-    tap('#viewTouch')
-    page.wait_for_function("document.querySelector('#world').dataset.view==='first'")
-    tap('#map')
-    wait(page, '#atlas')
-    tap('#atlas')
-    page.wait_for_function("!document.querySelector('#atlasClear').disabled")
-    tap('#atlasPlus')
-    capture(page, out, lang + '-atlas')
-    tap('#atlasClose')
-    wait(page, '#jumpTouch')
-    viewport(page, 320, 568)
-    wait(page, '#ammo')
-    initial = ammo()
-    primary = gun()
-    require(initial > 0 and primary, 'No initial weapon')
-    page.locator('#reticle').evaluate("""e=>{
-        const spread=()=>parseFloat(e.style.getPropertyValue('--spread'))
-        const before=spread()
-        window.jumpRegistered=false
-        const watch=new MutationObserver(()=>{
-            if(spread()>before+4){
-                window.jumpRegistered=true
-                watch.disconnect()
-            }
-        })
-        watch.observe(e,{attributes:true,attributeFilter:['style']})
-    }""")
-    tap('#jumpTouch')
-    page.wait_for_function('()=>window.jumpRegistered', polling=75)
-    tap('#aimTouch')
-    wait(page, '#aimTouch.on')
-    page.wait_for_function("()=>document.querySelector('#reticle').hidden")
-    fingers.place('#stick', (165, 213), '#fireTouch')
-    fingers.slide({0: (0, -32), 1: (45, -7)})
-    page.wait_for_function("n=>parseInt(document.querySelector('#ammo').textContent)<n", arg=initial)
-    require(page.locator('#stick i').evaluate("e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).m42< -10"),
-            'Movement input missing')
-    capture(page, out, lang + '-multi')
-    fingers.release()
-    page.wait_for_function("()=>!document.querySelector('#fireTouch').classList.contains('on')&&"
-                           "!document.querySelector('#stick i').style.transform")
-    tap('#aimTouch')
-    page.wait_for_function("()=>!document.querySelector('#reticle').hidden")
-    tap('#reloadTouch')
-    wait(page, '#meter')
-    page.wait_for_function("n=>parseInt(document.querySelector('#ammo').textContent)===n", arg=initial)
-    tap('#swapTouch')
-    page.wait_for_function("g=>document.querySelector('#gun').innerText!==g", arg=primary)
-    tap('#swapTouch')
-    page.wait_for_function("g=>document.querySelector('#gun').innerText===g", arg=primary)
-    fingers.place('#showScore')
-    wait(page, '#board')
-    capture(page, out, lang + '-score')
-    fingers.release()
-    page.locator('#board').wait_for(state='hidden')
-    fingers.place('#stick', '#fireTouch')
-    fingers.slide({0: (-22, -12)})
-    fingers.release(cancel=True)
-    page.wait_for_function("()=>!document.querySelector('#touch button.on')&&!document.querySelector('#stick i').style.transform")
-    tap('#pauseTouch')
-    wait(page, '#resume')
-    viewport(page, 844, 390)
-    tap('#resume')
-    wait(page, '#fireTouch')
-    tap('#pauseTouch')
-    wait(page, '#leave')
-    tap('#leave')
-    wait(page, '#play')
-    print(lang, 'PASS', json.dumps(warnings), flush=True)
-    return warnings
-
+def hybrid(browser,url):
+    agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64; Touch) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36'
+    page=browser.new_page(user_agent=agent,has_touch=True,is_mobile=False,service_workers='block')
+    page.add_init_script("""(()=>{
+        const media=window.matchMedia.bind(window)
+        window.matchMedia=q=>['(any-pointer: fine)','(any-hover: hover)','(pointer: coarse)'].includes(q)?{matches:true}:media(q)
+    })()""")
+    scripts=[]
+    page.route('**/app.js*',lambda r:scripts.append(r))
+    try:
+        page.goto(url,wait_until='domcontentloaded')
+        page.locator('body[data-entry=desktop] #modes').wait_for()
+        check(page.locator('#promo').is_hidden() and len(scripts)==1,'Touch-enabled PC lost desktop mode')
+        check(page.locator('#play').is_disabled() and page.locator('#continue').is_disabled() and
+              page.locator('#avatarChoice').is_hidden() and page.locator('#speciesChoice').is_hidden(),
+              'Hybrid entered the match before initialisation')
+        check(page.locator('#portraits').is_visible() and
+              page.locator('#portraits').evaluate("""e=>{
+                  const layer=e.children[+e.dataset.layer],id=Number(layer.dataset.species)
+                  return Number.isInteger(id)&&id>=0&&id<12&&
+                    getComputedStyle(layer).backgroundImage.includes('/covers/'+document.body.dataset.cover+'.webp')
+              }"""),
+              'Missing desktop portraits on touch-enabled computer')
+        choose(page,'#language','zh-Hant')
+        check(page.locator('#avatar option').all_text_contents()==['小動物','男','女'] and
+              page.locator('#species option').count()==12 and page.locator('#species option').last.text_content()=='樹熊',
+              'Untranslated desktop character choice')
+        print('PASS  Desktop with touch and keyboard/mouse, locked launch and character labels',flush=True)
+    finally:
+        page.close()
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--site', type=Path, default=ROOT / 'site')
-    parser.add_argument('--screens', type=Path)
-    parser.add_argument('--strict', action='store_true')
-    parser.add_argument('--lang', nargs='+', choices=LANGUAGES, default=LANGUAGES)
-    args = parser.parse_args()
-    site = args.site.resolve()
-    if args.screens:
-        args.screens.mkdir(parents=True, exist_ok=True)
-    issues, errors = {}, []
-
-    def serve(route):
-        url = route.request.url
-        path = (site / unquote(urlsplit(url).path).lstrip('/')).resolve()
-        if not url.startswith(ORIGIN) or not path.is_relative_to(site) or not path.is_file():
-            errors.append('Unexpected request ' + path.name)
-            route.abort()
-        else:
-            route.fulfill(path=path)
-
-    with sync_playwright() as playwright:
-        flags = ['--mute-audio']
-        if sys.platform == 'darwin':
-            flags.append('--use-angle=metal')
-        browser = playwright.chromium.launch(channel='chrome', headless=True, args=flags)
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--site',type=Path,default=root/'site')
+    parser.add_argument('--browser',default='chrome',choices=['chrome','chromium','msedge','webkit'])
+    parser.add_argument('--url')
+    parser.add_argument('--screens',type=Path)
+    parser.add_argument('--strict',action='store_true')
+    parser.add_argument('--lang',nargs='+',choices=list(LANGUAGES),default=list(LANGUAGES))
+    args=parser.parse_args()
+    if args.screens:args.screens.mkdir(parents=True,exist_ok=True)
+    target=nullcontext(args.url) if args.url else local_site(None,args.site.resolve())
+    with target as url,sync_playwright() as driver:
+        browser=driver.webkit.launch() if args.browser=='webkit' else driver.chromium.launch(
+            channel=None if args.browser=='chromium' else args.browser,args=['--mute-audio','--disable-background-networking'])
         try:
-            page = browser.new_page(viewport={'width': 320, 'height': 568}, has_touch=True,
-                                    is_mobile=True, service_workers='block')
-            page.on('console', lambda m: errors.append(m.text[:200]) if m.type == 'error' else None)
-            page.on('pageerror', lambda e: errors.append(str(e)[:200]))
-            page.route('**/*', serve)
-            page.goto(ORIGIN + 'index.html')
-            wait(page, 'body[data-loaded=true]')
-            page.set_default_timeout(60000)
-            for lang in args.lang:
-                result = exercise(page, args.screens, lang)
-                if result:
-                    issues[lang] = result
-            require(not errors, str(errors))
-            if args.strict:
-                require(not issues, str(issues))
-        except BaseException:
-            capture(page, args.screens, 'failure')
-            print(errors, flush=True)
-            raise
+            for device in DEVICES:exercise(browser,url,*device,args)
+            hybrid(browser,url)
         finally:
             browser.close()
 
-
-if __name__ == '__main__':
+if __name__=='__main__':
     main()

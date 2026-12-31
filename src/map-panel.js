@@ -1,27 +1,29 @@
 import {t} from './language.js'
+import {legendText} from './polyu-atlas.js'
 import {clamp} from './arena.js'
-import {MapView,drawChart,sector,course} from './cartography.js'
+import {MapView,drawChart,areaName,pinName,airborne,course} from './cartography.js'
 
 const $=id=>document.getElementById(id)
 const glyph=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
 const key=(id,caption,content)=>'<button type="button" id="atlas'+id+'" aria-label="'+t(caption)+'" title="'+t(caption)+'">'+content+'</button>'
 const legend=(kind,label)=>'<div><i class="legend-'+kind+'"></i>'+t(label)+'</div>'
+const territory=(kind,word=kind)=>'<div><i class="legend-'+kind+'"></i>'+legendText(word)+'</div>'
 const digits=n=>String(n).padStart(3,'0')+'°'
 function panel(game,touch){
-  const solo=game.mode==='royale',range=game.mode==='range'
-  const here=sector(game.arena,game.view.position)
-  const status=solo?here:here.slice(0,2)+' · '+t(game.mode)
-  const badge=solo?game.alive+' '+t('remaining'):t('overview')
-  const allies=!range&&!solo?legend('ally','mapAlly'):''
-  const mission=solo?legend('loot','pickups')+legend('safe','inRing')+legend('next','nextRing'):
-    game.mode==='relay'?legend('site','mapSite'):''
-  const terrain=solo?'':legend('low','lowCover')+legend('high','tallCover')+
-    (game.arena.id==='switchyard'?legend('cargo','mapCargo'):game.arena.ridges.length?legend('ramp','mapRamp'):'')
+  const royale=game.mode==='royale'
+  const team=game.options.mode==='squad'||game.options.mode==='coop'
+  const status=areaName(game)
+  const badge=royale?game.alive+' '+t('remaining'):t(game.options.mode)
+  const allies=team?legend('ally','mapAlly')+(game.online?territory('ping'):''):''
+  const mission=royale?legend('loot','pickups')+legend('safe','inRing')+legend('next','nextRing'):legend('site','mapSite')
+  const kind=airborne(game)?'deck':'access'
+  const terrain=territory('walkway')+territory('roof')+'<div id="atlasSurface"><i class="legend-'+kind+'"></i>'+legendText(kind)+'</div>'
+
   return '<div class="atlas-view"><canvas id="atlas" aria-label="'+t('overview')+'"></canvas></div>'+
     '<aside class="atlas-info">'+
-      '<div class="atlas-heading"><div><small>'+badge+'</small><h2>'+t(game.arena.id)+'</h2></div>'+key('Close','close',glyph('closeX'))+'</div>'+
-      '<div class="atlas-location">'+glyph('target')+'<span>'+status+'</span></div>'+
-      '<div class="atlas-legend">'+legend('hero','you')+allies+legend('foe',range?'mapTarget':'ping')+mission+terrain+'</div>'+
+      '<div class="atlas-heading"><div><small id="atlasBadge">'+badge+'</small><h2>'+t(game.arena.id)+'</h2></div>'+key('Close','close',glyph('closeX'))+'</div>'+
+      '<div class="atlas-location">'+glyph('target')+'<span id="atlasHere">'+status+'</span></div>'+
+      '<div class="atlas-legend">'+legend('hero','you')+allies+legend('foe','ping')+mission+terrain+'</div>'+
       '<div class="atlas-way">'+glyph('marker')+'<div aria-live="polite"><b id="atlasPin"></b><span id="atlasDetails"></span></div>'+
          key('Clear','mapClear',glyph('closeX')+'<span>'+t('mapClear')+'</span>')+'</div>'+
       '<div class="atlas-tools">'+key('Minus','mapZoomOut','−')+'<output id="atlasZoom"></output>'+key('Plus','mapZoomIn','+')+
@@ -98,7 +100,7 @@ export function gestures(canvas,view,pin,commit,paint,signal){
   canvas.addEventListener('wheel',wheel,{passive:false,signal})
 }
 
-export function tactical(game,input,base,pin,commit,close,detail){
+export function tactical(game,input,base,pin,commit,close,detail,reopen=close){
   const holder=$('tactical')
   const {arena}=game
   holder.removeAttribute('title')
@@ -107,19 +109,31 @@ export function tactical(game,input,base,pin,commit,close,detail){
   const canvas=$('atlas'),ctx=canvas.getContext('2d')
   const view=new MapView(arena,1,1)
   const controller=new AbortController(),signal=controller.signal
-  let pending=0
+  let pending=0,refresh=0,aloft=airborne(game)
+  const update=(id,words)=>{if($(id).textContent!==words)$(id).textContent=words}
   function paint(){
     if(signal.aborted)return
+    if(game.arena!==arena)return reopen()
     const point=pin()
+    view.airborne=airborne(game)
+    if(aloft!==view.airborne){
+      aloft=view.airborne
+      const kind=aloft?'deck':'access'
+      $('atlasSurface').innerHTML='<i class="legend-'+kind+'"></i>'+legendText(kind)
+    }
     drawChart(ctx,base,game,view,point,false,detail)
-    $('atlasZoom').textContent=Number(view.zoom.toFixed(1))+'×'
+    update('atlasZoom',Number(view.zoom.toFixed(1))+'×')
+    if(game.online){
+      update('atlasHere',areaName(game))
+      if(game.mode==='royale')update('atlasBadge',game.alive+' '+t('remaining'))
+    }
     $('atlasMinus').disabled=view.zoom<=1
     $('atlasPlus').disabled=view.zoom>=view.limit
     $('atlasClear').disabled=!point
     holder.classList.toggle('marked',!!point)
     const stat=point?course(game.view.position,point):null
-    $('atlasPin').textContent=point?stat.metres+' m  ·  '+digits(stat.heading):t('mapPin')
-    $('atlasDetails').textContent=point?sector(arena,point):t('mapMark')
+    update('atlasPin',point?stat.metres+' m  ·  '+digits(stat.heading):t('mapPin'))
+    update('atlasDetails',point?pinName(game,point):t('mapMark'))
   }
   function redraw(){
     if(!pending)pending=requestAnimationFrame(()=>{pending=0;paint()})
@@ -151,10 +165,12 @@ export function tactical(game,input,base,pin,commit,close,detail){
     }
   },{signal})
   resize()
+  if(game.online)refresh=setInterval(()=>{if(!document.hidden)redraw()},125)
   if(!input.touch)$('atlasClose').focus({preventScroll:true})
   return {paint,dispose(){
     controller.abort()
     observer?.disconnect()
+    if(refresh)clearInterval(refresh)
     if(pending)cancelAnimationFrame(pending)
     canvas.width=canvas.height=0
     holder.replaceChildren()

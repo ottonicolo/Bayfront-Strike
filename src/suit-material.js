@@ -1,14 +1,21 @@
 import * as T from 'three'
 import {maps} from './maps.js'
 import {dyeColors,fxColors} from './suit-colors.js'
+import {garmentPalette,garmentMotion,garmentTint,garmentSurface,garmentNormal,garmentSheen} from './garment.js'
 
 const colors=hexes=>hexes.map(hex=>new T.Color(hex))
 const dyes=colors(dyeColors),effects=colors(fxColors)
-const skinTones=colors([0xc99070,0x875844,0xb98163,0xd9a188,0xe2a184,0x8f5a46,0xc48967,0xe8af95])
-const hairTones=colors([0x241e1c,0x211c1d,0x292020,0x654837,0x2c201c,0x27191a,0x382723,0x58341f])
+const skinTones=colors([0xe99660,0x85412d,0xc97746,0xf3a276,0xf39d6a,0x934a33,0xd17645,0xf8ac7f])
+const hairTones=colors([0x251e26,0x251922,0x302429,0x8c4828,0x302039,0x291c28,0x382126,0x884329])
+const leadTones=colors([0xff892d,0x40395d,0x45405d,0x4bcfd2,0x873f82,0xeee5f2])
+const scarves=[leadTones[0],...colors([0xe84639,0x32c691,0x4678d4]),leadTones[3],...colors([0xf0a737,0xd65e88,0x7761d6])]
+const leadCuts=[
+  [0,.021,1,1],[.047,.008,1.049,.851],[.021,.058,.978,.941],[-.034,.069,.951,.783],
+  [0,.13,.921,1],[.036,.094,.964,.813],[-.019,.139,.904,.937],[.022,.109,.946,.88]
+].map(v=>new T.Vector4(...v))
 const landmarks=[
-  [224,199,1.675,1.789],[667,197,1.915,1.789],[1111,200,1.769,1.764],[1554,200,1.708,1.752],
-  [224,644,1.661,1.804],[667,646,1.874,1.786],[1110,644,1.865,1.755],[1555,645,1.794,1.76]
+  [227,236,1.813,1.507],[667,236,1.898,1.51],[1113,236,1.799,1.499],[1559,236,1.804,1.503],
+  [226,696,1.922,1.405],[669,696,1.94,1.397],[1114,696,1.929,1.397],[1557,696,1.922,1.408]
 ].map(points=>new T.Vector4(...points))
 
 const radiance=`
@@ -24,7 +31,6 @@ vec3 spectrum(float kind,float phase){
   return max(vec3(.025),base);
 }
 `
-
 const common=`
 varying vec4 finish, panel, thread;
 varying vec2 effect;
@@ -33,6 +39,10 @@ varying vec3 localMm, squad, idPortrait;
 
 export function suitMaterial(){
   const material=new T.MeshStandardMaterial({vertexColors:true})
+  const palette=garmentPalette(),studio={value:0},head={value:new T.Vector3(0,1.53,0)}
+  const sleeves={value:Array.from({length:4},()=>new T.Vector3())}
+  Object.assign(material.userData,{studioLight:studio,studioHead:head,studioSleeves:sleeves})
+  material.addEventListener('dispose',()=>palette.dispose())
   const clock={value:0},portraits={value:null},fabric={value:null},available={value:false}
   function advance(time){
     clock.value=time
@@ -40,23 +50,42 @@ export function suitMaterial(){
     available.value=!!(portraits.value&&fabric.value)
   }
   advance(0)
-  material.customProgramCacheKey=()=> 'equipped-operators'
+  material.customProgramCacheKey=()=>studio.value?'equipped-operators-studio':'equipped-operators'
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{suitTime:clock,facesMap:portraits,clothMap:fabric,outfitMapsReady:available,
-      fxTones:{value:effects},dyeTones:{value:dyes},complexion:{value:skinTones},
-      hairTones:{value:hairTones},landmarks:{value:landmarks}})
+      fxTones:{value:effects},dyeTones:{value:dyes},leadTones:{value:leadTones},complexion:{value:skinTones},
+      hairTones:{value:hairTones},landmarks:{value:landmarks},garmentTones:{value:palette},
+      scarfTones:{value:scarves},leadCuts:{value:leadCuts},
+      studioHead:head,studioSleeves:sleeves})
     shader.vertexShader=common+`
       attribute vec4 coating, margins, pulse, textile, outfit;
       attribute vec3 travel;
+      uniform float suitTime;
       uniform vec3 dyeTones[16];
+      uniform vec3 leadTones[6];
+      uniform vec3 scarfTones[8];
+      uniform vec4 leadCuts[8];
+      uniform highp sampler2D garmentTones;
+      const float studioLight=${studio.value?'1.':'0.'};
+      uniform vec3 studioHead;
+      uniform vec3 studioSleeves[4];
       uniform vec3 complexion[8], hairTones[8];
       uniform vec4 landmarks[8];
-      `+shader.vertexShader.replace('#include <begin_vertex>',`
+      `+shader.vertexShader.replace('#include <beginnormal_vertex>',`
+      #include <beginnormal_vertex>
+      ${garmentMotion}
+      if(role>6.5&&role<7.5&&textile.w>0.){
+        vec3 softAxis=normalize(vec3(position.x*.94,position.y*.59,position.z-.006));
+        float nose=1.-smoothstep(.012,.029,length(vec2(position.x,(position.y+.041)*.71)));
+        objectNormal=normalize(mix(objectNormal,softAxis,(.815-.247*nose)*textile.w));
+      }`)
+      .replace('#include <begin_vertex>',`
       #include <begin_vertex>
+      transformed+=garmentOffset;
       if(textile.z>6.5&&textile.z<7.5){
         float jaw=1.-smoothstep(-.124,-.021,position.y);
         float female=step(3.5,outfit.z);
-        transformed.x*=1.+jaw*(.046-.147*female);
+        transformed.x*=1.+jaw*(.026-.105*female+.84*leadCuts[identity].x);
         transformed.y+=.004*female*jaw;
         transformed.z+=.005*female*max(0.,-position.z*10.-.72);
       }
@@ -68,7 +97,7 @@ export function suitMaterial(){
       squad=mix(vec3(.076,.82,.633),vec3(1.,.177,.056),pulse.x);
       vColor.rgb*=mix(vec3(1.),squad,coating.x);
       vec3 chosen=dyeTones[int(outfit.x+.5)];
-      int identity=int(outfit.z+.5);
+      int identity=min(7,int(outfit.z+.5));
       float role=textile.z;
       float occlusion=vColor.r;
       if(role>.5&&role<1.5)vColor.rgb*=chosen;
@@ -77,15 +106,30 @@ export function suitMaterial(){
       else if(role>3.5&&role<4.5)vColor.rgb*=vec3(.67,.683,.711)+.183*chosen;
       else if(role>5.5&&role<7.5)vColor.rgb*=complexion[identity]*.837;
       else if(role>7.5&&role<8.5)vColor.rgb*=hairTones[identity];
-      else if(role>12.5){
+      else if(role>12.5&&role<13.5){
         float tapered=1.-smoothstep(-.089,-.043,position.y-.014*abs(position.x)*10.);
         vColor.rgb*=mix(hairTones[identity],complexion[identity]*.438,tapered);
       }
-      else if(role>11.5)vColor.rgb*=vec3(.026,.033,.042)+.716*chosen;
-      vec4 mark=landmarks[identity];
-      float headX=textile.x/94.;
-      vec2 facePx=mark.xy-vec2(textile.x*mark.z*(1.-.185*headX*headX),textile.y*mark.w);
-      idPortrait=vec3(facePx.x/1774.,1.-facePx.y/887.,occlusion);
+      else if(role>11.5&&role<12.5)vColor.rgb*=vec3(.026,.033,.042)+.716*chosen;
+      idPortrait=vec3(0.);
+      if(role>6.5&&role<7.5){
+        vec4 mark=landmarks[identity];
+        float taper=smoothstep(45.,119.,-textile.y);
+        float width=1.-(.17+.269*step(3.5,outfit.z))*taper;
+        vec2 feature=textile.xy;
+        if(identity<4){
+          float brow=smoothstep(.011,.024,position.y)*(1.-smoothstep(.035,.047,position.y));
+          feature.x+=sign(position.x)*(identity==2?3.84:4.65)*brow*smoothstep(.046,.076,abs(position.x));
+          if(identity==2)feature.x-=sign(position.x)*8.7*smoothstep(.037,.061,position.y)*smoothstep(39.,61.,abs(textile.x));
+        }else{
+          float socket=smoothstep(.002,.018,abs(position.x))*(1.-smoothstep(.017,.036,abs(position.y)));
+          feature.y*=1.+.164*socket;
+        }
+        vec2 facePx=mark.xy-feature*vec2(mark.z*width,mark.w);
+        idPortrait=vec3(facePx.x/1774.,1.-facePx.y/887.,occlusion);
+      }else if(role>7.5&&role<8.5)idPortrait=vec3(textile.xy,occlusion);
+      else if(role>13.5&&role<14.5&&textile.w<.5)idPortrait=vec3(textile.xy,step(3.5,outfit.z));
+      ${garmentTint}
       thread=vec4(role,textile.w,outfit.y,outfit.w);
       finish=coating;
       panel=margins;
@@ -93,6 +137,7 @@ export function suitMaterial(){
       effect=pulse.yz;`)
     shader.fragmentShader=common+radiance+`
       uniform sampler2D clothMap,facesMap;
+      const float studioLight=${studio.value?'1.':'0.'};
       uniform bool outfitMapsReady;
       float suitNoise(vec3 p){
         p=fract(p*vec3(.1069,.1137,.0933));
@@ -101,6 +146,10 @@ export function suitMaterial(){
       }
       `+shader.fragmentShader.replace('#include <tonemapping_fragment>',`
         #include <tonemapping_fragment>
+        if(painted>0.){
+          float fidelity=mix(.075+.31*studioLight,.61+.335*studioLight,eyePaint);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,portraitPaint,painted*fidelity*(1.-rim)*(1.-.43*effect.x));
+        }
         float value=max(max(gl_FragColor.r,gl_FragColor.g),gl_FragColor.b);
         vec3 pigment=vColor.rgb/max(.001,max(vColor.r,max(vColor.g,vColor.b)));
         float chroma=finish.x*mix(.68,.48,step(.5,finish.y))*(1.-.16*effect.x);
@@ -114,16 +163,19 @@ export function suitMaterial(){
         float gap=min(min(panel.x,panel.y),min(panel.z,panel.w));
         float pixel=max(.06,length(fwidth(localMm))*.58);
         float fine=1.-smoothstep(.5,3.7,pixel);
-        float grain=(suitNoise(floor(localMm*1.12))-.5)*fine;
+        float grain=(suitNoise(floor(localMm*1.12))-.5)*fine*.58;
         float edge=(1.-smoothstep(.0,.82+pixel,gap))*min(1.,1.1/pixel);
         float wear=(.009+finish.z*.072)*edge;
         diffuseColor.rgb=diffuseColor.rgb*(1.+grain*.124-.109*edge)+wear;
-        float role=thread.x,kind=thread.z;
+        float role=thread.x,kind=thread.z,emission=finish.y;
         float woven=step(.5,role)*(1.-step(4.5,role))+step(10.5,role)*(1.-step(12.5,role));
         vec2 fibres=vec2(localMm.x+localMm.z*.69,localMm.y-.283*localMm.z);
         vec2 twill=sin(fibres*vec2(4.1,5.7));
         vec2 fabricUV=fibres/426.;
         float weave=0.,relief=0.;
+        float painted=0.,eyePaint=0.,filament=0.;
+        vec3 portraitPaint=vec3(0.);
+        ${garmentSurface}
         if(woven>.5&&outfitMapsReady){
           float roughnessSample=texture2D(clothMap,fabricUV).r;
           weave=clamp(roughnessSample-.445,-.244,.321);
@@ -143,26 +195,52 @@ export function suitMaterial(){
             float reflectors=max(hi,1.-smoothstep(10.,12.,abs(localMm.y-4.)));
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.716,.728,.693),reflectors*.89);
           }
-          diffuseColor.rgb*=1.+weave*1.083+relief+.064*fine*(twill.x+twill.y-ripstop);
+          diffuseColor.rgb*=1.+weave*.69+relief*.72+.047*fine*(twill.x+twill.y-ripstop);
         }else if(role>6.5&&role<7.5&&outfitMapsReady){
           vec2 gaze=vec2(abs(localMm.x)-34.,localMm.y);
-          vec2 eyelid=gaze/vec2(19.,8.7);
+          vec2 eyelid=gaze/vec2(24.,16.);
           float eye=1.-smoothstep(.64,1.21,length(eyelid));
           float blink=(fract(suitTime*.243+thread.w)-.51)*46.;
           float closed=eye*exp(-blink*blink);
-          vec2 skinUV=idPortrait.xy+vec2(0.,(.018-.00198*gaze.y)*closed);
+          vec2 skinUV=idPortrait.xy+vec2(0.,(-.049-.00159*gaze.y)*closed);
           vec3 face=texture2D(facesMap,skinUV).rgb;
+          if(idPortrait.x>.5&&idPortrait.x<.75&&idPortrait.y>.5){
+            float brow=smoothstep(18.,25.,localMm.y)*smoothstep(2.,16.,localMm.x);
+            vec2 clean=vec2(2226./1774.-skinUV.x,skinUV.y);
+            face=mix(face,texture2D(facesMap,clean).rgb,brow);
+          }
           float lash=1.-smoothstep(.55,1.9,abs(gaze.y+1.6-1.32*eyelid.x*eyelid.x));
-          float brim=.208*smoothstep(11.,55.,localMm.y);
-          float jawShade=.138*(1.-smoothstep(-126.,-79.,localMm.y));
-          float shaper=.627+.204*min(1.,1.31*idPortrait.z)-brim-jawShade;
+          painted=clamp(thread.y,0.,1.);
+          eyePaint=1.-smoothstep(.79,1.33,length((gaze-vec2(4.,0.))/vec2(31.,24.)));
+          float brim=.091*smoothstep(18.,68.,localMm.y);
+          float jawShade=.076*(1.-smoothstep(-126.,-79.,localMm.y));
+          float shaper=.818+.104*min(1.,1.31*idPortrait.z)-brim-jawShade;
           float temple=1.-.179*smoothstep(51.,91.,abs(localMm.x));
-          face*=shaper*temple*(1.-closed*lash*.72);
-          diffuseColor.rgb=mix(diffuseColor.rgb,face,thread.y);
-          totalEmissiveRadiance+=face*.019*thread.y;
-        }else if((role>7.5&&role<8.5)||role>12.5){
-          float locks=sin(localMm.x*1.7+localMm.z*.43+sin(localMm.y*.128)*1.68);
-          diffuseColor.rgb*=1.+.23*locks*fine+.26*grain;
+          float tint=(1.-eyePaint)*fine;
+          vec3 bounce=vec3(1.,.957,.948)*(1.+grain*.048);
+          if(idPortrait.x>.25&&idPortrait.x<.5)bounce*=vec3(1.,1.16,1.13);
+          portraitPaint=face*mix(vec3(1.),bounce,tint)*(1.-closed*lash*.86);
+          face=portraitPaint*shaper*temple;
+          diffuseColor.rgb=mix(diffuseColor.rgb,face,painted);
+          totalEmissiveRadiance+=face*vec3(.095,.064,.059)*painted;
+          roughBase=.817;
+        }else if(role>7.5&&role<8.5){
+          if(thread.y<.5){
+            vec2 circle=idPortrait.xy;
+            float angle=atan(circle.y,circle.x+.00001);
+            float width=length(fwidth(circle))/max(.28,length(circle));
+            float u=clamp(-thread.y,0.,1.);
+            float path=angle+.044*sin(4.*angle+4.2*u)+.038*cos(6.*u-angle);
+            float band=sin(9.*path+.54*cos(3.*angle));
+            float silk=sin(39.*path+.97*band)+.594*sin(71.*path-.73*band);
+            filament=.127*band*(1.-smoothstep(.099,.29,width));
+            filament+=.091*silk*(1.-smoothstep(.014,.062,width));
+            diffuseColor.rgb*=(1.+filament)*(.81+.34*sin(u*2.93));
+          }
+          diffuseColor.rgb*=1.+.095*grain;
+          roughBase=.63-.087*filament;
+        }else if(role>12.5&&role<13.5){
+          diffuseColor.rgb*=1.+.106*grain;
         }else if(role>9.5&&role<10.5){
           float tooth=sin(fibres.y*1.44+3.14*step(0.,fibres.x));
           diffuseColor.rgb*=1.+.62*tooth*fine;
@@ -172,7 +250,7 @@ export function suitMaterial(){
         float wave=.5+.5*sin(phase+travelTime);
         float hot=pow(wave,4.);
         vec3 glowColor=spectrum(kind,phase*.31+thread.w);
-        if(role>4.5&&role<5.5){
+        if((role>4.5&&role<5.5)||(role>25.5&&role<26.5&&kind>.5)){
           if(kind>.5){
             float power=.58+hot*1.91;
             if(abs(kind-3.)<.25)power*=.78+.56*step(.46,fract(suitTime*7.41));
@@ -180,27 +258,58 @@ export function suitMaterial(){
             totalEmissiveRadiance+=glowColor*power;
           }else diffuseColor.rgb*=vec3(.101,.141,.154);
         }
-        totalEmissiveRadiance+=diffuseColor.rgb*(finish.y+effect.x*.18);`)
+        totalEmissiveRadiance+=diffuseColor.rgb*(emission+effect.x*.18);`)
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=finish.z;')
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(finish.w+grain*.107-.057*edge+weave*.16+.075*woven,.11,.949);')
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughBase+grain*.107-.057*edge+weave*.16+.075*woven,.11,.949);')
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
+        ${garmentNormal}
         if(woven>.5)normal=normalize(normal+vec3(twill*.035*fine,0.)+vec3(.143,-.12,.06)*weave+vec3(.47,-.68,.15)*relief);`)
       .replace('#include <emissivemap_fragment>',`
         vec3 viewer=normalize(vViewPosition);
         float rim=pow(1.-clamp(dot(normal,viewer),0.,1.),3.);
         totalEmissiveRadiance+=(.009+.043*finish.z)*rim*vec3(.75,.89,1.);
+        ${garmentSheen}
         vec3 signal=mix(squad,vec3(1.,.95,.89),.145);
         totalEmissiveRadiance+=signal*effect.x*(.042+.209*edge+.51*rim);
+        if(role>7.5&&role<8.5){
+          vec3 axis=normalize(vec3(-.21,.97,.17));
+          if(thread.y<.5){
+            vec2 meridian=vec2(-idPortrait.y,idPortrait.x);
+            float dx=dot(meridian,dFdx(idPortrait.xy)),dy=dot(meridian,dFdy(idPortrait.xy));
+            vec3 direction=dFdx(vViewPosition)*dy-dFdy(vViewPosition)*dx;
+            float norm2=dot(direction,direction);
+            if(norm2>1.e-20)axis=direction*inversesqrt(norm2);
+          }
+          vec3 tangent=axis-normal*dot(axis,normal);
+          tangent*=inversesqrt(max(.001,dot(tangent,tangent)));
+          vec3 halfWay=normalize(viewer+vec3(-.512,.62,.602));
+          float strand=dot(tangent,halfWay);
+          float ribbon=pow(max(0.,1.-strand*strand),12.)*smoothstep(.05,.94,dot(normal,halfWay));
+          float edgeLight=smoothstep(.11,.81,dot(normal,normalize(vec3(.88,.58,-.14))));
+          vec3 fringe=mix(vec3(.052,.03,.089),vec3(.916,.265,.09),edgeLight);
+          totalEmissiveRadiance+=ribbon*(vec3(.029,.018,.037)+.111*diffuseColor.rgb)*(1.+1.97*filament);
+          totalEmissiveRadiance+=fringe*rim*(.18+.82*studioLight)*(1.+filament);
+        }
         if(role>8.5&&role<9.5){
           vec3 reflected=reflect(-viewer,normal);
-          float stripe=smoothstep(-.04,.11,reflected.y)*(.72+.21*reflected.x);
-          totalEmissiveRadiance+=mix(vec3(.004,.006,.012),vec3(.049,.127,.196),stripe);
+          float skyline=reflected.y-.042+.044*reflected.x;
+          float stripe=smoothstep(-.09,.12,skyline);
+          vec3 canopy=mix(vec3(.086,.044,.17),vec3(.131,.308,.52),smoothstep(.04,.79,skyline));
+          totalEmissiveRadiance+=mix(vec3(.006,.008,.024),canopy,stripe);
+          totalEmissiveRadiance+=vec3(.39,.103,.024)*exp(-15.*abs(skyline+.071))*(.5-.46*reflected.x);
           totalEmissiveRadiance+=vec3(.36,.48,.59)*pow(max(0.,dot(reflected,normalize(vec3(.57,.47,.54)))),61.);
         }
         if(kind>.5&&woven>.5){
           float streak=pow(wave,15.)*(.36+.64*rim);
           totalEmissiveRadiance+=glowColor*(.033*streak+.031*rim)*(.43+.57*wave);
+        }`)
+      .replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        if(painted>0.||abs(role-8.)<.5){
+          float gloss=painted>0.?mix(1.,mix(.23,.018,eyePaint),painted):.43;
+          reflectedLight.directSpecular*=gloss;
+          reflectedLight.indirectSpecular*=gloss;
         }`)
   }
   return {material,clock,advance}
@@ -447,14 +556,18 @@ export function suitVisor(line){
         vec3 N=normalize(faceNormal),V=normalize(toEye);
         float grazing=pow(1.-clamp(abs(dot(V,N)),0.,1.),2.2);
         vec3 direction=reflect(-V,N);
-        float sky=smoothstep(-.12,.06,direction.y+.25*lens.y-.22);
-        float glare=pow(max(0.,dot(direction,normalize(vec3(.68,.31,.56)))),24.);
-        float line=1.-smoothstep(.016,.036,abs(direction.x+.69-lens.y*.16));
-        float fine=pow(abs(sin(232.*lens.x+sin(lens.y*2.))),38.);
+        float horizon=direction.y+.25*lens.y-.22;
+        float sky=smoothstep(-.12,.09,horizon);
+        float perimeter=smoothstep(.117,.265,abs(lens.x-.5));
+        float glare=pow(max(0.,dot(direction,normalize(vec3(.68,.31,.56)))),24.)*(.19+.81*perimeter);
+        float line=perimeter*(1.-smoothstep(.013,.057,abs(direction.x+.911-lens.y*.11)));
+        float fine=pow(abs(sin(232.*lens.x+sin(lens.y*2.))),38.)*(1.-smoothstep(.002,.009,fwidth(lens.x)));
         float edge=1.-smoothstep(.01,.027,min(lens.y,1.-lens.y));
-        vec3 reflection=mix(vec3(.012,.031,.064),vec3(.312,.537,.637),sky);
+        vec3 dome=mix(vec3(.155,.102,.36),vec3(.326,.583,.792),smoothstep(.02,.71,horizon));
+        vec3 reflection=mix(vec3(.012,.024,.066),dome,sky);
+        reflection+=vec3(.69,.19,.033)*exp(-14.*abs(horizon+.085))*(.5-.48*direction.x);
         reflection+=vec3(.6,.791,.98)*(.36*glare+.28*line+.166*edge);
-        gl_FragColor=vec4(reflection,alpha*min(.75,.204+.39*grazing+.42*glare+.199*line+.21*edge+.025*fine));
+        gl_FragColor=vec4(reflection,alpha*min(.75,.163+.046*perimeter+.39*grazing+.42*glare+.199*line+.21*edge+.025*fine));
         #include <colorspace_fragment>
       }`
   })

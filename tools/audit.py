@@ -88,7 +88,7 @@ def archive(name,quality):
     p=assets/name
     d,raw=readglb(p)
     extra=d['asset']['extras']
-    assert d['nodes'][0]['name']=='Bayfront Strike'
+    assert d['nodes'][0]['name']=='PolyU Battleground'
     assert extra['quality']==quality and extra['units']=='metres',name
     assert len(d['scenes'])==1 and d['scene']==0,name
     names={n.get('name') for n in d['nodes']}
@@ -116,11 +116,11 @@ def archive(name,quality):
     return d,images
 
 if args.assets!=(root/'assets') or any(assets.glob('*.glb')):
-    square,_=archive('Bayfront-Strike-Canopy.glb','square')
-    asset,images=archive('Bayfront-Strike-City.glb','preview')
+    square,_=archive('PolyU-Battleground-Canopy.glb','square')
+    asset,images=archive('PolyU-Battleground-City.glb','preview')
     assert len(asset['meshes'])>len(square['meshes'])
-    if (assets/'Bayfront-Strike-City-HD.glb').exists():
-        hd,detail=archive('Bayfront-Strike-City-HD.glb','detail')
+    if (assets/'PolyU-Battleground-City-HD.glb').exists():
+        hd,detail=archive('PolyU-Battleground-City-HD.glb','detail')
         assert [(n.get('name'),n.get('mesh'),n.get('children')) for n in hd['nodes']]==[(n.get('name'),n.get('mesh'),n.get('children')) for n in asset['nodes']]
         assert set(images)<=set(detail)
         assert abs(hd['asset']['extras']['triangles']-asset['asset']['extras']['triangles'])<hd['asset']['extras']['triangles']*.001

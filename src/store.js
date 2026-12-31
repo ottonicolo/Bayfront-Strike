@@ -1,12 +1,13 @@
 import {fitting} from './fitting.js'
 import {t,languages} from './language.js'
-import {looks,slots,sizes,cost,quote} from './wardrobe.js'
+import {isAnimal,humans,portraitCell,species} from './species.js'
+import {looks,slots,sizes,cost,quote,forFace} from './wardrobe.js'
 import {dyeColors,fxColors} from './suit-colors.js'
 
 const $=id=>document.getElementById(id)
 const names={
   face:['Kai Idris Raj Ellis Rin Nia Tara Ada','凯 伊德里斯 拉杰 埃利斯 凛 妮娅 塔拉 艾达','凱 伊德里斯 拉傑 艾利斯 凜 妮雅 塔拉 艾達'],
-  head:['Ranger Scout Rescue Sentinel Alpine Pilot Veil Coast','野战盔 侦察帽 救援兜帽 防爆盔 织帽 飞行盔 防沙头巾 海岸盔','野戰盔 偵察帽 救援兜帽 防爆盔 織帽 飛行盔 防沙頭巾 海岸盔'],
+  head:['Default Scout Rescue Sentinel Alpine Pilot Veil Coast','默认 侦察帽 救援兜帽 防爆盔 织帽 飞行盔 防沙头巾 海岸盔','預設 偵察帽 救援兜帽 防爆盔 織帽 飛行盔 防沙頭巾 海岸盔'],
   body:['Field Lifeline Patrol Bastion Summit Flight Medic Diver','战术背心 救生衣 巡逻夹克 重装护甲 登山外套 飞行服 急救服 潜水服','戰術背心 救生衣 巡邏夾克 重裝護甲 登山外套 飛行服 急救服 潛水服'],
   pack:['Daypack Radio Oxygen Aegis Expedition Chute Trauma Hydro','轻装包 电台 氧气瓶 护盾包 远征包 伞包 急救包 水袋','輕裝包 電台 氧氣瓶 護盾包 遠征包 傘包 急救包 水袋'],
   pants:['Cargo Sprint Utility Guard Ridge Crew Response Wetsuit','工装裤 轻便裤 勤务裤 重装裤 攀登裤 机组裤 救援裤 潜水裤','工裝褲 輕便褲 勤務褲 重裝褲 攀登褲 機組褲 救援褲 潛水褲'],
@@ -16,7 +17,7 @@ const names={
     '石板灰 橄欖 沙色 淺灰 珊瑚 潟湖 鈷藍 鳶尾 炭黑 象牙 琥珀 莓紅 松綠 赤銅 冰川 玫瑰']
 }
 const localized=Object.fromEntries(Object.entries(names).map(([category,rows])=>[category,rows.map(row=>row.split(' '))]))
-const label=(key,i)=>localized[key][Math.max(0,languages.indexOf(document.documentElement.lang))][i]
+const label=(key,i)=>key==='face'&&isAnimal(i)?t(species[i-humans]):localized[key][Math.max(0,languages.indexOf(document.documentElement.lang))][i]
 const same=(a,b)=>slots.every(key=>a[key]===b[key])
 const pages=['sets',...slots]
 const zero=n=>String(n+1).padStart(3,'0')
@@ -25,7 +26,8 @@ const caption=(key,i)=>t(key+'Tab')+' · '+label(key,i)
 function art(key,i){
   const card=document.createElement('i')
   card.className='tileArt thumbnail-'+key
-  if(key==='dye')card.style.setProperty('--dye',dyeColors[i])
+  if(key==='face')portraitCell(card,i)
+  else if(key==='dye')card.style.setProperty('--dye',dyeColors[i])
   else card.style.backgroundPosition=(i%4*100/3)+'% '+(i>=4?100:0)+'%'
   return card
 }
@@ -64,7 +66,8 @@ export function store(profile,changed){
   const action=$('unlock'),reset=$('undoLook'),filter=$('inventory')
   const finish=$('finishFilter')
   let active=false,owned=false,category='sets',preview,loading,draft,entries=[]
-  const price=(k,i)=>k==='sets'?quote(profile.locker,looks[i]):cost(profile.locker,k,i)
+  const fitted=look=>({...look,face:draft.face})
+  const price=(k,i)=>k==='sets'?quote(profile.locker,fitted(looks[i])):cost(profile.locker,k,i,draft.face)
   function finishes(){
     finish.hidden=category!=='sets'
     if(finish.hidden)return
@@ -79,21 +82,36 @@ export function store(profile,changed){
   }
   const matches=look=>!finish.value||String(look.fx)===finish.value
   function choose(key,index){
-    if(key==='sets')draft={...looks[index]}
-    else draft[key]=index
+    if(key==='sets')draft=fitted(looks[index])
+    else if(key==='face'&&isAnimal(index)!==isAnimal(draft.face)){
+      draft=forFace(profile.locker,index)
+      owned=false
+      filter.setAttribute('aria-pressed','false')
+      populate()
+      return
+    }else draft[key]=index
     draw()
     follow.track()
   }
   function draw(refocus=false){
     const locker=profile.locker,due=quote(locker,draft),current=same(draft,locker.worn)
-    const set=looks.findIndex(look=>same(look,draft))
+    const set=looks.findIndex(look=>same(fitted(look),draft)),pet=isAnimal(draft.face)
+    const title=pet?'wardrobe':'store'
+    const heading=$('outfitter').querySelector('h2')
+    heading.dataset.t=title
+    heading.textContent=t(title)
+    $('outfitter').dataset.label=title
+    $('outfitter').setAttribute('aria-label',t(title))
+    $('outfitter').title=t(title)
+    $('coins').parentElement.hidden=pet
+    filter.hidden=pet
     $('itemName').textContent=category!=='sets'?label(category,draft[category]):set>=0?titleOf('sets',set):t('customLook')
     $('coins').textContent=locker.balance.toLocaleString('en-US')
     traits.replaceChildren()
     for(const k of slots){
       const chip=document.createElement('button')
       chip.className='chip'
-      chip.dataset.missing=cost(locker,k,draft[k])>0
+      chip.dataset.missing=cost(locker,k,draft[k],draft.face)>0
       chip.title=caption(k,draft[k])
       chip.setAttribute('aria-label',chip.title)
       chip.append(art(k,draft[k]))
@@ -110,7 +128,7 @@ export function store(profile,changed){
     action.firstElementChild.textContent=current?t('savedLook'):!afford?t('needCoins',due-locker.balance):t(due?'buyLook':'applyLook')
     action.lastElementChild.textContent=due?due+' CR':''
     action.classList.toggle('owned',!due)
-    $('earn').textContent=t(profile.durable?'earnLocal':profile.offline?'memory':'earnWeb')
+    $('earn').textContent=t(pet?'animalSkins':profile.durable?'earnLocal':profile.offline?'memory':'earnWeb')
     preview?.dress(draft,category,refocus)
   }
   function tile(key,i){
@@ -175,7 +193,8 @@ export function store(profile,changed){
     owned=false
     finish.value=''
     filter.setAttribute('aria-pressed','false')
-    draft={...(outfit??profile.locker.worn)}
+    draft={...profile.locker.worn}
+    if(outfit)draft=fitted(outfit)
     tabs.replaceChildren()
     for(const key of pages){
       const b=document.createElement('button')
@@ -208,12 +227,13 @@ export function store(profile,changed){
   $('spin').onclick=()=>preview?.spin()
   finish.onchange=()=>populate()
   $('mix').onclick=()=>{
-    const choices=looks.filter(item=>!same(item,draft)&&(category!=='sets'||matches(item))&&(!owned||!quote(profile.locker,item)))
+    const choices=looks.map(fitted).filter(item=>!same(item,draft)&&(category!=='sets'||matches(item))&&(!owned||!quote(profile.locker,item)))
     if(owned){
       finish.value=''
       const next={...draft}
       for(const k of slots){
-        const picks=Array.from({length:sizes[k]},(_,i)=>i).filter(i=>!cost(profile.locker,k,i))
+        if(k==='face')continue
+        const picks=Array.from({length:sizes[k]},(_,i)=>i).filter(i=>!cost(profile.locker,k,i,draft.face))
         next[k]=picks[Math.floor(picks.length*Math.random())]
       }
       draft=next

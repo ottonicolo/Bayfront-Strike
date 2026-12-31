@@ -10,7 +10,7 @@ def capture(output):
     modules=root/'node_modules'
     if not modules.exists():modules=Path(os.environ['NODE_PATH'].split(os.pathsep)[0])
     output.mkdir(exist_ok=True,parents=True)
-    with tempfile.TemporaryDirectory(prefix='bayfront-strike-capture-') as temp:
+    with tempfile.TemporaryDirectory(prefix='polyu-battleground-capture-') as temp:
         path=Path(temp)/'scene.js'
         subprocess.run([modules/'.bin'/'esbuild',root/'tools/capture.js','--bundle','--format=iife','--outfile='+str(path)],cwd=root,check=True)
         with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
@@ -20,9 +20,10 @@ def capture(output):
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(channel='chrome',headless=True)
                     page=browser.new_page()
-                    page.route('**/app.js',lambda r:r.fulfill(path=str(path),content_type='text/javascript'))
+                    page.route('**/lobby.js',lambda r:r.fulfill(path=str(path),content_type='text/javascript'))
                     page.on('pageerror',lambda e:print(e,file=sys.stderr))
                     page.goto(f'http://127.0.0.1:{server.server_port}/')
+                    page.wait_for_function("typeof window.collectCampus==='function'")
                     manifest=page.evaluate('()=>collectCampus()')
                     print({key:len(v) if type(v)==list else v for key,v in manifest.items()},flush=True)
                     size=manifest['bytes']

@@ -1,123 +1,170 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {arenas,radius} from '../src/arena.js'
-import {createGame,rules} from '../src/battle.js'
-import {angular,eye,near,trace} from '../src/ordnance.js'
-import {levels} from '../src/squad.js'
+import {arenas} from '../src/arena.js'
+import {createGame} from '../src/battle.js'
+import {angular,eye,look,near,service,trace} from '../src/ordnance.js'
+import {matchFrame,readFrame} from '../src/match-wire.js'
+import {levels,think,visible} from '../src/squad.js'
 
-const training=(arena,level,seed)=>createGame({arena,level,mode:'range'},seed)
-const bearing=(p,q)=>angular(Math.atan2(p.position.x-q.position.x,p.position.z-q.position.z)-p.yaw)
+const dt=1/60
+const lines={
+  canopy:{open:[69,0],low:[148,200],corner:[5,97,.45,0]},
+  switchyard:{open:[5,0],low:[8,513],corner:[2,7,.45,0]},
+  highrise:{open:[48,0],low:[5,39],corner:[0,17,0,.8]}
+}
+function stand(g,a,id,dx=0,dz=0){
+  const n=g.arena.nodes[id],x=n.x+dx,z=n.z+dz
+  assert.ok(g.arena.safe(x,z,.4))
+  a.position.set(x,g.arena.elevation(x,z),z)
+}
+function duel(arena='switchyard',level='normal',kind='open',watcher=4,enemy=0){
+  const game=createGame({arena,level,mode:'coop'},617)
+  game.ready()
+  const bot=game.actors[watcher],target=game.actors[enemy]
+  for(const a of game.actors){
+    if(a!==bot&&a!==target){a.alive=false;a.hp=0;continue}
+    a.weapon=a.primary='rifle'
+    a.shield=0
+  }
+  const [one,two,dx,dz]=lines[arena][kind]
+  stand(game,bot,one);stand(game,target,two)
+  bot.yaw=aim(bot,target).yaw;bot.bot.scan=0
+  game.drain()
+  return {game,bot,target,hide:()=>stand(game,target,two,dx,dz)}
+}
+function aim(a,b){
+  const from=a.position.clone(),to=b.position.clone()
+  from.y+=eye(a);to.y+=eye(b)
+  const yaw=Math.atan2(from.x-to.x,from.z-to.z)
+  const pitch=Math.atan2(to.y-from.y,near(from,to))
+  return {from,to,yaw,pitch,dir:look(yaw,pitch)}
+}
+function fire(game,a,b){
+  const {from,yaw,pitch,dir}=aim(a,b)
+  const expected=trace(game.arena,game.actors,a,from,dir)
+  assert.ok(game.fire(a,yaw,pitch))
+  const events=game.drain()
+  const shot=events.find(e=>e.kind==='shot')
+  assert.equal(shot.target,expected.target?.id??-1)
+  assert.equal(shot.solid,expected.solid)
+  assert.ok(shot.start.distanceTo(from)<1e-7)
+  assert.ok(shot.point.distanceTo(expected.point)<1e-7)
+  return {shot,events}
+}
 
-function targets(game){
-  const p=game.hero,origin=p.position.clone()
-  origin.y+=eye(p)
-  return game.actors.filter(q=>{
-    if(!q.alive||!q.team||Math.abs(bearing(p,q))>.62)return false
-    const d=q.position.clone()
-    d.y+=1.17
-    return trace(game.arena,game.actors,p,origin,d.sub(origin).normalize()).target===q
+for(const arena of arenas){
+  test(arena+' uses the measured height of low cover for sight, shots and hit events',()=>{
+    const {game,bot,target}=duel(arena,'normal','low')
+    target.crouch=1
+    assert.equal(visible(game.arena,bot,target),false)
+    const wall=fire(game,bot,target)
+    assert.ok(wall.shot.solid)
+    assert.equal(wall.shot.target,-1)
+    assert.equal(target.hp,100)
+    assert.equal(wall.events.length,1)
+    service(bot,.14)
+    target.crouch=0
+    assert.ok(visible(game.arena,bot,target))
+    const clear=fire(game,bot,target)
+    assert.equal(clear.shot.target,target.id)
+    const hit=clear.events.find(e=>e.kind==='hit')
+    assert.ok(hit.head)
+    assert.equal(hit.amount,100-target.hp)
+    assert.equal(bot.hits,1)
+  })
+
+  test(arena+' rejects a previously visible target immediately after it crosses a corner',()=>{
+    const {game,bot,target,hide}=duel(arena,'normal','corner')
+    const start=target.position.clone()
+    think(game,bot,dt)
+    assert.equal(bot.bot.focus,target.id)
+    bot.bot.scan=.16;bot.bot.fireDelay=0
+    hide()
+    assert.ok(game.arena.clear(start.x,start.z,target.position.x,target.position.z,.41))
+    assert.ok(start.distanceTo(target.position)<1)
+    think(game,bot,dt)
+    assert.equal(bot.bot.focus,-1)
+    assert.equal(bot.fired,0)
+    assert.equal(game.drain().length,0)
+    const {shot}=fire(game,bot,target)
+    assert.ok(shot.solid)
+    assert.equal(shot.target,-1)
+    assert.equal(bot.hits,0)
+  })
+
+  test(arena+' transmits the measured shot path and the local guest’s target slot',()=>{
+    const {game,bot,target}=duel(arena,'normal','open',4,1)
+    const {shot,events}=fire(game,bot,target)
+    assert.equal(shot.target,1)
+    const remote=readFrame(matchFrame(game,events),'coop',1)
+    assert.ok(remote)
+    const visual=remote.events.find(e=>e.kind==='shot')
+    assert.equal(visual.id,bot.id)
+    assert.equal(visual.target,0)
+    assert.ok(visual.start.distanceTo(shot.start)<.009)
+    assert.ok(visual.point.distanceTo(shot.point)<.009)
+    assert.equal(remote.actors[0].hp,target.hp)
+    assert.equal(remote.events.find(e=>e.kind==='hit').target,0)
   })
 }
 
-test('Range opens with three separate, hittable targets and a subject close to the reticle',()=>{
-  for(const arena of arenas){
-    const groups=new Set()
-    for(const level of levels)for(let i=0;i<12;i++){
-      const g=training(arena,level,4027+i*161)
-      const units=targets(g)
-      assert.equal(units.length,3)
-      const turns=units.map(a=>bearing(g.hero,a)).sort((a,b)=>a-b)
-      assert.ok(Math.abs(turns[1])<.08)
-      assert.ok(turns[1]-turns[0]>.19&&turns[2]-turns[1]>.19)
-      for(const a of units){
-        const distance=near(a.position,g.hero.position)
-        assert.ok(distance>7.5&&distance<25)
-        assert.ok(g.arena.safe(a.position.x,a.position.z))
-      }
-      groups.add(units.map(a=>a.position.x+','+a.position.z).join('/'))
+test('Quiet movement behind an observer stays hidden until a sound leads to a turn and a fresh visual reaction',()=>{
+  for(const level of levels){
+    const {game,bot,target}=duel('switchyard',level)
+    bot.yaw=Math.PI
+    assert.ok(visible(game.arena,bot,target))
+    for(const [speed,crouch,sprint] of [[0,0,false],[2.45,1,false],[4.89,0,false],[7.1,0,true]]){
+      Object.assign(target,{speed,crouch,sprint})
+      bot.bot.scan=0
+      think(game,bot,dt)
+      assert.equal(bot.bot.focus,-1)
+      assert.equal(bot.bot.hearing>0,sprint)
+      assert.equal(bot.fired,0)
     }
-    assert.ok(groups.size>1,arena)
+    const {searchX,searchZ}=bot.bot
+    assert.ok(Math.abs(searchX-target.position.x)<1&&Math.abs(searchZ-target.position.z)<1)
+    assert.notEqual(searchX,target.position.x)
+    target.sprint=false;target.speed=0
+    const origin=target.position.clone()
+    target.position.x+=.18
+    bot.bot.scan=0
+    think(game,bot,dt)
+    assert.deepEqual([bot.bot.searchX,bot.bot.searchZ],[searchX,searchZ])
+    target.position.copy(origin)
+    let steps=0
+    while(bot.bot.focus<0&&steps++<90){
+      service(bot,dt);service(target,dt)
+      think(game,bot,dt)
+    }
+    assert.ok(steps>8&&steps<90)
+    assert.equal(bot.bot.focus,target.id)
+    assert.ok(bot.bot.fireDelay>0)
+    assert.equal(bot.fired,0)
   }
 })
 
-test('Stationary players keep a moving target throughout training at each difficulty',()=>{
-  for(const arena of arenas){
-    const speeds=[]
-    for(const level of levels){
-      const g=training(arena,level,49631)
-      let n=0,moving=0,multi=0,speed=0
-      while(g.phase!=='end'){
-        g.step()
-        if(g.ticks%12!==0)continue
-        n++
-        const seen=targets(g)
-        if(seen.some(a=>a.speed>.5))moving++
-        if(seen.length>=2)multi++
-        for(const a of g.actors)if(a.team)speed+=a.speed
-      }
-      assert.equal(n,rules.range.time*10)
-      assert.ok(moving/n>.97,arena+'/'+level)
-      assert.ok(multi/n>.8,arena+'/'+level)
-      assert.ok(g.actors.every(a=>a.fired===0&&!a.shield))
-      speeds.push(speed/(5*n))
-    }
-    assert.ok(speeds[0]+.2<speeds[1]&&speeds[1]+.2<speeds[2])
-  }
+test('A visible opponent still requires a turn before a shot, even after the reaction delay',()=>{
+  const {game,bot,target}=duel()
+  bot.yaw=1.2
+  Object.assign(bot.bot,{focus:target.id,scan:.09,fireDelay:0})
+  for(let i=0;i<9;i++)think(game,bot,dt)
+  assert.equal(bot.fired,0)
+  for(let i=0;i<9&&!bot.fired;i++)think(game,bot,dt)
+  assert.equal(bot.fired,1)
+  assert.ok(Math.abs(angular(bot.yaw-aim(bot,target).yaw))<.1)
 })
 
-test('Repeatedly removing visible targets replenishes the lane at safe spawn distances',()=>{
-  for(const arena of arenas){
-    const g=training(arena,'normal',461)
-    let frames=0,available=0,replacements=0
-    while(g.phase!=='end'){
-      if(g.ticks%12===0){
-        frames++
-        const [target]=targets(g)
-        if(target){
-          available++
-          if(g.ticks%84===72)g.hit(g.hero,target,200,'body')
-        }
-      }
-      g.step()
-      for(const event of g.drain()){
-        if(event.kind!=='spawn')continue
-        replacements++
-        const a=g.actors[event.id]
-        assert.ok(a.team&&a.alive&&a.hp===100&&!a.grace)
-        assert.ok(g.arena.safe(a.position.x,a.position.z,radius-.002))
-        assert.ok(near(a.position,g.hero.position)>7.5)
-        for(const b of g.actors){
-          if(b!==a&&b.alive&&b.team)assert.ok(near(a.position,b.position)>2.7)
-        }
-      }
-    }
-    assert.ok(available/frames>.96,arena)
-    assert.ok(replacements>=80)
-    assert.equal(replacements+5-g.count(1),g.hero.kills)
-  }
-})
-
-test('After a full wave, the new lane uses the current player position and heading',()=>{
-  for(const arena of arenas){
-    const g=training(arena,'expert',8331)
-    const h=g.hero
-    h.position.x*=-1;h.position.z*=-1;h.yaw+=Math.PI
-    assert.ok(g.arena.safe(h.position.x,h.position.z))
-    for(const a of g.actors)if(a.team)g.hit(h,a,200,'body')
-    assert.equal(g.count(1),0)
-    for(let i=0;i<109;i++)g.step()
-    assert.equal(g.count(1),5)
-    assert.ok(targets(g).length>=2)
-    const eyePoint=h.position.clone()
-    eyePoint.y+=eye(h)
-    const crossing=g.actors.some(a=>{
-      const n=g.arena.nodes[a.bot.goal]
-      if(!a.team||!n||!a.bot.route.length)return false
-      const d=eyePoint.clone().set(n.x,g.arena.elevation(n.x,n.z)+1.17,n.z).sub(eyePoint)
-      const length=d.length()
-      const turn=angular(Math.atan2(-d.x,-d.z)-h.yaw)
-      return Math.abs(turn)<.62&&g.arena.wallDistance(eyePoint,d.normalize())>length-.01
+test('Reaction delays decrease by difficulty and are equal for cooperative allies and opponents',()=>{
+  let previous=Infinity
+  for(const level of levels){
+    const delays=[1,4].map(id=>{
+      const {game,bot,target}=duel('switchyard',level,'open',id,id===1?4:1)
+      think(game,bot,dt)
+      assert.equal(bot.bot.focus,target.id)
+      return bot.bot.fireDelay
     })
-    assert.ok(crossing,arena)
+    assert.equal(delays[0],delays[1])
+    assert.ok(delays[0]>0&&delays[0]<previous)
+    previous=delays[0]
   }
 })

@@ -18,14 +18,14 @@ def run(directory):
         target=directory/'models'
         subprocess.run(['node','tools/assemble.cjs','--source',directory,'--out',target],cwd=root,check=True)
         subprocess.run([sys.executable,'tests/models.py','--assets',target],cwd=root,check=True)
-        if (target/'Bayfront-Strike-City.glb').stat().st_size>=100*1024**2:raise ValueError('Preview exceeds 100 MiB')
+        if (target/'PolyU-Battleground-City.glb').stat().st_size>=100*1024**2:raise ValueError('Preview exceeds 100 MiB')
         (root/'assets').mkdir(exist_ok=True)
         import shutil
-        for f in ['Bayfront-Strike-Canopy.glb','Bayfront-Strike-City.glb','Bayfront-Strike-City-HD.glb']:
+        for f in ['PolyU-Battleground-Canopy.glb','PolyU-Battleground-City.glb','PolyU-Battleground-City-HD.glb']:
             pending=root/'assets'/(f+'.part')
             shutil.copyfile(target/f,pending)
             pending.replace(root/'assets'/f)
 if args.work:
     run(args.work.resolve())
 else:
-    with tempfile.TemporaryDirectory(prefix='bayfront-strike-') as temp:run(Path(temp))
+    with tempfile.TemporaryDirectory(prefix='polyu-battleground-') as temp:run(Path(temp))

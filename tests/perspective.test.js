@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Raycaster,Vector3} from 'three'
-import {createGame} from '../src/battle.js'
-import {Arena,arenas} from '../src/arena.js'
+import {createGame,rules} from '../src/battle.js'
+import {skipDrop} from '../src/drop.js'
+import {arenas,slabTime} from '../src/arena.js'
 import {body,eye,look,trace} from '../src/ordnance.js'
 import {createFrames} from '../src/frames.js'
 import {aimPoint,followCamera} from '../src/perspective.js'
@@ -12,7 +13,11 @@ const pupil=a=>a.position.clone().add(new Vector3(0,eye(a),0))
 const block=(x0,x1,z0,z1,y1=4)=>({x0,x1,y0:0,y1,z0,z1})
 
 function scene(...blocks){
-  const arena=Object.assign(Object.create(Arena.prototype),{width:32,depth:46,blocks,ridges:[]})
+  const arena={width:32,depth:46,blocks,wallDistance(p,d,limit=138){
+    let time=d.y<0?Math.min(limit,-p.y/d.y):limit
+    for(const b of blocks)time=Math.min(time,slabTime(p.x,p.y,p.z,d.x,d.y,d.z,b))
+    return time
+  }}
   const view=body(0,0,'You')
   return {arena,view,actors:[view]}
 }
@@ -145,9 +150,9 @@ test('Map marks stop at the boundaries or the first solid beyond the weapon rang
 test('Both opening sides of every team arena allow a third-person camera',()=>{
   const rig=followCamera()
   for(const arena of arenas){
-    const game=createGame({arena},81)
+    const game=createGame({arena,mode:'coop'},81)
     for(let i=0;i<2;i++){
-      if(i)game.roundStart()
+      if(i){game.round=rules.relay.half;game.roundStart()}
       for(const [aspect,fov] of [[16/9,72],[.46,58],[4/3,94]]){
         rig.reset()
         const pose=rig.update(game,true,0,aspect,fov)
@@ -166,6 +171,7 @@ test('A camera toggle holds third person at campus spawns next to walls and diag
   const rig=followCamera()
   for(const seed of [192,698,125,134,418,613,814,1087]){
     const game=createGame({arena:'canopy',mode:'royale'},seed)
+    skipDrop(game)
     for(const [aspect,fov] of [[16/9,72],[16/10,72],[4/3,72],[9/16,58],[.46,72]]){
       assert.equal(rig.update(game,false,0,aspect,fov).third,false)
       for(let frame=0;frame<24;frame++){
@@ -177,12 +183,13 @@ test('A camera toggle holds third person at campus spawns next to walls and diag
   }
 })
 
-test('Shoulder travel, near-plane corners and reticle stay clear of ramps, signs and arena cover',()=>{
+test('Shoulder travel, near-plane corners and reticle stay clear of campus floors, walls and ceilings',()=>{
   let seed=3871
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const rig=followCamera(),corner=new Vector3()
   for(const name of [...arenas,'campus']){
-    const game=createGame(name==='campus'?{mode:'royale'}:{arena:name},217)
+    const game=createGame(name==='campus'?{mode:'royale'}:{mode:'coop',arena:name},217)
+    skipDrop(game)
     const {arena,hero:a}=game
     let visible=0
     for(let i=0;i<760;i++){
@@ -207,10 +214,9 @@ test('Shoulder travel, near-plane corners and reticle stay clear of ramps, signs
         corner.set(x,y,-1).unproject(camera)
         assert.ok(Math.abs(corner.x)<arena.width&&Math.abs(corner.z)<arena.depth)
         assert.ok(corner.y>arena.elevation(corner.x,corner.z))
-        const bodies=arena.index?arena.index.at(corner.x,corner.z):arena.blocks
-        for(const b of bodies){
-          assert.ok(corner.x<b.x0||corner.x>b.x1||corner.z<b.z0||corner.z>b.z1||corner.y<b.y0||corner.y>b.y1)
-        }
+        const k=arena.indexOf(corner.x,corner.z)
+        assert.ok(corner.y>(arena.floor[k]||arena.wall[k])*.01)
+        if(arena.floor[k]&&arena.ceiling[k])assert.ok(corner.y<arena.ceiling[k]*.01||arena.roof[k]&&corner.y>arena.roof[k]*.01)
       }
     }
     assert.ok(visible>340)
@@ -232,7 +238,7 @@ test('Looking across a narrow opening keeps the shoulder camera visible without 
 
 test('Turning past a corner keeps the avatar visible as the camera clears the edge',()=>{
   for(const [arena,i,start,end] of [['canopy',4,84,130],['canopy',4,490,540],['switchyard',16,295,337],['highrise',3,78,110]]){
-    const game=createGame({arena},29),a=game.hero,rig=followCamera()
+    const game=createGame({arena,mode:'campaign'},29),a=game.hero,rig=followCamera()
     const nodes=game.arena.nodes,p=nodes[Math.floor((i+.5)/35*nodes.length)]
     a.position.set(p.x,game.arena.elevation(p.x,p.z),p.z)
     a.pitch=Math.sin(5.16*i)*.16

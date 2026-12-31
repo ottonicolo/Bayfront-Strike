@@ -15,8 +15,10 @@ from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
 
-TITLE = 'Bayfront Strike'
-PROFILE = 'bayfront-strike.profile.v1'
+TITLE = 'PolyU Battleground'
+PROFILE = 'polyu-battleground.profile.v1'
+INTRO = 'polyu-battleground.intro.v1'
+MODES = ('royale', 'squad', 'campaign', 'coop')
 MAX_BYTES = 512 * 1024 * 1024
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -63,7 +65,7 @@ class AssetRedirect(HTTPRedirectHandler):
 
 def acquire(value, work):
     if '://' not in value:
-        require(not os.getenv('GITHUB_ACTIONS') or value == 'target/archive/Bayfront-Strike.zip',
+        require(not os.getenv('GITHUB_ACTIONS') or value == 'target/archive/PolyU-Battleground.zip',
                 'Workflow accepts only the local build or a release URL')
         return Path(value)
     path = work / 'release.zip'
@@ -74,7 +76,8 @@ def acquire(value, work):
     return path
 
 
-def unpack(path, work, expected=None):
+def unpack(path, work, expected=None, title=TITLE):
+    require(title in (TITLE, 'Bayfront Strike'), 'Unexpected release title')
     require(path.is_file() and path.stat().st_size <= MAX_BYTES, 'Missing or oversized archive')
     digest = hashlib.sha256()
     with path.open('rb') as stream:
@@ -89,33 +92,127 @@ def unpack(path, work, expected=None):
         for item in archive.infolist():
             name = item.filename
             parts = PurePosixPath(name).parts
-            require(parts and parts[0] == TITLE and '\\' not in name and ':' not in name and
+            require(parts and parts[0] == title and '\\' not in name and ':' not in name and
                     '..' not in parts and name.casefold() not in names and
                     (item.external_attr >> 16) & 0o170000 != 0o120000, 'Invalid ZIP entry')
             names.add(name.casefold())
         archive.extractall(work)
-    folder = work / TITLE
-    for entry in ('Start.html', '开始.html', 'data/offline.js', 'data/app.js', 'data/NOTICE.txt', 'data/open.js'):
+    folder = work / title
+    required = ['Start.html', '开始.html', 'data/offline.js', 'data/app.js', 'data/NOTICE.txt', 'data/open.js']
+    if title == TITLE:
+        required += ['data/lobby.js', 'data/cartography.css', 'data/locker.css', 'data/party.css']
+    for entry in required:
         require((folder / entry).is_file(), f'Missing {entry}')
     return folder
+
+
+def launcher(page, offline):
+    report = page.evaluate("""offline=>{
+        const entry=document.getElementById('launch')
+        const client=document.getElementById('client')
+        if(!entry||!client)return null
+        const sources=[...document.scripts].map(s=>s.src)
+        const resource=name=>new URL(name,entry.src).href
+        const styles=[...document.querySelectorAll('link[rel="stylesheet"]')].map(link=>link.href)
+        const required=entry.dataset.styles.split(/ +/)
+        const names=[...document.querySelectorAll('#modes button')].map(b=>b.dataset.mode)
+        return {
+            names,
+            desktop:document.body.dataset.entry==='desktop'&&!document.body.hasAttribute('data-package'),
+            lobby:entry.src.endsWith(offline?'/data/lobby.js':'/lobby.js'),
+            client:client.src===resource('app.js')&&client.src===resource(entry.dataset.client),
+            order:sources.indexOf(entry.src)<sources.indexOf(client.src)&&sources.filter(s=>s===client.src).length===1,
+            packaging:offline?client.type!=='module'&&sources[0]===resource('offline.js'):client.type==='module',
+            css:['cartography.css','locker.css','party.css'].every(f=>required.includes(f))&&required.every(f=>styles.includes(resource(f)))
+        }
+    }""", offline)
+    require(report and report.pop('names') == list(MODES) and all(report.values()), f'Invalid desktop entry {report}')
+
+
+def wait_check(page, expression, arg=None, polling=80, timeout=360000):
+    deadline = time.monotonic() + timeout / 1000
+    while True:
+        result = page.evaluate(expression, arg)
+        if result:
+            return result
+        require(time.monotonic() < deadline, 'Timed out on ' + expression[:145])
+        page.wait_for_timeout(polling)
+
+
+def launch_button(page, button='play'):
+    require(button in ('play', 'continue'), 'Unknown launch action')
+    wait_check(page, """id=>{
+        const b=document.getElementById(id),state=document.body.dataset
+        if(state.state==='error')return true
+        return state.loaded==='true'&&document.getElementById('percent')?.textContent.trim()==='100%'&&
+            b?.getClientRects().length&&!b.disabled
+    }""", arg=button, polling=80)
+    require(page.locator('body').get_attribute('data-state') != 'error', 'Game failed before launch')
+    page.locator('#' + button).click()
+
+
+def mode_select(page, mode):
+    require(mode in MODES, f'Unknown mode {mode}')
+    page.locator(f'#modes [data-mode="{mode}"]').click()
+    require(page.locator('#modes [aria-pressed=true]').get_attribute('data-mode') == mode, 'Wrong selection')
+    campus = mode in ('royale', 'squad')
+    require(page.locator('body').get_attribute('data-menu-mode') == mode and
+            page.locator('body').get_attribute('data-terrain') == ('campus' if campus else 'district') and
+            page.locator('#location').is_disabled() == campus and page.locator('#following').is_hidden() == campus and
+            page.locator('#previous').is_hidden() == campus, f'Incorrect terrain selector for {mode}')
+
+
+def choose_veteran(page, expected=None, storage=True):
+    wait_check(page, """()=>{
+        const choice=document.getElementById('veteran')
+        return choice?.getClientRects().length||['playing','starting','room','ask','error'].includes(document.body.dataset.state)
+    }""")
+    shown = page.locator('#veteran').is_visible()
+    if expected is not None:
+        require(shown == expected, f'Unexpected first-visit prompt, visible={shown}')
+    if shown:
+        require(page.locator('#welcome').is_visible() and page.locator('#beginner').is_visible(),
+                'Incomplete first-visit choice')
+        page.locator('#veteran').click()
+        page.locator('#welcome').wait_for(state='hidden')
+        if storage:
+            require(page.evaluate("k=>localStorage.getItem(k)==='done'", INTRO), 'First-visit choice was lost')
+    return shown
 
 
 def snapshot(page):
     data = page.evaluate('key=>JSON.parse(localStorage.getItem(key))', PROFILE)
     require(data and data.get('serial', 0) > 0 and data.get('match'), 'Paused match was not saved')
     game = data['match']
-    require(game['mode'] == 'relay' and game['phase'] == 'live', f'Unexpected state {game["phase"]}')
+    mode = game['options']['mode']
+    require(data['version'] == 2 and mode in MODES and game['phase'] == 'live', f'Unexpected state {game["phase"]}')
+    require(game['mode'] == ('royale' if mode in ('royale', 'squad') else 'relay'), 'Incorrect ruleset')
+    require(len(game['actors']) == {'royale': 100, 'squad': 100, 'campaign': 3, 'coop': 8}[mode],
+            'Incorrect opening roster')
+    if game['mode'] == 'royale':
+        size = 4 if mode == 'squad' else 1
+        require(all(a['team'] == i // size for i, a in enumerate(game['actors'])), 'Inconsistent team assignment')
     hero = game['actors'][0]
     require(hero['fired'] > 0, 'Player did not fire')
-    return dict(serial=data['serial'], arena=game['options']['arena'], ticks=game['ticks'],
+    return dict(serial=data['serial'], mode=mode, arena=game['options']['arena'], ticks=game['ticks'],
                 round=game['round'], shots=hero['fired'], score=game['score'])
 
 
 def loaded(page, folder):
     page.wait_for_url((folder / 'Start.html').as_uri())
-    page.locator('body[data-loaded="true"]').wait_for(state='attached')
     page.bring_to_front()
-    require(page.evaluate('location.protocol==="file:" && globalThis.BAYFRONT_RELEASE===true && !navigator.onLine'),
+    try:
+        page.locator('body[data-loaded=true],body[data-state=error]').wait_for(state='attached')
+        require(page.locator('body').get_attribute('data-loaded')=='true','Loading failed')
+    except Exception:
+        print('Entry status',page.evaluate("""()=>{
+          const body=document.body.dataset,canvas=document.getElementById('world')
+          return [document.hidden,document.hasFocus(),body.loaded,body.state,document.getElementById('percent')?.textContent,
+                  canvas?.width,canvas?.height,document.getElementById('error')?.textContent?.slice(0,110)]
+        }"""),flush=True)
+        raise
+    launcher(page, True)
+    require(page.evaluate('location.protocol==="file:" && globalThis.POLYU_RELEASE===true && !navigator.onLine'),
             'Expected a local release build with networking disabled')
 
 
@@ -128,7 +225,8 @@ def playing(page):
             const owner=document.pointerLockElement||document.webkitPointerLockElement
             return {look:document.body.dataset.look,cursor:getComputedStyle(canvas).cursor,
                 locked:owner===canvas,state:document.body.dataset.state,focused:document.hasFocus(),
-                visible:!document.hidden,touch:!document.getElementById('touch').hidden}
+                visible:!document.hidden,touch:!document.getElementById('touch').hidden,
+                capture:window.aimLog}
         }"""
         stop = time.monotonic() + 15
         while True:
@@ -140,19 +238,60 @@ def playing(page):
         print('Aim locked to the game canvas',flush=True)
 
 
+def flight(page, stage):
+    print('Waiting for', stage or 'touchdown', page.evaluate("()=>[document.body.dataset.flight,document.getElementById('world').dataset.view,document.getElementById('time').textContent]"), flush=True)
+    wait_check(page, """stage=>{
+        const b=document.body.dataset,v=document.getElementById('world').dataset
+        return b.state==='playing'&&b.flight===stage&&v.phase==='live'&&v.area==='campus'&&
+            (!stage||v.view==='third')&&['clear','rain','overcast'].includes(v.weather)&&
+            ['day','night','dusk'].includes(v.light)
+    }""", arg=stage, polling=80)
+    require(page.locator('#altimeter').is_visible() == bool(stage), 'Altitude display disagrees with flight stage')
+
+
+def land(page):
+    flight(page, 'plane')
+    page.locator('#blue:text-is("100")').wait_for(state='attached')
+    initial = page.locator('#ammo').text_content()
+    page.keyboard.press('b')
+    page.mouse.down()
+    try:
+        page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))')
+    finally:
+        page.mouse.up()
+    require(page.locator('body').get_attribute('data-state') == 'playing' and
+            page.locator('#ammo').text_content() == initial, 'In-flight purchase or shot')
+    page.keyboard.press('Space')
+    flight(page, 'fall')
+    page.keyboard.down('Shift')
+    try:
+        flight(page, 'chute')
+        flight(page, '')
+    finally:
+        page.keyboard.up('Shift')
+    page.locator('#world[data-view=first]').wait_for(state='attached')
+    print('PASS  Plane, freefall, automatic chute, touchdown, ground perspective and weather', flush=True)
+
+
 def pause(page):
     page.keyboard.press('Escape')
     page.locator('#resume').wait_for(state='visible')
     return snapshot(page)
 
 
-def exercise(page, folder):
+def exercise(page, folder, mode='campaign', first=True):
     start = time.monotonic()
     page.goto((folder / '开始.html').as_uri())
     loaded(page, folder)
-    page.locator('#play').click()
+    if first:
+        require(page.locator('body').get_attribute('data-menu-mode') == 'royale', 'Default mode')
+        require(page.evaluate('k=>localStorage.getItem(k)===null', INTRO), 'Prompt recorded before selection')
+    mode_select(page, mode)
+    launch_button(page)
+    choose_veteran(page, expected=first)
     playing(page)
-    print(f'Chinese entry to Relay in {time.monotonic()-start:.2f}s', flush=True)
+    require(page.locator('body').get_attribute('data-game-mode') == mode, 'Selected mode differs from active game')
+    print(f'Chinese entry to {mode} in {time.monotonic()-start:.2f}s', flush=True)
     graphics = page.locator('#world').evaluate("""canvas=>{
         const gl=canvas.getContext('webgl2')
         if(!gl||gl.isContextLost()||!gl.drawingBufferWidth||!gl.drawingBufferHeight)return null
@@ -162,15 +301,20 @@ def exercise(page, folder):
     }""")
     require(graphics, 'No active WebGL2 drawing buffer')
     print(f'{graphics[0]}  {graphics[1]}x{graphics[2]}', flush=True)
-    page.keyboard.press('Space')
-    page.wait_for_function("()=>parseInt(document.querySelector('#ammo').textContent,10)>0")
+    if mode in ('campaign', 'coop'):
+        page.keyboard.press('Space')
+        page.locator('#world[data-phase=live][data-area=canopy][data-view=first]').wait_for(state='attached')
+    else:
+        land(page)
+    wait_check(page, "()=>parseInt(document.querySelector('#ammo').textContent,10)>0")
     initial = page.locator('#ammo').evaluate('el=>parseInt(el.textContent,10)')
     page.mouse.down()
     try:
-        page.wait_for_function("n=>parseInt(document.querySelector('#ammo').textContent,10)<n", arg=initial)
+        wait_check(page, "n=>parseInt(document.querySelector('#ammo').textContent,10)<n", arg=initial)
     finally:
         page.mouse.up()
     saved = pause(page)
+    require(saved['mode'] == mode, 'Persisted mode differs from selected mode')
     print('Paused', json.dumps(saved), flush=True)
     page.reload()
     loaded(page, folder)
@@ -183,9 +327,10 @@ def restore(page, folder, saved):
     page.goto((folder / 'Start.html').as_uri())
     loaded(page, folder)
     require(snapshot(page) == saved, 'Restarting through the second launcher changed the saved match')
-    page.locator('#continue').click()
+    launch_button(page, 'continue')
+    choose_veteran(page, expected=False)
     playing(page)
-    page.wait_for_function("""()=>new Promise(resolve=>requestAnimationFrame(start=>{
+    wait_check(page, """()=>new Promise(resolve=>requestAnimationFrame(start=>{
         const next=now=>now-start>=80?resolve(true):requestAnimationFrame(next)
         requestAnimationFrame(next)
     }))""")
@@ -210,9 +355,23 @@ def offline_session(playwright, args, profile):
     failures = []
     try:
         page = context.pages[0] if context.pages else context.new_page()
+        page.bring_to_front()
         version = context.browser.version if context.browser else page.evaluate('navigator.userAgent')
         print(f'{args.browser} {version}  SwiftShader requested {args.swiftshader}', flush=True)
         page.set_default_timeout(args.timeout * 1000)
+        page.add_init_script("""(()=>{
+          const log=window.aimLog=[]
+          for(const key of ['pointerlockerror','pointerlockchange']){
+            document.addEventListener(key,()=>log.push([key,document.pointerLockElement?.id,Math.round(performance.now())]))
+          }
+          const original=Element.prototype.requestPointerLock
+          if(original)Element.prototype.requestPointerLock=function(...args){
+            log.push(['request',this.id,navigator.userActivation.isActive,document.hasFocus(),Math.round(performance.now())])
+            const result=original.apply(this,args)
+            result?.catch(e=>log.push([e.name,e.message]))
+            return result
+          }
+        })()""")
         page.on('request', lambda r: failures.append('Unexpected request ' + urlsplit(r.url).scheme)
                 if not r.url.startswith(('file:', 'blob:', 'data:')) else None)
         page.on('requestfailed', lambda r: failures.append('Failed request ' + r.url.split('/')[-1][:60]))
@@ -228,9 +387,9 @@ def offline_session(playwright, args, profile):
 
 
 def verify(args, folder):
-    with sync_playwright() as playwright, tempfile.TemporaryDirectory(prefix='bayfront-profile-') as profile:
+    with sync_playwright() as playwright, tempfile.TemporaryDirectory(prefix='polyu-profile-') as profile:
         with offline_session(playwright, args, profile) as page:
-            saved = exercise(page, folder)
+            saved = exercise(page, folder, args.mode)
         with offline_session(playwright, args, profile) as page:
             restore(page, folder, saved)
         print('PASS  file launch, shot, pause, reload, browser restart, shared profile, resume, leave, zero network',
@@ -240,6 +399,7 @@ def verify(args, folder):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--archive', required=True, help='Local ZIP or a release asset URL in the current repository')
+    parser.add_argument('--mode', choices=MODES, default='campaign')
     parser.add_argument('--browser', default='chrome', choices=('chrome', 'msedge', 'chromium'))
     parser.add_argument('--sha256', help='Verify the downloaded archive against this SHA-256 digest')
     parser.add_argument('--timeout', type=int, default=180)

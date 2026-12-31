@@ -2,23 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1721">
-<title>Bayfront Strike</title>
-<meta name="description" content="Fight in three waterfront arenas or outlast 99 bots in a solo battle royale across Bay Campus.">
-<meta property="og:title" content="Bayfront Strike">
-<meta property="og:description" content="5v5 or solo battle royale. Play in your browser.">
+<title>PolyU Battleground</title>
+<meta name="description" content="A desktop shooter set on the PolyU campus. Play solo or invite friends to your squad.">
+<meta property="og:title" content="PolyU Battleground">
+<meta property="og:description" content="Battle Royale and Campaign on the PolyU campus. Play solo or squad up on a computer.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://ottonicolo.github.io/Bayfront-Strike/strike.webp">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMwYjFjMjYiLz48cGF0aCBkPSJNMTcgMTJoMzVsNCA1LTYgMTItNSAzIDIgNC03IDEzLTYgM0g3bDEwLTE4aDEybC01IDloN2w1LTlIMTlsNS05aDE0bDMtNUgxM3oiIGZpbGw9IiNmZjY5M2UiLz48cGF0aCBkPSJNOSAyNWgxMGwtNSA5SDR6IiBmaWxsPSIjNzRmNGRmIi8+PC9zdmc+Cg==">
+<meta property="og:image" content="https://ottonicolo.github.io/PolyU-Battleground/cover.jpg">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSIjMTAxYzI5Ii8+CjxwYXRoIGQ9Ik0xNiA3aDIybDcgNy01IDE2LTcgNkgyMmwtNCAxNkg4eiIgZmlsbD0iI2ZmNjk0MiIvPgo8cGF0aCBkPSJNMjUgMTZoOWwtMiAxMGgtOXoiIGZpbGw9IiMxMDFjMjkiLz4KPHBhdGggZD0iTTMwIDIxaDIxbDUgNS0yIDktNSA0IDMgNC0yIDktNiA1SDIyeiIgZmlsbD0iI2EwMjMzNyIgc3Ryb2tlPSIjZmZmOGVjIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8cGF0aCBkPSJNMzcgMjloOWwtMSA2aC05em0tMyAxM2g5bC0yIDdoLTl6IiBmaWxsPSIjZmY2OTQyIi8+Cjwvc3ZnPgo=">
+<script id="launch" defer src="lobby.js" fetchpriority="high" data-client="app.js" data-styles="cartography.css locker.css party.css"></script>
 <link rel="preload" as="font" type="font/woff2" href="display.woff2" crossorigin>
-<link rel="preload" as="image" href="strike.webp">
+<link rel="preload" as="font" type="font/woff2" href="badge.woff2" crossorigin>
+<link rel="preload" as="image" href="wordmark.svg">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="cartography.css">
-<link rel="stylesheet" href="locker.css">
-<script type="module" src="app.js"></script>
 </head>
-<body data-state="menu" data-loaded="false">
+<body data-entry="pending" data-state="menu" data-loaded="false" data-menu-mode="royale" data-terrain="campus">
 <svg id="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <symbol id="gear" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h11m4 0h3"/><circle cx="10" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></symbol>
 <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.3" ry="9"/><path d="M3 12h18"/></symbol>
@@ -35,44 +34,73 @@
 <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M1 12h6m10 0h6M12 1v6m0 10v6"/></symbol>
 <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8z"/></symbol>
 <symbol id="bag" viewBox="0 0 24 24"><path d="M4 7h16l1.3 14H2.7L4 7Zm4 2V6a4 4 0 1 1 8 0v3"/></symbol>
+<symbol id="linkIcon" viewBox="0 0 24 24"><path d="M9 12a5 5 0 0 1 1.46-3.54l4-4a5 5 0 1 1 7.08 7.08L19 14M15 12a5 5 0 0 1-1.46 3.54l-4 4a5 5 0 0 1-7.08-7.08L5 10M8 16l8-8"/></symbol>
 <symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 5h3q2 0 4 4m4 6q2 4 4 4h3m0-14h-3q-2 0-6 7t-6 7H3M18 2l3 3-3 3m0 8 3 3-3 3"/></symbol>
 <symbol id="turn" viewBox="0 0 24 24"><path d="M8 6C-1 8-1 16 11 16h3M8 13l4 3-4 3m8-13c8 2 8 8 2 9"/></symbol>
 </svg>
-<canvas id="world" tabindex="-1" aria-label="Bayfront Strike"></canvas>
+<canvas id="world" tabindex="-1" aria-label="PolyU Battleground"></canvas>
 <main id="front">
+<div id="portraits" aria-hidden="true"><i></i><b></b></div>
 <header>
 <div class="badge solo"><img src="icon.svg" alt="" width="40" height="40"><i></i><span data-t="solo">Single player</span><span data-t="bots">vs bots</span></div>
 <nav>
-<button id="store" class="tool" data-label="store"><svg><use href="#bag"/></svg><span data-t="store">Store</span></button>
+<button id="store" disabled class="tool" data-label="store"><svg><use href="#bag"/></svg><span data-t="store">Store</span></button>
 <button id="career" class="tool" data-label="profile" hidden><svg><use href="#medal"/></svg><span data-t="profile"></span></button>
 <label class="tool lang"><svg><use href="#globe"/></svg><span data-t="short">EN</span><svg class="down"><use href="#next"/></svg>
-<select id="language" data-label="language" aria-label="Language"><option value="en">English</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select></label>
-<button id="settings" class="tool" data-label="settings"><svg><use href="#gear"/></svg><span data-t="settings">Settings</span></button>
-<button id="full" class="tool" data-label="fullscreen"><svg><use href="#frame"/></svg></button>
+<game-choice id="language" data-label="language" aria-label="Language"><option value="en">English</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></game-choice></label>
+<button id="settings" disabled class="tool" data-label="settings"><svg><use href="#gear"/></svg><span data-t="settings">Settings</span></button>
+<button id="full" disabled class="tool" data-label="fullscreen"><svg><use href="#frame"/></svg></button>
 </nav>
 </header>
 <section class="lobby">
-<h1>BAYFRONT<br><em>STRIKE</em><i></i><i></i><i></i></h1>
-<div class="selection">
-<div id="modes" data-label="mode" role="group">
-<button data-mode="relay" data-t="relay" aria-pressed="true">Uplink</button>
-<button data-mode="clash" data-t="clash" aria-pressed="false">Team clash</button>
-<button data-mode="royale" aria-pressed="false"><span data-t="royale">Royale</span><small>100</small></button>
-<button data-mode="range" data-t="range" aria-pressed="false">Range</button>
+<h1 data-label="title" aria-label="PolyU Battleground"><span class="titleArt"><span class="hanTitle" aria-hidden="true"><b data-t="school"></b><span data-t="titleTail"></span></span><span id="wordmark" class="brandText" aria-hidden="true" lang="en"><span><b>P</b>oly<b>U</b></span> <span><b>B</b>attle<b>g</b>round</span></span></span></h1>
+<div id="promo" hidden>
+<p data-t="desktopOnly">Play on a computer with a keyboard and mouse.</p>
+<button type="button" id="promoCopy" class="primary"><svg><use href="#linkIcon"/></svg><span id="promoAction" aria-live="polite" data-t="copyLink">Copy link</span></button>
+<input id="promoLink" type="text" data-label="manualCopy" readonly hidden>
 </div>
-<p id="details"></p>
+<div class="selection">
+<div class="rosterChoice">
+<button id="online" type="button" aria-haspopup="dialog" aria-controls="room" disabled><svg><use href="#person"/></svg><span data-t="online">Play online</span><svg><use href="#next"/></svg></button>
+<div class="characterChoices">
+<label class="choice" id="avatarChoice" hidden><strong id="avatarName" data-t="animal">Animal</strong><svg class="down"><use href="#next"/></svg>
+<game-choice id="avatar" data-label="avatar"><option value="animal" data-t="animal" selected>Animal</option><option value="male" data-t="male">Male</option><option value="female" data-t="female">Female</option></game-choice></label>
+<label class="choice" id="speciesChoice" hidden><i id="speciesArt" aria-hidden="true"></i><strong id="speciesName"></strong><svg class="down"><use href="#next"/></svg>
+<game-choice id="species" data-label="species">
+<option value="0" data-t="panda">Panda</option>
+<option value="1" data-t="red-panda">Red panda</option>
+<option value="2" data-t="dog">Dog</option>
+<option value="3" data-t="cat">Cat</option>
+<option value="4" data-t="fox">Fox</option>
+<option value="5" data-t="rabbit">Rabbit</option>
+<option value="6" data-t="wolf">Wolf</option>
+<option value="7" data-t="ox">Ox</option>
+<option value="8" data-t="sheep">Sheep</option>
+<option value="9" data-t="lion">Lion</option>
+<option value="10" data-t="tiger">Tiger</option>
+<option value="11" data-t="koala">Koala</option>
+</game-choice></label>
+</div>
+</div>
+<div id="modes" data-label="mode" role="group">
+<button data-mode="royale" aria-pressed="true"><span data-t="royale">Solo Royale</span></button>
+<button data-mode="squad" aria-pressed="false"><span data-t="squad">Squad Royale</span></button>
+<button data-mode="campaign" aria-pressed="false"><span data-t="campaign">Solo Campaign</span></button>
+<button data-mode="coop" aria-pressed="false"><span data-t="coop">Squad Campaign</span></button>
+</div>
+<p id="details" aria-live="polite">Outlast 99 bots. Stay inside the ring.</p>
 <div id="match">
 <div class="choice">
-<button id="previous" data-label="prev"><svg><use href="#prev"/></svg></button>
-<button id="location" data-label="arena"><svg><use href="#marker"/></svg><span id="arena"></span></button>
-<button id="following" data-label="next"><svg><use href="#next"/></svg></button>
+<button id="previous" data-label="prev" hidden><svg><use href="#prev"/></svg></button>
+<button id="location" data-label="arena" disabled><svg><use href="#marker"/></svg><span id="arena">PolyU Main Campus</span></button>
+<button id="following" data-label="next" hidden><svg><use href="#next"/></svg></button>
 </div>
-<label class="choice difficulty"><svg><use href="#bars"/></svg><span id="difficulty"></span><svg class="down"><use href="#next"/></svg>
-<select id="level" data-label="level"><option value="easy" data-t="easy"></option><option value="normal" data-t="normal"></option><option value="expert" data-t="expert"></option></select></label>
+<label class="choice difficulty"><svg><use href="#bars"/></svg><span id="difficulty">Normal</span><svg class="down"><use href="#next"/></svg>
+<game-choice id="level" data-label="level"><option value="friendly" data-t="friendly">Friendly</option><option value="easy" data-t="easy">Easy</option><option value="normal" data-t="normal" selected>Normal</option><option value="hard" data-t="hard">Hard</option><option value="expert" data-t="expert">Pro</option></game-choice></label>
 </div>
 <div class="actions">
-<button id="play" class="primary" type="button"><span id="action">Play</span><svg><use href="#arrow"/></svg></button>
-<button id="continue" class="primary" hidden><span data-t="saved"></span><svg><use href="#arrow"/></svg></button>
+<button id="play" class="primary" type="button" disabled><span id="action">Play</span><svg><use href="#arrow"/></svg></button>
+<button id="continue" class="primary" hidden disabled><span data-t="saved"></span><svg><use href="#arrow"/></svg></button>
 </div>
 <div id="progress" role="status"><span data-t="loading">Loading</span><i><b></b></i><span id="percent">0%</span></div>
 <p id="storageNote" hidden></p>
@@ -80,14 +108,15 @@
 </section>
 <footer>
 <div id="web">
-<a class="lineLink" href="https://github.com/ottonicolo/Bayfront-Strike/releases/latest/download/Bayfront-Strike.zip" download="Bayfront-Strike.zip"><svg><use href="#download"/></svg><span data-t="download">Offline edition</span></a>
+<a class="lineLink" href="https://github.com/ottonicolo/PolyU-Battleground/releases/latest/download/PolyU-Battleground.zip" download="PolyU-Battleground.zip"><svg><use href="#download"/></svg><span data-t="download">Offline edition</span></a>
 <span class="linkNote">Windows / macOS · <span data-t="saves">Local saves</span></span>
 </div>
 <div id="portable" hidden><svg><use href="#medal"/></svg><span data-t="saves"></span></div>
-<div id="build" class="badge"><span id="nosave" data-t="noSave">Web · No saves</span><i></i>V1.1.1</div>
+<div id="build" class="badge"><span id="nosave" data-t="noSave">Web · No saves</span><i></i>V1.2.0</div>
 </footer>
 </main>
 <div id="hud" hidden>
+<div id="altimeter" hidden><b id="airHeight"></b><i><span></span></i><span id="airSpeed"></span></div>
 <div id="storm" hidden></div><div id="hurt"></div><div id="angle" hidden></div>
 <div class="top"><div class="scores"><b id="blue">0</b><span id="time">01:15</span><b id="red">0</b></div><div id="targetLine"></div><p id="task"></p></div>
 <div id="map"><canvas id="radar" width="270" height="368"></canvas><span class="badge" id="place"></span></div>
@@ -107,6 +136,7 @@
 <div id="spectating" hidden></div>
 <div id="tips"></div>
 <div id="fps" hidden></div>
+<div id="connection" role="status" hidden></div><div id="squadmates" hidden></div>
 </div>
 <div id="touch" hidden>
 <button id="pauseTouch" data-label="pause">Ⅱ</button>
@@ -122,8 +152,20 @@
 <button data-pad="ControlLeft" id="crouchTouch" data-t="ControlLeft"></button>
 <button data-pad="KeyB" id="buyTouch" data-t="KeyB"></button>
 </div>
+<section id="lesson" data-label="guideTitle" hidden>
+<div class="lessonTop"><span class="badge" data-t="guideTitle"></span><button id="introSkip" class="alt" data-t="skipIntro"></button></div>
+<div id="introAim"><i></i></div><canvas id="introMap" data-label="overview" hidden></canvas>
+<div class="instruction" aria-live="polite"><span id="introCount"></span><kbd id="introKey"></kbd><strong id="introText"></strong><button id="introDone" class="primary" data-t="introDone" hidden></button><i id="introProgress"></i></div>
+<span id="introAmmo"></span></section>
 <section id="board" hidden></section>
 <section id="overlay" hidden>
+<section id="welcome" class="panel compact" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" hidden>
+<div class="panelhead"><span class="kicker" data-t="guideTitle"></span><button id="welcomeClose" class="close" data-label="close"><svg><use href="#closeX"/></svg></button></div>
+<h2 id="welcomeTitle" data-t="chooseExperience"></h2>
+<button id="beginner" class="primary"><span><b data-t="beginner"></b><small data-t="learn"></small></span><svg><use href="#arrow"/></svg></button>
+<button id="veteran" class="alt"><span><b data-t="veteran"></b><small data-t="direct"></small></span><svg><use href="#next"/></svg></button>
+</section>
+<section id="room" role="dialog" aria-modal="true" aria-labelledby="partyTitle" hidden></section>
 <div id="tactical" role="dialog" aria-modal="true" data-label="overview" hidden></div>
 <div id="outfitter" role="dialog" aria-modal="true" data-label="store" hidden>
 <div class="closetHeader">
@@ -144,7 +186,7 @@
 <div id="sections" role="group" data-label="categories"></div>
 <div id="collection">
 <b id="itemName"></b>
-<select id="finishFilter" data-label="fxTab"></select>
+<game-choice id="finishFilter" data-label="fxTab"></game-choice>
 <button class="small" id="inventory" aria-pressed="false" data-t="owned"></button>
 </div>
 <div id="merch"></div>
@@ -164,15 +206,16 @@
 <div id="options" class="panel" hidden>
 <div class="panelhead"><h2 data-t="settings"></h2><button class="close" data-label="close"><svg><use href="#closeX"/></svg></button></div>
 <div class="prefs">
-<label><span data-t="perspective"></span><select id="perspective"><option value="first" data-t="firstPerson"></option><option value="third" data-t="thirdPerson"></option></select></label>
+<label><span data-t="perspective"></span><game-choice id="perspective"><option value="first" data-t="firstPerson"></option><option value="third" data-t="thirdPerson"></option></game-choice></label>
 <label><span data-t="audio"></span><input type="range" id="volume" step=".01" min="0" max="1"><output id="vol"></output></label>
 <label><span data-t="sens"></span><input type="range" id="sensitivity" min=".25" max="2.5" step=".05"><output id="sense"></output></label>
 <label><span data-t="fov"></span><input type="range" id="fov" min="58" max="94" step="1"><output id="view"></output></label>
-<label><span data-t="quality"></span><select id="quality"><option value="auto" data-t="auto"></option><option value="ultra" data-t="ultra"></option><option value="performance" data-t="performance"></option></select></label>
+<label><span data-t="quality"></span><game-choice id="quality"><option value="auto" data-t="auto"></option><option value="ultra" data-t="ultra"></option><option value="performance" data-t="performance"></option></game-choice></label>
 </div>
 <div class="panelhead"><h3 data-t="controls"></h3><button id="reset" class="small" data-t="reset"></button></div>
 <div id="keys"></div>
 <div id="keyStatus" role="status"></div>
+<button class="alt" id="replayIntro" data-t="replayIntro"></button>
 </div>
 <div id="shop" class="panel" hidden>
 <div class="panelhead"><h2 data-t="armory"></h2><button class="close" data-label="close"><svg><use href="#closeX"/></svg></button></div>
@@ -196,7 +239,7 @@
 <h3 id="question"></h3><p id="explain"></p>
 <button id="yes" class="primary"></button><button id="no" class="alt" data-t="cancel"></button>
 </div>
-<div id="error" class="panel compact" hidden><h2>Bayfront Strike</h2><p id="problem"></p><button class="primary" id="reload" data-t="retry">Retry</button></div>
+<div id="error" class="panel compact" hidden><h2 data-t="title">PolyU Battleground</h2><p id="problem"></p><button class="primary" id="reload" data-t="retry">Retry</button></div>
 </section>
 </body>
 </html>

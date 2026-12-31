@@ -2,7 +2,7 @@ import * as T from 'three'
 export const maps={}
 let clothing
 export function outfitMaps(){
-  clothing??=Promise.all(['faces','fabric'].map(async key=>{
+  clothing??=Promise.all(['faces','fabric','exhibits','muzzles','manes','eyelids'].map(async key=>{
     const image=await new T.TextureLoader().loadAsync('materials/'+key+'.webp')
     image.name=key;image.colorSpace=T.SRGBColorSpace
     image.anisotropy=8

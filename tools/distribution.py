@@ -3,7 +3,7 @@ import hashlib
 import re
 import shutil
 
-ARCHIVE = 'Bayfront-Strike.zip'
+ARCHIVE = 'PolyU-Battleground.zip'
 CHECKSUMS = 'SHA256SUMS'
 
 
@@ -22,7 +22,7 @@ def stage_pair(source, folder, destination, *, building=False):
     for path in (archive, sums):
         if path.is_symlink() or path.exists() and not path.is_file():
             raise FileExistsError(path)
-    if sums.exists() and not re.fullmatch(rb'[0-9a-f]{64}  Bayfront-Strike\.zip\r?\n?', sums.read_bytes()):
+    if sums.exists() and not re.fullmatch(rb'[0-9a-f]{64}  PolyU-Battleground\.zip\r?\n?', sums.read_bytes()):
         raise FileExistsError(sums)
     expected = checksum(source)
     if archive.exists() and not building:

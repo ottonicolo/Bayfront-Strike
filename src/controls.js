@@ -267,7 +267,7 @@ export function controls(profile,ui){
     sample.jump=pressed.has('Space')
     sample.fire=down.has('fire')||pressed.has('fire')
     sample.trigger=pressed.has('fire')
-    sample.use=down.has('KeyE')
+    sample.use=down.has('KeyE')||pressed.has('KeyE')
     sample.aim=down.has('aim')
     pressed.clear()
     return sample

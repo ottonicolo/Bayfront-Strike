@@ -1,10 +1,10 @@
 import AppKit
 import Foundation
 
-let official = URL(string: "https://ottonicolo.github.io/Bayfront-Strike/")!
+let official = URL(string: "https://ottonicolo.github.io/PolyU-Battleground/")!
 let local = Bundle.main.bundleURL.deletingLastPathComponent()
     .appendingPathComponent("release", isDirectory: true)
-    .appendingPathComponent("Bayfront Strike", isDirectory: true)
+    .appendingPathComponent("PolyU Battleground", isDirectory: true)
     .appendingPathComponent("Start.html", isDirectory: false)
 let present = (try? local.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
 let entry = present && FileManager.default.isReadableFile(atPath: local.path) ? local : official

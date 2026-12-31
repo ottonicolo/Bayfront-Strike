@@ -2,7 +2,8 @@ import argparse
 import os
 import sys
 from playwright.sync_api import sync_playwright
-from player import bundle, check, local_site
+from player import bundle, check, local_site, practice_fixture
+from portable import choose_veteran, launch_button
 
 software=os.environ.get('GITHUB_ACTIONS')=='true'
 
@@ -26,7 +27,7 @@ def launch(play,name):
         return play.webkit.launch(headless=True)
     args=['--mute-audio','--disable-background-networking']
     if software:args+=['--enable-unsafe-swiftshader','--use-angle=swiftshader']
-    if sys.platform=='darwin':
+    elif sys.platform=='darwin':
         args.append('--use-angle=metal')
     return play.chromium.launch(headless=True,channel=None if name=='chromium' else name,args=args)
 
@@ -96,7 +97,7 @@ def border(page):
 
 def exercise(browser,url,engine):
     errors=[]
-    page=browser.new_page(viewport={'width':1280,'height':720},service_workers='block',device_scale_factor=.5 if software else 1)
+    page=browser.new_page(viewport={'width':1280,'height':720},service_workers='block',device_scale_factor=.4 if software else 1)
     page.set_default_timeout(70000)
     page.add_init_script('globalThis.AudioContext=globalThis.webkitAudioContext=undefined')
     if engine in ['chrome','chromium']:
@@ -106,22 +107,23 @@ def exercise(browser,url,engine):
     gates=[]
     page.route('**/city.bin',lambda route:gates.append(route))
     with page.expect_request('**/city.bin',timeout=90000):
-        page.goto(url+'?mode=range',wait_until='domcontentloaded',timeout=90000)
+        page.goto(url+'?mode=campaign',wait_until='domcontentloaded',timeout=90000)
     page.wait_for_function("typeof readPlayer==='function'")
-    page.locator('#play').click()
-    wait(page,"a.state==='starting'&&document.body.dataset.loaded==='false'")
-    check(gates,'Expected a pending scene request')
-    wait(page,"['relative','locked'].includes(document.body.dataset.look)")
+    check(len(gates)==1 and page.locator('#play').is_disabled(),'Early launch before scene warmup')
+    released(page,'menu')
+    gates.pop().continue_()
+    page.wait_for_function("document.body.dataset.loaded==='true'",timeout=180000)
+    launch_button(page)
+    released(page,'welcome')
+    page.keyboard.press('Escape')
+    released(page,'menu')
+    launch_button(page)
+    choose_veteran(page,expected=True)
+    wait(page,"a.state==='playing'&&['relative','locked'].includes(document.body.dataset.look)")
     kind=page.evaluate('document.body.dataset.look')
     check(kind=='locked' or engine=='webkit','Native capture failed on '+engine)
     captured(page,kind)
-    page.keyboard.press('Escape')
-    released(page,'menu')
-    page.locator('#play').click()
-    captured(page,kind)
-    gates.pop().continue_()
-    page.wait_for_function("readPlayer().state==='playing'",timeout=90000)
-    captured(page,kind)
+    page.evaluate('stationaryOpponents()')
     move(page)
     check(page.evaluate('readPlayer().shots')==0,'Play fired a shot')
     page.keyboard.down('Alt')
@@ -137,6 +139,8 @@ def exercise(browser,url,engine):
     released(page,'shop')
     page.locator('#equip').click()
     captured(page,kind)
+    page.keyboard.press('Space')
+    wait(page,"a.phase==='live'")
     page.keyboard.press('Escape')
     released(page,'paused')
     page.locator('#resume').click()
@@ -177,23 +181,26 @@ def exercise(browser,url,engine):
     released(page,'paused')
     page.locator('#leave').click()
     released(page,'menu')
-    page.locator('#play').click()
+    launch_button(page)
+    choose_veteran(page,expected=False)
     captured(page,kind)
     move(page)
     check(not errors,str(errors))
     page.close()
-    print(engine,kind,'early start, cancel, aim, Alt, shop, Esc, blur, restart passed',flush=True)
+    print(engine,kind,'loading guard, welcome cancellation, aim, Alt, shop, Esc, blur, restart passed',flush=True)
 
 def hybrid(browser,url):
-    page=browser.new_page(viewport={'width':1152,'height':690},has_touch=True,service_workers='block')
+    page=browser.new_page(viewport={'width':1152,'height':690},has_touch=True,service_workers='block',device_scale_factor=.4 if software else 1)
     page.add_init_script("""
         const query=window.matchMedia
-        window.matchMedia=name=>name==='(pointer:coarse)'?{matches:true}:
-          name==='(any-pointer:fine)'?{matches:false}:query(name)
+        window.matchMedia=name=>['(pointer:coarse)','(any-pointer:fine)','(any-hover:hover)'].includes(name.replace(/ /g,''))?
+          {matches:true}:query.call(window,name)
     """)
-    page.goto(url+'?mode=range',wait_until='domcontentloaded')
-    page.wait_for_function("document.body.dataset.loaded==='true'",timeout=90000)
-    page.locator('#play').click()
+    page.goto(url+'?mode=campaign',wait_until='domcontentloaded')
+    page.wait_for_function("document.body.dataset.loaded==='true'",timeout=180000)
+    check(page.locator('body').get_attribute('data-entry')=='desktop','Hybrid device opened mobile preview')
+    launch_button(page)
+    choose_veteran(page,expected=True)
     captured(page,'locked')
     move(page)
     page.keyboard.press('Escape')
@@ -207,10 +214,13 @@ def hybrid(browser,url):
     print('chrome hybrid pointer switch passed',flush=True)
 
 def main():
+    global software
     parser=argparse.ArgumentParser()
     parser.add_argument('--browsers',nargs='+',choices=['chrome','msedge','webkit','chromium'],default=['chrome'])
+    parser.add_argument('--swiftshader',action='store_true')
     args=parser.parse_args()
-    with local_site(bundle()) as url,sync_playwright() as play:
+    software=software or args.swiftshader
+    with local_site(bundle(extra=practice_fixture)) as url,sync_playwright() as play:
         for engine in args.browsers:
             browser=launch(play,engine)
             try:

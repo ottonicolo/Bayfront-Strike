@@ -1,3 +1,4 @@
+import {sameSpace,spaceRay} from './storeys.js'
 import {Vector3} from 'three'
 import {clamp,slabTime} from './arena.js'
 
@@ -22,7 +23,7 @@ export function look(yaw,pitch,v=new Vector3()){
 }
 export function body(id,team,name){
   return {
-    id,name,team,position:new Vector3(),yaw:0,pitch:0,speed:0,crouch:0,grounded:true,sprint:false,moveX:0,moveZ:0,vy:0,
+    id,name,team,place:0,inside:false,useHeld:false,position:new Vector3(),yaw:0,pitch:0,speed:0,crouch:0,grounded:true,sprint:false,moveX:0,moveZ:0,vy:0,
     fire:10,hit:10,death:10,hp:100,shield:0,alive:true,respawn:0,grace:0,weapon:'rifle',primary:'rifle',ammo:supply(),
     reload:0,draw:1,bloom:0,shots:0,ads:0,punch:0,sway:0,kills:0,deaths:0,assists:0,streak:0,best:0,heads:0,
     progress:0,interact:-1,credits:0,objectives:0,damage:0,fired:0,hits:0,attackers:Array(10).fill(0),
@@ -50,10 +51,10 @@ function intersect(p,dir,a,range){
   return leg<range?{distance:leg,part:'legs'}:null
 }
 export function trace(arena,actors,source,from,dir){
-  const barrier=arena.wallDistance(from,dir)
+  const barrier=spaceRay(arena,source,from,dir)
   let distance=barrier,target=null,part=''
   for(const a of actors){
-    if(!a.alive||a.team===source.team)continue
+    if(!a.alive||a.drop&&a.drop.stage!=='landed'||a.team===source.team||!sameSpace(source,a))continue
     const result=intersect(from,dir,a,distance)
     if(result){target=a;distance=result.distance;part=result.part}
   }
