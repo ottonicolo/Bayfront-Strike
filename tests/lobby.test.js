@@ -591,7 +591,7 @@ test('Returning from a skipped introduction or the store always restores the Pla
     }
     const dependencies={
       avatarKind,characterArt,humans,isAnimal,portraitCell,species,forFace,
-      createProfile:()=>profile,createSound:()=>({setVolume:noop,unlock:noop,pause:noop}),
+      createProfile:()=>profile,createSound:()=>({setVolume:noop,prepare:noop,unlock:noop,pause:noop}),
       controls:()=>({enter:noop,leave:noop,quit:noop}),hud:()=>({}),store:()=>({open:noop,close:noop}),
       partyRoom:(p,hooks)=>(room={...hooks,open:noop,progress:n=>{room.percent=n},link:{state:{}}}),
       lobbyLink:()=>({}),bindLobby:(get,apply)=>change=apply,previewLook:noop,translate:noop,paintLobby:noop,t:key=>key,

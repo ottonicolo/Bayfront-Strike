@@ -144,23 +144,28 @@ function reserve(game,h){
     d.exit=i?Math.min(transit-.24,lead.drop.exit+i*.07):exitTime(d.x,d.z)
   }
 }
+const landingLimits=[32**2,Infinity]
 function select(game,a,x,z,initial=false){
   const {arena}=game,p=a.position,d=a.drop
   const left=duration-game.drop.time
   const reach=initial?Infinity:Math.max(0,Math.min((left-.9)*10,(p.y-4)*2.5))
   const field=airfield(arena)
-  let best=Infinity,chosen
-  for(const n of field){
-    let cost=sq(n.x-x,n.z-z)+n.penalty
-    if(cost>=best)continue
-    const distance=sq(n.x-p.x,n.z-p.z)
-    if(distance>reach*reach||!initial&&(n.y>p.y-2||distance>((p.y-n.y)*1.7)**2))continue
-    if(occupied(game,a,n,true)){
-      cost+=initial?72:5
-      if(cost>=best||occupied(game,a,n,false))continue
+  let chosen
+  for(const limit of landingLimits){
+    let best=limit
+    for(const n of field){
+      let cost=sq(n.x-x,n.z-z)+n.penalty
+      if(cost>=best)continue
+      const distance=sq(n.x-p.x,n.z-p.z)
+      if(distance>reach*reach||!initial&&(n.y>p.y-2||distance>((p.y-n.y)*1.7)**2))continue
+      if(occupied(game,a,n,true)){
+        cost+=initial?72:5
+        if(cost>=best||occupied(game,a,n,false))continue
+      }
+      if(!initial&&p.y<108&&skyline(arena,p,n.x,n.z)+1.25>p.y)continue
+      chosen=n;best=cost
     }
-    if(!initial&&p.y<108&&skyline(arena,p,n.x,n.z)+1.25>p.y)continue
-    chosen=n;best=cost
+    if(chosen)break
   }
   if(chosen){
     d.x=chosen.x;d.y=chosen.y;d.z=chosen.z;d.roof=0

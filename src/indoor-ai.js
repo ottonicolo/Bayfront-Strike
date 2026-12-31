@@ -5,9 +5,9 @@ import {canStand,storey} from './storeys.js'
 import {roofRoute} from './roof-walk.js'
 
 const rooms=new WeakMap()
-const rows=69,cols=66
+const rows=69,cols=66,cell=.25,scan=2
 const firstX=-6.75,firstZ=-8.5
-const gx=n=>firstX+(n%cols)*.25,gz=n=>firstZ+Math.floor(n/cols)*.25
+const gx=n=>firstX+(n%cols)*cell,gz=n=>firstZ+Math.floor(n/cols)*cell
 const square=(x,z)=>x*x+z*z
 const mid=-7.8,left=-8.9,right=-6.7
 const exit=Object.freeze({u:right,v:4.25})
@@ -27,38 +27,56 @@ function grid(h,i){
     if((x< -5.6&&z<3)||!canStand(h,i,x,z,.43))continue
     open[k]=1;ids.push(k)
   }
-  return floors[i]={ids,open,queue:new Uint16Array(ids.length),out:new Int16Array(open.length),goal:-1}
+  return floors[i]={ids,open,routes:[],cursor:0}
 }
 function closest(g,x,z){
   let best=Infinity,id=-1
+  const col=Math.round((x-firstX)/cell),row=Math.round((z-firstZ)/cell)
+  const endX=Math.min(col+scan,cols-1),endZ=Math.min(row+scan,rows-1)
+  for(let j=Math.max(0,row-scan);j<=endZ;j++)for(let i=Math.max(0,col-scan);i<=endX;i++){
+    const k=j*cols+i
+    if(!g.open[k])continue
+    const d=square(gx(k)-x,gz(k)-z)
+    if(d<best){best=d;id=k}
+  }
+  if(best<((scan+.5)*cell)**2)return id
+  best=Infinity
   for(const k of g.ids){
     const d=square(gx(k)-x,gz(k)-z)
     if(d<best){best=d;id=k}
   }
   return id
 }
-function fill(g,k){
-  if(g.goal===k)return
-  const {open,queue,out}=g
-  out.fill(-1);out[k]=k;queue[0]=k;g.goal=k
+const neighbors=[-1,1,cols,-cols]
+const queue=new Uint16Array(cols*rows)
+function directions(g,k){
+  const {open,routes}=g
+  for(const route of routes)if(route.goal===k)return route.out
+  const route=routes[g.cursor]??={goal:-1,out:new Int16Array(open.length)}
+  g.cursor=(g.cursor+1)%4
+  route.goal=k
+  const {out}=route
+  out.fill(-1);out[k]=k;queue[0]=k
   let n=1
   for(let i=0;i<n;i++){
     const p=queue[i]
-    for(const q of [p-1,p+1,p+cols,p-cols]){
+    for(const offset of neighbors){
+      const q=p+offset
       if(!open[q]||out[q]!==-1||Math.abs(q%cols-p%cols)>1)continue
       out[q]=p;queue[n++]=q
     }
   }
+  return out
 }
 export function roomDirection(h,i,x,z,target=exit){
   if(free(h,i,x,z,target.u,target.v))return target
   const g=grid(h,i),near=closest(g,x,z),end=closest(g,target.u,target.v)
   if(near<0||end<0)return exit
-  fill(g,end)
-  if(g.out[near]<0)return target===exit?exit:roomDirection(h,i,x,z)
+  const out=directions(g,end)
+  if(out[near]<0)return target===exit?exit:roomDirection(h,i,x,z)
   let p=near
   for(let j=0;j<20&&p!==end;j++){
-    const next=g.out[p]
+    const next=out[p]
     if(j&&!free(h,i,x,z,gx(next),gz(next)))break
     p=next
   }

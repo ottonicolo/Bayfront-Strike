@@ -30,6 +30,24 @@ export function surfaceAt(h,p,inside=true){
   return base+top
 }
 const headroom=h=>Math.min(storeyHeight(h)-1.91,storeyHeight(h)*.5-.16)
+const obstacles=new WeakMap(),empty=[]
+const margin=.7,across=12
+const sector=x=>clamp(Math.floor(x*.5)+across/2,0,across-1)
+function nearbyFurniture(h,i,u,v,pad){
+  if(pad>=margin)return furnishings(h,i)
+  let floors=obstacles.get(h)
+  if(!floors){floors=[];obstacles.set(h,floors)}
+  let cells=floors[i]
+  if(!cells){
+    cells=floors[i]=new Array(across*across)
+    for(const b of furnishings(h,i)){
+      const x0=sector(b.x-b.w*.5-margin),x1=sector(b.x+b.w*.5+margin)
+      const z0=sector(b.z-b.d*.5-margin),z1=sector(b.z+b.d*.5+margin)
+      for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)(cells[across*z+x]??=[]).push(b)
+    }
+  }
+  return cells[across*sector(v)+sector(u)]??empty
+}
 export function canStand(h,i,u,v,pad=bodyWidth,feet=0){
   if(!i&&h.plan&&v>9-pad){
     const {entry,end,left,right}=h.plan
@@ -48,7 +66,7 @@ export function canStand(h,i,u,v,pad=bodyWidth,feet=0){
   }
   if(i===h.floors&&(u> -5.6-pad||v>6.6-pad))return false
   if(u>=-5.6&&i<h.floors){
-    for(const b of furnishings(h,i)){
+    for(const b of nearbyFurniture(h,i,u,v,pad)){
       if(Math.abs(u-b.x)<b.w*.5+pad&&Math.abs(v-b.z)<b.d*.5+pad&&(b.h>feet||b.h>headroom(h)))return false
     }
   }

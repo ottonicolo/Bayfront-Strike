@@ -294,3 +294,41 @@ test('Approach cameras stay clear of the campus roofs through full turns near to
   }
   assert.ok(samples>3000)
 })
+
+test('Canopies upload visible transforms and keep colors until their order or team changes',()=>{
+  const game=planeGame(),rig=createAirlift(),eye=new T.Vector3()
+  const a=game.hero
+  a.position.set(0,0,0)
+  a.drop.stage='chute'
+  const b={...a,id:1,team:1,position:new T.Vector3(107,0,0)}
+  const c={...a,id:2,team:2,position:new T.Vector3(128,0,0)}
+  game.actors.push(b,c)
+  const far=mesh(rig,'Distant parafoils')
+  const m=far.instanceMatrix,tint=far.instanceColor
+  try{
+    rig.update(game,eye)
+    assert.equal(far.count,2)
+    assert.equal(m.updateRanges[0].count,32)
+    assert.equal(tint.updateRanges[0].count,6)
+    const v=tint.version,first=tint.array.slice(0,3)
+    m.clearUpdateRanges()
+    tint.clearUpdateRanges()
+    b.position.x++
+    rig.update(game,eye)
+    assert.equal(tint.version,v)
+    assert.equal(m.updateRanges[0].count,32)
+    b.position.x=140
+    rig.update(game,eye)
+    assert.equal(tint.version,v+1)
+    assert.deepEqual(tint.array.slice(3,6),first)
+    c.team=b.team
+    rig.update(game,eye)
+    assert.equal(tint.version,v+2)
+    assert.deepEqual(tint.array.slice(0,3),first)
+    b.drop={stage:'fall'}
+    rig.update(game,eye)
+    assert.equal(far.count,1)
+    assert.equal(m.updateRanges[0].count,16)
+    assert.equal(tint.version,v+2)
+  }finally{rig.dispose()}
+})

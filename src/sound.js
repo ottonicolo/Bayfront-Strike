@@ -195,6 +195,30 @@ export function createSound(){
   let context,bus,limiter,ceiling,paused=false,disposed=false,volume=.76,sleepTimer=0
   const voices=new Set(),buffers=new Map()
   let shotIndex=0,footIndex=0,lastShot=-1,lastEmpty=-1
+  function cue(source,type,profile,critical,variant){
+    const id=type+'/'+profile.spring+'/'+variant+'/'+critical
+    if(!buffers.has(id))buffers.set(id,synth(source,type,profile,critical,variant))
+    return buffers.get(id)
+  }
+  async function prepare(){
+    if(disposed||!volume||typeof globalThis.AudioBuffer!=='function')return
+    const source={createBuffer:(numberOfChannels,length,sampleRate)=>new AudioBuffer({numberOfChannels,length,sampleRate})}
+    const common=['land','step','jump','hurt','hit','kill','start','buy']
+    const queue=[]
+    for(const type of common){
+      for(let i=0;i<(type==='step'?4:1);i++)queue.push([type,profiles.rifle,false,i])
+      if(type==='hit'||type==='kill')queue.push([type,profiles.rifle,true,0])
+    }
+    for(const profile of Object.values(profiles)){
+      for(let i=0;i<3;i++)queue.push(['shot',profile,false,i])
+      for(const type of ['reload','empty','draw'])queue.push([type,profile,false,0])
+    }
+    for(const args of queue){
+      await new Promise(resolve=>setTimeout(resolve,6))
+      if(disposed||!volume||context)return
+      try{cue(source,...args)}catch{return}
+    }
+  }
   function level(value){
     if(!bus)return
     const now=context.currentTime
@@ -292,10 +316,8 @@ export function createSound(){
     }
     const variant=shot?(shotIndex++%3):type==='step'?footIndex++%4:0
     const critical=!!head&&(type==='hit'||type==='kill')
-    const id=[type,profile.spring,variant,critical].join('/')
-    if(!buffers.has(id))buffers.set(id,synth(context,type,profile,critical,variant))
     const source=context.createBufferSource(),gain=context.createGain()
-    source.buffer=buffers.get(id)
+    source.buffer=cue(context,type,profile,critical,variant)
     source.playbackRate.value=type==='reload'?1:1+(.5-Math.random())*(shot?.062:type==='step'?.129:.019)
     const rapid=local&&shot&&now-lastShot<.137
     if(local&&shot)lastShot=now
@@ -336,5 +358,5 @@ export function createSound(){
     context?.close().catch(()=>{})
     context=bus=limiter=ceiling=null
   }
-  return {unlock,setVolume,play,pause,resume,dispose}
+  return {prepare,unlock,setVolume,play,pause,resume,dispose}
 }

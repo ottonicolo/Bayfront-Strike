@@ -163,3 +163,47 @@ test('Reload, damage, collapse, fade and respawn do not change the batches',()=>
   assert.equal(pulse.getZ(0),0)
   assert.ok(meshes.every((mesh,i)=>frames.group.children[i]===mesh))
 })
+
+test('Moving batches keep static gear on the GPU and refresh only affected channels',()=>{
+  const frames=createFrames(200)
+  const crowd=Array.from({length:200},(_,i)=>({...actor(i),id:i}))
+  const clothes=crowd.map((_,i)=>({dye:i%16}))
+  const head=frames.group.getObjectByName('Helmet')
+  const {pulse,outfit}=head.geometry.attributes
+  const matrix=head.instanceMatrix
+  const update=()=>frames.update(crowd,2,1/60,clothes)
+  try{
+    update()
+    const versions=[matrix.version,pulse.version,outfit.version]
+    const range=matrix.updateRanges[0]
+    for(const a of [matrix,pulse,outfit])a.clearUpdateRanges()
+    for(const a of crowd)a.yaw+=.6
+    update()
+    assert.deepEqual([matrix.version,pulse.version,outfit.version],[versions[0]+1,versions[1],versions[2]])
+    assert.equal(range,matrix.updateRanges[0])
+    assert.equal(range.count,3200)
+    crowd[57].hit=0
+    update()
+    assert.equal(pulse.version,versions[1]+1)
+    assert.ok(pulse.getY(57)>.9)
+    assert.equal(outfit.version,versions[2])
+    clothes[57].dye=12
+    update()
+    assert.equal(outfit.version,versions[2]+1)
+    assert.equal(outfit.getX(57),12)
+    assert.equal(pulse.version,versions[1]+1)
+    const other=crowd.pop()
+    update()
+    assert.equal(matrix.updateRanges[0].count,199*16)
+    crowd.push(other)
+    update()
+    assert.equal(outfit.updateRanges[0].count,200*4)
+    assert.equal(pulse.updateRanges[0].count,200*4)
+    const seed=outfit.getW(0)
+    crowd[0]=null
+    update()
+    assert.notEqual(outfit.getW(0),seed)
+    assert.equal(pulse.getX(0),1)
+    assert.equal(outfit.getX(56),12)
+  }finally{frames.dispose()}
+})

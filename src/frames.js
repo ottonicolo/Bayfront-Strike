@@ -321,6 +321,11 @@ export function createFrames(count){
     geometry.setAttribute('outfit',outfit.setUsage(T.DynamicDrawUsage))
     const mesh=new T.InstancedMesh(geometry,mat,capacity)
     mesh.name=name
+    mesh.matrixAutoUpdate=false
+    mesh.userData={
+      matrixRange:{start:0,count:0},styleRange:{start:0,count:0},
+      outfitChanged:false,pulseChanged:false
+    }
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.frustumCulled=false
     mesh.receiveShadow=mat===material||mat===portrait
@@ -389,11 +394,18 @@ export function createFrames(count){
   const levels=new Int8Array(count),air={},grip=new T.Vector3()
   let team,flash,dissolve,reload,dye,fx,face,seed,width
 
+  function writeStyle(attr,i,a,b,c,d){
+    const data=attr.array,k=i*4
+    if(data[k]===a&&data[k+1]===b&&data[k+2]===c&&data[k+3]===d)return false
+    attr.setXYZW(i,a,b,c,d)
+    return true
+  }
   function put(mesh,m,signal=team,motion=reload){
     const i=mesh.count++
     mesh.setMatrixAt(i,world.multiplyMatrices(root,m))
-    mesh.geometry.attributes.outfit.setXYZW(i,dye,fx,face,seed)
-    mesh.geometry.attributes.pulse.setXYZW(i,signal,flash,dissolve,motion)
+    const {outfit,pulse}=mesh.geometry.attributes
+    if(writeStyle(outfit,i,dye,fx,face,Math.fround(seed)))mesh.userData.outfitChanged=true
+    if(writeStyle(pulse,i,Math.fround(signal),Math.fround(flash),Math.fround(dissolve),Math.fround(motion)))mesh.userData.pulseChanged=true
   }
   function place(m,point,pitch,yaw,roll){
     angle.set(pitch,yaw,roll)
@@ -662,11 +674,21 @@ export function createFrames(count){
       mesh.visible=mesh.count>0
       if(mesh.visible){
         const matrix=mesh.instanceMatrix,signal=mesh.geometry.attributes.pulse,outfit=mesh.geometry.attributes.outfit
-        matrix.clearUpdateRanges();signal.clearUpdateRanges();outfit.clearUpdateRanges()
-        matrix.addUpdateRange(0,mesh.count*16)
-        signal.addUpdateRange(0,mesh.count*4)
-        outfit.addUpdateRange(0,mesh.count*4)
-        matrix.needsUpdate=signal.needsUpdate=outfit.needsUpdate=true
+        const cache=mesh.userData
+        const grew=cache.styleRange.count<mesh.count*4
+        cache.matrixRange.count=mesh.count*16
+        cache.styleRange.count=mesh.count*4
+        matrix.updateRanges[0]=cache.matrixRange
+        matrix.needsUpdate=true
+        if(grew||cache.pulseChanged){
+          signal.updateRanges[0]=cache.styleRange
+          signal.needsUpdate=true
+        }
+        if(grew||cache.outfitChanged){
+          outfit.updateRanges[0]=cache.styleRange
+          outfit.needsUpdate=true
+        }
+        cache.pulseChanged=cache.outfitChanged=false
       }
     }
   }

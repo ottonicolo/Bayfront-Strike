@@ -614,6 +614,7 @@ async function load(){
   if(initializing||state==='outfitter')return
   initializing=true
   try{
+    audio.prepare()
     stage=await initStage($('world'),profile.options,progress,profile.locker)
     enter()
   }catch(e){

@@ -295,18 +295,19 @@ function attach(scene,camera,items,reduced=false){
   const lo=new Vector3(),hi=new Vector3()
   const visible=b=>clipped(b,frustum,lo,hi)&&(!inside||throughDoor(lo,hi,position,door))&&!covered(lo,hi,planes,n)
   scene.onBeforeRender=(renderer,scene,eye)=>{
-    if(eye!==camera)return reset()
+    if(eye!==camera&&!eye.passageProjection)return reset()
     position.setFromMatrixPosition(eye.matrixWorld).applyMatrix4(inverse)
     clip.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse).multiply(basis)
     frustum.setFromProjectionMatrix(clip)
     inside=foyer.containsPoint(position)
     door=inside&&frustum.intersectsBox(opening)
     n=shade(position,planes)
-    const pixels=.5*(renderer?.domElement?.height||540)*eye.projectionMatrix.elements[5]
+    const focal=eye.passageProjection||eye.projectionMatrix.elements[5]
+    const pixels=.5*(renderer?.domElement?.height||540)*focal
     const coarse=typeof reduced==='function'?reduced():reduced
     if(previous&&!coarse)reset()
     previous=coarse
-    const zoom=Math.min(4,Math.max(.85,eye.projectionMatrix.elements[5]*.733))
+    const zoom=Math.min(4,Math.max(.85,focal*.733))
     for(const {box,o,reach,parts,count,detail,cutoff,batches} of items){
       const distance=reach||detail||cutoff?box.distanceToPoint(position):0
       if(cutoff)cutoff.close=!coarse||distance<cutoff.limit*zoom*(cutoff.close?1.11:.89)

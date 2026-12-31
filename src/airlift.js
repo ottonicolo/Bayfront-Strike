@@ -534,7 +534,9 @@ export function createAirlift(){
   })
   function batch(name,geometry,material,capacity,tint=false){
     const object=new T.InstancedMesh(geometry,material,capacity)
+    object.matrixAutoUpdate=false
     object.frustumCulled=false
+    object.userData={matrixRange:{start:0,count:0},colorRange:{start:0,count:0},colorChanged:false}
     object.instanceMatrix.setUsage(T.DynamicDrawUsage)
     if(tint){
       object.setColorAt(0,colors[0])
@@ -570,7 +572,7 @@ export function createAirlift(){
       const p=a.position
       const dist=(p.x-eye.x)**2+(p.y-eye.y)**2+(p.z-eye.z)**2
       if(a!==view){
-        if(dist>330**2)continue
+        if(dist>330**2||stage==='fall'&&dist>=32**2)continue
         sphere.center.set(p.x,p.y+3.14,p.z);sphere.radius=5.4
         if(frustum&&!frustum.intersectsSphere(sphere))continue
       }
@@ -620,7 +622,13 @@ export function createAirlift(){
       matrix.makeRotationFromEuler(angles).scale(scale.set(spread,pull,depth))
       matrix.setPosition(p.x,p.y+air.hip+.488,p.z)
       mesh.setMatrixAt(mesh.count,matrix)
-      mesh.setColorAt(mesh.count++,colors[game.squadSize>1?(a.team*3+1)&7:(a.id*5+1)&7])
+      const tint=colors[game.squadSize>1?(a.team*3+1)&7:(a.id*5+1)&7]
+      const values=mesh.instanceColor.array,k=mesh.count*3
+      if(values[k]!==Math.fround(tint.r)||values[k+1]!==Math.fround(tint.g)||values[k+2]!==Math.fround(tint.b)){
+        mesh.setColorAt(mesh.count,tint)
+        mesh.userData.colorChanged=true
+      }
+      mesh.count++
     }
     if(view?.drop?.stage==='fall'){
       const speed=clamp((-(view.vy||0)-4)/28)
@@ -645,8 +653,19 @@ export function createAirlift(){
       mesh.visible=mesh.count>0
       if(!mesh.visible)continue
       group.visible=true
+      const cache=mesh.userData
+      cache.matrixRange.count=mesh.count*16
+      mesh.instanceMatrix.updateRanges[0]=cache.matrixRange
       mesh.instanceMatrix.needsUpdate=true
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+      if(mesh.instanceColor){
+        const grew=cache.colorRange.count<mesh.count*3
+        cache.colorRange.count=mesh.count*3
+        if(grew||cache.colorChanged){
+          mesh.instanceColor.updateRanges[0]=cache.colorRange
+          mesh.instanceColor.needsUpdate=true
+          cache.colorChanged=false
+        }
+      }
     }
   }
   function warm(fn){

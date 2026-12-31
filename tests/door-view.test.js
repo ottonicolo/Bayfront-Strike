@@ -6,7 +6,7 @@ import {Battle} from '../src/battle.js'
 import {placement} from '../src/field.js'
 import {buildings} from '../src/places.js'
 import {body} from '../src/ordnance.js'
-import {opening,throughCamera} from '../src/door-view.js'
+import {opening,throughCamera,cropDoor} from '../src/door-view.js'
 import {validPlace} from '../src/storeys.js'
 import {travelBuilding} from '../src/indoor-ai.js'
 
@@ -61,4 +61,33 @@ test('An isolated rooftop patrol keeps moving along the ledge without walking in
     travelled=Math.max(travelled,a.position.distanceTo(start))
   }
   assert.ok(travelled>4)
+})
+test('A doorway uses only its projected pixels while preserving screen positions at every campus entrance',()=>{
+  const target=new T.WebGLRenderTarget(1440,810)
+  for(const id of ['campus',...arenas]){
+    const arena=getArena(id),field=placement(arena),matrix=field.group.matrixWorld
+    for(const h of buildings(arena))for(const roof of [true,false])for(const inside of [true,false]){
+      const gate=roof?h.plan.hatch:h.door
+      const {s,c,yaw}=h.plan
+      const door={gate,h,roof,inside}
+      const eye=new T.PerspectiveCamera(72,1440/810,.065,2200)
+      const d=inside?-6:6
+      eye.position.set(gate.x+d*s,gate.y+1.61,gate.z+d*c).applyMatrix4(matrix)
+      eye.rotation.set(-.08,yaw+field.angle+(inside?Math.PI:0)+.26,0,'YXZ')
+      eye.updateMatrixWorld(true)
+      const other=throughCamera(eye,field,door)
+      assert.ok(cropDoor(other,field,door,target))
+      const {x,y,z:w,w:height}=target.viewport
+      assert.ok(target.scissorTest&&target.scissor.equals(target.viewport))
+      assert.ok(w*height<.12*1440*810)
+      for(const u of [-1,0,1])for(const dy of [.01,1,2.09]){
+        const p=new T.Vector3(gate.x+c*u,gate.y+dy,gate.z-s*u).applyMatrix4(matrix)
+        const q=p.clone().project(eye),a=p.project(other)
+        assert.ok(Math.abs(a.x)<1&&Math.abs(a.y)<1)
+        assert.ok(Math.abs((q.x+1)*720-x-(a.x+1)*w*.5)<1e-6)
+        assert.ok(Math.abs((q.y+1)*405-y-(a.y+1)*height*.5)<1e-6)
+      }
+    }
+  }
+  target.dispose()
 })

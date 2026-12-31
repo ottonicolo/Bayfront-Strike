@@ -11,7 +11,7 @@ export function createHalls(){
   group.name='PolyU interiors'
   group.add(new T.HemisphereLight(0xfff8eb,0xe3efff,2.04),sun,sun.target)
   const kit=workshop(),layers=new Map()
-  let current=null,lang=-1,center=-1,disposed=false
+  let current=null,lang=-1,center=-1,disposed=false,standby=null
   function release(layer){
     group.remove(layer)
     layer.traverse(mesh=>{
@@ -23,11 +23,28 @@ export function createHalls(){
       }
     })
   }
-  function clear(){
-    for(const layer of layers.values())release(layer)
+  function discard(){
+    if(!standby)return
+    for(const layer of standby.layers)release(layer)
+    standby=null
+  }
+  function switchHouse(house,locale){
+    const reuse=lang===locale&&standby?.house===house?standby.layers:null
+    if(reuse)standby=null
+    else discard()
+    if(center===0&&lang===locale)standby={house:current,layers:[]}
+    for(const [i,layer] of layers){
+      if(standby&&i<2){
+        layer.removeFromParent()
+        standby.layers.push(layer)
+      }else release(layer)
+    }
     layers.clear()
-    current=null
-    center=-1
+    if(reuse)for(const layer of reuse){
+      layers.set(layer.userData.level,layer)
+      group.add(layer)
+    }
+    current=house;lang=locale;center=-1
   }
   function allocate(house,i,lang){
     const layer=new T.Group(),stair=new T.Group(),room=new T.Group()
@@ -56,8 +73,7 @@ export function createHalls(){
     if(disposed||!house||!house.floors)return reset()
     const locale=languageIndex(),h=storeyHeight(house),elevation=(eye?.y??house.base)-house.base
     if(house!==current||lang!==locale){
-      clear()
-      current=house;lang=locale
+      switchHouse(house,locale)
       kit.height.value=h
       group.position.set(house.plan.x,house.base,house.plan.z)
       group.rotation.y=house.plan.yaw
@@ -66,6 +82,7 @@ export function createHalls(){
     const i=Math.min(house.floors,Math.max(0,Number.isInteger(level)?level:Math.floor(elevation/h)))
     if(center!==i){
       center=i
+      if(i>1)discard()
       for(const [j,layer] of layers){
         if(Math.abs(i-j)>2){release(layer);layers.delete(j)}
         else layer.visible=Math.abs(i-j)<=1
@@ -82,7 +99,7 @@ export function createHalls(){
   }
   function dispose(){
     if(disposed)return
-    reset();clear()
+    reset();switchHouse(null,-1)
     kit.dispose()
     group.clear()
     disposed=true
@@ -192,16 +209,25 @@ function workshop(){
     for(let k=0;k<uv.count;k++)uv.setXY(k,.003+.5*(i%2)+.494*uv.getX(k),.003+(i<2?.5:0)+.494*uv.getY(k))
     models['exhibit'+i]=[plane,gallery]
   }
-  const colors=new Map()
+  const colors=new Map(),buffers=new Map()
+  function buffer(key){
+    let batch=buffers.get(key)
+    if(!batch){
+      batch={poses:new Float32Array(16*16),tones:new Float32Array(16*3)}
+      buffers.set(key,batch)
+    }
+    batch.count=0
+    return batch
+  }
   function color(hex){
     if(!colors.has(hex))colors.set(hex,new T.Color(hex))
     return colors.get(hex)
   }
   function dispose(){
     for(const item of new Set(Object.values(models).flat()))item.dispose()
-    colors.clear()
+    colors.clear();buffers.clear()
   }
-  return {models,color,dispose,height}
+  return {models,color,dispose,height,buffer}
 }
 
 function drawing(kit,node){
@@ -210,10 +236,16 @@ function drawing(kit,node){
   const direction=new T.Vector3(),up=new T.Vector3(0,1,0),q=new T.Quaternion()
   function at(x=0,z=0,angle=0){ox=x;oz=z;heading=angle;c=Math.cos(angle);s=Math.sin(angle)}
   function push(key,x,y,z,w,h,d,tone){
-    const batch=batches[key]??={poses:[],tones:[]}
+    const batch=batches[key]??=kit.buffer(key)
+    const i=batch.count++
+    if(i*16===batch.poses.length){
+      const poses=new Float32Array(i*32),tones=new Float32Array(i*6)
+      poses.set(batch.poses);tones.set(batch.tones)
+      batch.poses=poses;batch.tones=tones
+    }
     matrix.setPosition(ox+c*x+s*z,y,oz+c*z-s*x).scale(size.set(w,h,d))
-    matrix.toArray(batch.poses,batch.poses.length)
-    kit.color(tone).toArray(batch.tones,batch.tones.length)
+    matrix.toArray(batch.poses,i*16)
+    kit.color(tone).toArray(batch.tones,i*3)
   }
   function box(x,y,z,w,h,d,tone,key='enamel',yaw=0,pitch=0,roll=0){
     if(pitch||roll)matrix.makeRotationFromEuler(rot.set(pitch,heading+yaw,roll,'YXZ'))
@@ -229,11 +261,11 @@ function drawing(kit,node){
   }
   function shadow(x,z,w,d){box(x,.011,z,w,1,d,0x191b20,'shadow')}
   function finish(){
-    for(const [key,{poses,tones}] of Object.entries(batches)){
-      const mesh=new T.InstancedMesh(...kit.models[key],poses.length/16)
+    for(const [key,{poses,tones,count}] of Object.entries(batches)){
+      const mesh=new T.InstancedMesh(...kit.models[key],count)
       mesh.name=key
-      mesh.instanceMatrix.array.set(poses)
-      mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(tones),3)
+      mesh.instanceMatrix.array.set(poses.subarray(0,count*16))
+      mesh.instanceColor=new T.InstancedBufferAttribute(tones.slice(0,count*3),3)
       mesh.frustumCulled=false
       mesh.renderOrder=key==='glass'?2:key==='shadow'?1:0
       node.add(mesh)
@@ -251,32 +283,38 @@ function signage(node){
     if(!globalThis.document?.createElement||!signs.length)return
     const canvas=document.createElement('canvas'),pen=canvas.getContext('2d')
     if(!pen)return
-    const width=1024,rows=new Map()
-    let left=0,top=0,row=0
+    const font='700 96px "Badge","Harbor",Arial,sans-serif'
+    const rows=new Map(),lines=[]
+    pen.font=font;pen.textAlign='center'
     for(const a of signs){
       if(rows.has(a.text))continue
-      const w=Math.min(width,Math.ceil(a.w/a.h*108)+12),h=120
-      if(left+w>width){top+=row;left=0}
-      rows.set(a.text,{x:left,y:top,w,h})
-      left+=w;row=h
+      const span=Math.min(1024,Math.ceil(a.w/a.h*108)+12)
+      const m=pen.measureText?.(a.text)
+      const half=m?Math.max(m.width*.5,m.actualBoundingBoxLeft??0,m.actualBoundingBoxRight??0):span
+      const trim=Math.max(0,Math.floor(span*.5-half-12))
+      rows.set(a.text,{w:span-2*trim,h:120,span})
     }
-    const height=top+row
+    for(const rect of [...rows.values()].sort((a,b)=>b.w-a.w)){
+      let line=lines.findIndex(end=>end+rect.w<=1024)
+      if(line<0){line=lines.length;lines.push(0)}
+      rect.x=lines[line];rect.y=line*rect.h
+      lines[line]+=rect.w
+    }
+    const width=Math.max(...lines),height=lines.length*120
     canvas.width=width;canvas.height=height
     pen.fillStyle='white'
-    pen.textAlign='center';pen.textBaseline='middle'
-    for(const [text,{x,y,w,h}] of rows){
-      pen.font='700 96px "Badge","Harbor",Arial,sans-serif'
-      pen.fillText(text,x+w/2,y+h*.52,w-16)
-    }
+    pen.font=font;pen.textAlign='center';pen.textBaseline='middle'
+    for(const [text,{x,y,w,h,span}] of rows)pen.fillText(text,x+w/2,y+h*.52,span-16)
     const tex=new T.CanvasTexture(canvas)
     tex.colorSpace=T.SRGBColorSpace
     tex.anisotropy=4
     const p=[],uv=[],colors=[],indices=[]
     for(const a of signs){
-      const {x,y,w,h}=rows.get(a.text),c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+      const {x,y,w,h,span}=rows.get(a.text),c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+      const widthOnWall=a.w*(w-6)/(span-6)
       const base=p.length/3,color=new T.Color(a.tone)
       for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-        p.push(a.x+c*(u-.5)*a.w,a.y+(v-.5)*a.h,a.z-s*(u-.5)*a.w)
+        p.push(a.x+c*(u-.5)*widthOnWall,a.y+(v-.5)*a.h,a.z-s*(u-.5)*widthOnWall)
         colors.push(color.r,color.g,color.b)
         uv.push((x+3+u*(w-6))/width,1-(y+3+(1-v)*(h-6))/height)
       }

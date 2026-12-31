@@ -261,6 +261,8 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
         weapon.warm((layer,cam)=>r.compileAsync(layer,cam))
       ])
       if(roomReady)await r.compileAsync(bodies.group,camera,indoors.scene)
+      await yieldStage()
+      const passages=roomReady?passage.warm(r,camera,scene,indoors):null
       progress(93)
       let start=performance.now()
       for(const texture of [resources.cube,...Object.values(maps)]){
@@ -269,6 +271,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
         await yieldStage()
         start=performance.now()
       }
+      await passages
       progress(95)
       await yieldStage()
       env=ready
@@ -280,12 +283,13 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
         await yieldStage()
         progress(96)
         function draw(){
-          if(r.shadowMap.enabled)return r.render(scene,camera)
+          if(r.shadowMap.enabled)r.render(scene,camera)
           const cull=scene.onBeforeRender
           try{
             if(reduced)cull(r,scene,camera)
+            else ready.reset()
             scene.onBeforeRender=T.Scene.prototype.onBeforeRender
-            warmGeometry(reduced?scene:scenery,()=>r.render(scene,camera))
+            warmGeometry(scene,()=>r.render(scene,camera))
           }finally{scene.onBeforeRender=cull}
         }
         bodies.warm(()=>effects.warm(()=>airlift.warm(draw)))

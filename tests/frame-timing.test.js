@@ -64,3 +64,15 @@ test('Manual resolution stays put when the refresh rate changes or gameplay resu
     assert.deepEqual(sizes,[])
   }
 })
+test('A short quiet spell during a slow scene does not reallocate the drawing buffer',()=>{
+  const {samples,sizes}=run()
+  samples(128,1/40)
+  assert.deepEqual(sizes,[.89])
+  for(let i=0;i<6;i++){
+    samples(54,1/60)
+    samples(47,1/50)
+  }
+  assert.deepEqual(sizes,[.89])
+  samples(210,1/60)
+  assert.equal(sizes.length,2)
+})

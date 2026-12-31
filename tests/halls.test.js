@@ -265,3 +265,79 @@ test('Each gallery selection uses distinct, inset print regions and valid shader
     atlas.dispose()
   }
 })
+
+test('Nearby entrances reuse detached layers without overwriting their instance buffers',()=>{
+  const rig=createHalls(),a=campus('BC'),b=campus('CF')
+  const first=go(rig,a,0)
+  const stair=first.getObjectByName('treads')
+  const furniture=first.getObjectByName('Room').getObjectByName('enamel')
+  const colors=furniture.instanceColor.array.slice(),poses=furniture.instanceMatrix.array.slice()
+  let freed=0
+  stair.addEventListener('dispose',()=>freed++)
+  const second=go(rig,b,0)
+  let retired=0
+  for(const layer of layers(rig))layer.getObjectByName('treads').addEventListener('dispose',()=>retired++)
+  for(let n=0;n<6;n++){
+    assert.equal(first.parent,null)
+    assert.equal(go(rig,a,0),first)
+    assert.equal(second.parent,null)
+    assert.equal(go(rig,b,0),second)
+  }
+  assert.equal(freed,0)
+  assert.equal(retired,0)
+  assert.equal(go(rig,a,0),first)
+  go(rig,a,1)
+  assert.equal(retired,0)
+  assert.equal(layers(rig).length,3)
+  assert.deepEqual(furniture.instanceMatrix.array,poses)
+  assert.deepEqual(furniture.instanceColor.array,colors)
+  go(rig,a,2)
+  assert.equal(retired,2)
+  assert.notEqual(go(rig,b,0),second)
+  assert.equal(freed,1)
+  go(rig,a,0)
+  rig.dispose()
+  assert.equal(freed,1)
+  assert.equal(retired,2)
+})
+
+test('Packed sign atlases retain the original texel scale and release both entrances on language change',()=>{
+  const original=globalThis.document,rig=createHalls()
+  const a=campus('BC'),b=campus('CF')
+  const titles=new Map()
+  globalThis.document={documentElement:{},querySelectorAll:()=>[],createElement(){
+    return {getContext:()=>({
+      measureText:text=>({width:text.length*46,actualBoundingBoxRight:text.length*23+5}),
+      fillText:(text,x,y,w)=>{if(!titles.has(text))titles.set(text,w)}
+    })}
+  }}
+  try{
+    translate('en')
+    const first=go(rig,a,0),label=first.getObjectByName('Wayfinding')
+    const {width,height}=label.material.map.image
+    const {position,uv}=label.geometry.attributes
+    assert.ok(width<=1024&&height<=2048)
+    let trimmed=0
+    for(const [i,s] of first.userData.signs.entries()){
+      const j=i*4,span=titles.get(s.text)+16
+      const wall=Math.hypot(position.getX(j+1)-position.getX(j),position.getZ(j+1)-position.getZ(j))
+      const pixels=(uv.getX(j+1)-uv.getX(j))*width
+      near(wall,s.w*pixels/(span-6))
+      if(wall<s.w-.01)trimmed++
+    }
+    assert.ok(trimmed)
+    let released=0
+    label.material.map.addEventListener('dispose',()=>released++)
+    const second=go(rig,b,0)
+    second.getObjectByName('Wayfinding').material.map.addEventListener('dispose',()=>released++)
+    translate('zh-Hant')
+    assert.notEqual(go(rig,b,0),second)
+    assert.equal(released,2)
+    assert.notEqual(go(rig,a,0),first)
+  }finally{
+    rig.dispose()
+    translate('en')
+    if(original)globalThis.document=original
+    else delete globalThis.document
+  }
+})

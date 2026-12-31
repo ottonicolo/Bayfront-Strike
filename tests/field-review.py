@@ -172,6 +172,31 @@ def screens(page,mode):
                     page.evaluate("document.fonts.ready")
                     frame(page,name+'-map-'+lang)
 
+def crossings(page):
+    for name,values in [
+        ('approach',dict(floor='door',u=6.8)),
+        ('entry',dict(floor='door',u=1.2)),
+        ('exit',dict(floor='exit',u=0,v=-1.65,yaw=3.14159)),
+        ('passage',dict(floor='exit',u=0,v=-4.2,yaw=3.14159)),
+        ('hallway',dict(floor='exit',u=0,v=-8,yaw=3.14159)),
+        ('turn',dict(floor='exit',u=0,v=-4.2,yaw=2.9)),
+        ('away',dict(floor='exit',u=0,v=-4.2,yaw=1.0)),
+        ('return',dict(floor='door',u=6.8))
+    ]:
+        result=page.evaluate("""cfg=>{
+            const gl=document.getElementById('world').getContext('webgl2')
+            const before=programTotal
+            const t=performance.now()
+            const {stats}=fieldScene(cfg)
+            const cpu=performance.now()-t
+            const pixel=new Uint8Array(4)
+            gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+            return {triangles:stats.triangles,calls:stats.calls,shaders:programTotal-before,cpu:Math.round(cpu),total:Math.round(performance.now()-t),error:gl.getError()}
+        }""",dict(house='L',**values))
+        print('CROSS',name,result,flush=True)
+        check(not result['error'] and result['calls']>0,'Invalid draw')
+        frame(page,name)
+
 def fitting(page):
     choose(page,'#species','0')
     page.wait_for_function("document.body.dataset.cover==='panda'")
@@ -297,7 +322,7 @@ def interactive(page):
         print(mode,'capture, view, mark, map, resume, fire, menu passed',flush=True)
 
 parser=argparse.ArgumentParser()
-parser.add_argument('mode',choices=['teams','campus','closet','input','flight','halls'])
+parser.add_argument('mode',choices=['teams','campus','closet','input','flight','halls','crossings'])
 parser.add_argument('--width',type=int,default=1344)
 parser.add_argument('--output',type=Path,default=root/'test-output')
 args=parser.parse_args()
@@ -312,6 +337,10 @@ with local_site(test_script()) as url,sync_playwright() as driver:
     page=browser.new_page(viewport=dict(width=args.width,height=round(args.width*9/16)),service_workers='block')
     page.set_default_timeout(360000 if args.mode=='input' else 150000)
     page.add_init_script('globalThis.AudioContext=globalThis.webkitAudioContext=undefined')
+    if args.mode=='crossings':
+        page.add_init_script("""window.programTotal=0
+            const proto=WebGL2RenderingContext.prototype,create=proto.createProgram
+            proto.createProgram=function(){programTotal++;return create.call(this)}""")
     page.on('pageerror',lambda e:error(e.stack or e))
     page.on('console',lambda line:error(line.text) if line.type=='error' else None)
     page.on('response',lambda r:error([r.status,r.url]) if r.status>=400 else None)
@@ -323,6 +352,7 @@ with local_site(test_script()) as url,sync_playwright() as driver:
         print(browser.version,'loaded',flush=True)
         if args.mode=='closet':fitting(page)
         elif args.mode=='input':interactive(page)
+        elif args.mode=='crossings':crossings(page)
         else:screens(page,args.mode)
         check(not errors,str(errors))
     except Exception:

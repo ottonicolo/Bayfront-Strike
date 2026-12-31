@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createSound} from '../src/sound.js'
 
-function install(t){
+function install(t,fx=createSound()){
   let ctx
   const param=()=>({
     value:0,cancelScheduledValues(){},setTargetAtTime(v){this.value=v}
@@ -48,7 +48,6 @@ function install(t){
   }
   const saved=Object.getOwnPropertyDescriptor(globalThis,'AudioContext')
   Object.defineProperty(globalThis,'AudioContext',{value:Graph,configurable:true})
-  const fx=createSound()
   t.after(()=>{
     fx.dispose()
     if(saved)Object.defineProperty(globalThis,'AudioContext',saved)
@@ -177,4 +176,34 @@ test('Dry fire does not chatter when the trigger is held',t=>{
     fx.play('empty')
   }
   assert.equal(ctx.sources.length,5)
+})
+test('Loading prepares reusable firefight sounds without opening an audio device',async t=>{
+  const before=Object.getOwnPropertyDescriptor(globalThis,'AudioBuffer')
+  const prepared=new Set()
+  class Buffer{
+    constructor({numberOfChannels,length}){
+      this.numberOfChannels=numberOfChannels
+      this.channels=Array.from({length:numberOfChannels},()=>new Float32Array(length))
+      prepared.add(this)
+    }
+    getChannelData(i){return this.channels[i]}
+  }
+  Object.defineProperty(globalThis,'AudioBuffer',{value:Buffer,configurable:true})
+  t.after(()=>{
+    if(before)Object.defineProperty(globalThis,'AudioBuffer',before)
+    else delete globalThis.AudioBuffer
+  })
+  const fx=createSound()
+  await fx.prepare()
+  const count=prepared.size
+  assert.ok(count>=30)
+  await fx.prepare()
+  assert.equal(prepared.size,count)
+  const {ctx}=install(t,fx)
+  for(const weapon of ['rifle','marksman','smg','pistol']){
+    for(let n=0;n<3;n++)fx.play('shot',{weapon})
+    fx.play('reload',{weapon})
+  }
+  assert.equal(ctx.sources.length,16)
+  assert.ok(ctx.sources.every(s=>prepared.has(s.buffer)))
 })

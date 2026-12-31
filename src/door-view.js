@@ -47,6 +47,43 @@ export function throughCamera(camera,field,door,other=new T.PerspectiveCamera())
   return other
 }
 
+const frame=new T.Matrix4(),vertex=new T.Vector4()
+export function cropDoor(camera,field,door,target){
+  const {gate,h,roof}=door
+  const {width,height}=target
+  const {s,c}=h.plan
+  const m=camera.projectionMatrix.elements
+  camera.passageProjection=m[5]
+  frame.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(field.group.matrixWorld)
+  let left=width,right=0,bottom=height,top=0
+  for(let k=0;k<4;k++){
+    const d=(k&1?1:-1)*(roof?1:1.1)
+    vertex.set(gate.x+c*d,gate.y+(k&2?2.1:0),gate.z-s*d,1).applyMatrix4(frame)
+    if(vertex.w<=.001){
+      left=bottom=0;right=width;top=height
+      break
+    }
+    const x=(vertex.x/vertex.w+1)*width*.5,y=(vertex.y/vertex.w+1)*height*.5
+    left=Math.min(left,Math.floor(x)-2)
+    right=Math.max(right,Math.ceil(x)+2)
+    bottom=Math.min(bottom,Math.floor(y)-2)
+    top=Math.max(top,Math.ceil(y)+2)
+  }
+  left=Math.max(0,left);right=Math.min(width,right)
+  bottom=Math.max(0,bottom);top=Math.min(height,top)
+  if(left>=right||bottom>=top)return false
+  target.viewport.set(left,bottom,right-left,top-bottom)
+  target.scissor.copy(target.viewport)
+  target.scissorTest=true
+  const dx=width-left-right,dy=height-bottom-top
+  for(let i=0;i<16;i+=4){
+    m[i]=(m[i]*width+dx*m[i+3])/(right-left)
+    m[i+1]=(m[i+1]*height+dy*m[i+3])/(top-bottom)
+  }
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+  return true
+}
+
 export function doorView(compact){
   const camera=new T.PerspectiveCamera(),size=new T.Vector2()
   const target=new T.WebGLRenderTarget(1,1)
@@ -74,13 +111,27 @@ export function doorView(compact){
     surface.removeFromParent()
     surface.visible=false
   }
+  function resize(r){
+    r.getDrawingBufferSize(size)
+    const scale=Math.min(1,(compact?780:1600)/Math.max(size.x,size.y))
+    target.setSize(Math.max(1,Math.round(size.x*scale)),Math.max(1,Math.round(size.y*scale)))
+  }
+  function warm(r,eye,outside,rooms){
+    resize(r)
+    const prev=r.getRenderTarget()
+    const tasks=[r.compileAsync(surface,eye,outside),r.compileAsync(surface,eye,rooms.scene)]
+    try{
+      r.setRenderTarget(target)
+      tasks.push(r.compileAsync(outside,eye),r.compileAsync(rooms.scene,eye))
+    }finally{r.setRenderTarget(prev)}
+    return Promise.all(tasks)
+  }
   function render(r,eye,field,door,outside,rooms){
     reset()
     if(!door||!throughCamera(eye,field,door,camera))return
     const {inside,h,gate,roof}=door
-    r.getDrawingBufferSize(size)
-    const scale=Math.min(1,(compact?780:1600)/Math.max(size.x,size.y))
-    target.setSize(Math.max(1,Math.round(size.x*scale)),Math.max(1,Math.round(size.y*scale)))
+    resize(r)
+    if(!cropDoor(camera,field,door,target))return
     const prev=r.getRenderTarget()
     r.setRenderTarget(target)
     try{r.render(inside?outside:rooms.scene,camera)}
@@ -98,5 +149,5 @@ export function doorView(compact){
     surface.material.dispose()
     target.dispose()
   }
-  return {render,reset,dispose}
+  return {render,reset,dispose,warm}
 }
