@@ -17,7 +17,9 @@ Choose a link on a computer to set the mode and starting area, then press **Play
 | Innovation Tower | V · VA | [Solo Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign&arena=switchyard) | [Squad Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop&arena=switchyard) |
 | Li Ka Shing Tower | M · R | [Solo Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign&arena=highrise) | [Squad Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop&arena=highrise) |
 
-**Royale** spans the main campus. Follow the flight path and mark a rooftop or open ground before jumping. You can change the landing target while you still have enough altitude. The whole campus stays open. Mint crosses mark nearby supplies.
+**Royale** spans the main campus. Follow the flight path and mark a rooftop or open ground before jumping. You can change the landing target while you still have enough altitude. Mint crosses mark nearby supplies.
+
+The solid mint ring shows the current safe zone. The dashed white ring marks the next one. The arrow below the clock shows the direction and straight-line distance to safety. A red border means you are taking damage, including indoors and on roofs. The final circle closes on open ground. Once it disappears, everyone still alive takes damage until one player or squad remains.
 
 **Campaign** rotates through the three smaller areas every four rounds. The A and B beacons mark terminals. Attackers hold **E** at either terminal to link it. Defenders hold **E** at the linked terminal to disconnect it.
 

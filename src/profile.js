@@ -2,7 +2,7 @@ import {validGround} from './terrain.js'
 import {validPlace} from './storeys.js'
 import {Vector3} from 'three'
 import {Battle,checkChoice,createGame,modes,normalMatch,rules,castSize,partySize,chapterOf,chapterArea} from './battle.js'
-import {isRoyale} from './lobby-menu.js'
+import {isRoyale,validPlayers} from './lobby-menu.js'
 import {arenas,getArena,radius} from './arena.js'
 import {gear,loadout,mains} from './ordnance.js'
 import {levels} from './squad.js'
@@ -39,6 +39,7 @@ function keysValid(map){
   return new Set(Array.from(actions,k=>map[k]??k)).size===actions.size
 }
 const settings={
+  players:validPlayers,
   lang:one(['en','zh-Hans','zh-Hant']),bindings:keysValid,volume:unit,sensitivity:num(.25,2.5),fov:num(58,94),
   quality:one(['auto','ultra','performance']),arena:one(arenas),mode:one(modes),level:one(levels),weapon:one(mains)
 }
@@ -72,7 +73,7 @@ function validStats(stats){
 function result(stats,game){
   const {mode}=game.options,{hero}=game
   if(!modes.includes(mode)||!int(0,isRoyale(mode)?1:2)(game.winner)||!int(1,isRoyale(mode)?1:rules.relay.rounds)(game.round))return null
-  if(isRoyale(mode)&&!int(1,rules.royale.players/game.squadSize)(game.placement))return null
+  if(isRoyale(mode)&&!int(1,Math.ceil(game.actors.length/game.squadSize))(game.placement))return null
   const next={...stats.byMode[mode]}
   next.matches++
   next.rounds+=game.round
@@ -90,7 +91,7 @@ function initial(){
   return {
     version:2,serial:0,
     locker:freshLocker(),
-    options:{lang:'en',bindings:{},volume:.65,sensitivity:1,fov:72,quality:'auto',...normalMatch},
+    options:{lang:'en',bindings:{},volume:.65,sensitivity:1,fov:72,quality:'auto',players:rules.royale.players,...normalMatch},
     stats:totals(Object.fromEntries(modes.map(m=>[m,emptyRecord()]))),
     match:null
   }
@@ -254,6 +255,7 @@ function decode(text){
   try{
     const data=JSON.parse(text)
     migrate(data)
+    if(plain(data.options)&&!Object.hasOwn(data.options,'players'))data.options.players=rules.royale.players
     upgradeLocker(data.locker)
     const old=data.match
     if(data.version===2&&old?.mode==='royale'&&old.actors?.length===100&&old.remaining>0&&

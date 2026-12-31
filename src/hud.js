@@ -4,6 +4,7 @@ import {entrance} from './storeys.js'
 import {eye,gear,deviation,chamber,near} from './ordnance.js'
 import {clamp} from './arena.js'
 import {dropRules} from './drop.js'
+import {zoneLabel} from './cartography.js'
 import {survey} from './survey.js'
 
 const $=id=>document.getElementById(id)
@@ -66,6 +67,17 @@ export function hud(input,sound){
       const a=game.actors[e.id],b=game.actors[e.target],kind=e.kind
       if(kind==='loot'){if(!e.id){overview.loot();sound.play('buy')}continue}
       if(kind==='out')continue
+      if(kind==='storm'){
+        if(a===player){
+          attackAngle=null
+          sound.play('hurt')
+        }
+        if(!a.alive&&a.team===player.team){
+          feed.unshift({end:now+4.33,html:'<div>'+who(a)+'<i>'+t('zoneLost')+'</i></div>'})
+          if(feed.length>4)feed.pop()
+        }
+        continue
+      }
       if(kind==='fall'){
         if(a===player){
           attackAngle=null
@@ -171,6 +183,27 @@ export function hud(input,sound){
       place(friends[i],pos)
     }
   }
+  function zoneStatus(game,flight){
+    const {zone,view:a}=game,bar=$('zoneInfo')
+    const visible=zone&&!flight&&a.alive&&game.phase==='live'
+    show(bar,visible)
+    if(!visible){show($('storm'),false);return}
+    const p=a.position
+    const outside=!zone.r||Math.hypot(zone.x-p.x,zone.z-p.z)>zone.r
+    const dx=zone.next.x-p.x,dz=zone.next.z-p.z,gap=Math.ceil(Math.hypot(dx,dz)-zone.next.r)
+    const guide=gap>0&&zone.r>0
+    show($('storm'),outside)
+    show($('zoneRoute'),guide)
+    if(guide){
+      $('zoneArrow').style.transform='rotate('+(Math.atan2(dx,-dz)+a.yaw)+'rad)'
+      text('zoneGap',gap+' m')
+    }
+    text('zonePhase',zoneLabel(zone))
+    show($('zoneLoss'),outside)
+    if(outside)text('zoneLoss',(zone.r?t('zoneOut')+' ':'')+'−'+zone.damage+' HP/s')
+    bar.classList.toggle('urgent',outside)
+    bar.classList.toggle('moving',zone.closing||zone.seconds<=10)
+  }
   function paint(game,stage,events){
     const a=game.view,hero=game.hero,now=game.time,phase=game.phase
     const solo=game.mode==='royale'
@@ -215,6 +248,7 @@ export function hud(input,sound){
     if(solo)overview.update()
     if(now>=lastUpdate||events.length&&(!solo||events.some(e=>!e.id||e.target===0||e.kind==='kill'||e.kind==='out'))){
       lastUpdate=now+.097
+      zoneStatus(game,flight)
       if(game.squadSize===4){
         const panel=$('squadmates')
         for(let i=1;i<4;i++){

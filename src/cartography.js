@@ -6,7 +6,7 @@ import {dropRules,dropPlane,dropTarget,deckSpot} from './drop.js'
 import {building,buildings,roofAt,indoorLocal} from './places.js'
 import {furnishings,roomName} from './floorplan.js'
 import {storey,sameSpace} from './storeys.js'
-import {languageIndex} from './language.js'
+import {languageIndex,t} from './language.js'
 
 const ink='#0d2532',white='#fffaf0',mint='#60ffdb',ember='#ff6942',sun='#ffd45d'
 const tau=Math.PI*2
@@ -336,6 +336,61 @@ function flightIcon(g,v,plane,mini){
   g.restore()
 }
 
+export function zoneLabel(zone){
+  if(!zone.r)return t('zoneGone')
+  const s=Math.max(0,Math.ceil(zone.seconds))
+  const time=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+  if(zone.final)return t(zone.closing?'zoneLastMove':'zoneLastWait',time)
+  return t(zone.closing?'zoneMove':'zoneWait',zone.stage+1,time)
+}
+
+function covers(v,x,y,r){
+  const dx=Math.max(x,v.w-x),dy=Math.max(y,v.h-y)
+  return r>3&&(r-3)**2>=dx*dx+dy*dy
+}
+function intersects(v,x,y,r){
+  const dx=Math.max(0,-x,x-v.w),dy=Math.max(0,-y,y-v.h)
+  return dx*dx+dy*dy<=(r+3)**2
+}
+function rings(g,v,game,mini,project,k){
+  const zone=game.zone
+  const [x,y]=project(zone),r=zone.r*k
+  if(!covers(v,x,y,r)){
+    g.fillStyle='#b13f3859'
+    if(!r||!intersects(v,x,y,r)){
+      g.fillRect(0,0,v.w,v.h)
+      if(!r)return
+    }else{
+      g.beginPath();g.rect(0,0,v.w,v.h)
+      g.moveTo(x+r,y);g.arc(x,y,r,0,tau)
+      g.fill('evenodd')
+      dot(g,x,y,r,'#063548c9',mini?3:5)
+      dot(g,x,y,r,mint,mini?1.7:2.6)
+    }
+  }
+  const next=zone.next,[nx,ny]=project(next),nr=next.r*k
+  if(covers(v,nx,ny,nr))return
+  g.setLineDash(mini?[4,3]:[8,5])
+  if(nr>=3&&intersects(v,nx,ny,nr)){
+    dot(g,nx,ny,nr,'#132b3cbe',mini?3:4.3)
+    dot(g,nx,ny,nr,white,mini?1.45:2.1)
+  }
+  if(!airborne(game)){
+    const [px,py]=project(game.view.position)
+    const length=Math.hypot(nx-px,ny-py)
+    if(length>nr+8){
+      const end=1-nr/length
+      const u=px+(nx-px)*end,w=py+(ny-py)*end
+      line(g,px,py,u,w,'#163445a6',mini?2.7:3.65)
+      line(g,px,py,u,w,white,mini?1.23:1.8)
+    }
+  }
+  g.setLineDash([])
+  if(nr<3){
+    dot(g,nx,ny,mini?3.2:5,ink)
+    dot(g,nx,ny,mini?1.8:3.2,white)
+  }
+}
 function supplies(g,v,game,small){
   const p=game.view.position
   for(const item of game.loot){
@@ -567,6 +622,10 @@ function floorView(g,game,v,h){
     line(g,x(-8.9),z(9),x(-6.7),z(9),mint,2.2)
     line(g,x(-7.8),z(9),x(door),z(last),ink,1.14)
   }
+  if(game.zone)rings(g,v,game,true,p=>{
+    const q=indoorLocal(h,p.x,p.z)
+    return [x(q.u),z(q.v)]
+  },k)
   for(const [u,on,name] of [[-8.9,!top,'↑'],[-6.7,i>0,'↓']]){
     if(on)label(g,name,x(u),z(.05),Math.min(19,k*2.15),name==='↑'?mint:sun,14,3)
   }
@@ -622,6 +681,7 @@ export function drawChart(g,base,game,v,pin,mini=false,detail=null){
   }
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip()
   access(g,v,game,mini,pin)
+  if(game.zone)rings(g,v,game,mini,q=>[v.px(q.x),v.py(q.z)],v.k)
   const arrival=flightRoute(g,v,game,mini)
   if(pin)bearingLine(g,v,p,pin,mini)
   const peers=peerPins(game,v,pin,mini)

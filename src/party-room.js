@@ -57,7 +57,9 @@ function select(id,values,value,change){
 }
 function titleOf(settings){
   const {mode,arena,level}=settings
-  return [mode,isRoyale(mode)?'campus':arena,level].map(k=>t(k)).join(' · ')
+  const details=[mode,isRoyale(mode)?'campus':arena,level].map(k=>t(k))
+  if(isRoyale(mode))details.push(t('playerCount',settings.players??200))
+  return details.join(' · ')
 }
 function statusText(code){
   const key='partyStatus_'+code
@@ -144,10 +146,13 @@ export function partyRoom(profile,{start,data,leave,back,changed,end,peerFactory
         chooseArea()
       })
       const place=field('arena',area),level=select('partyLevel',lobbyLevels,settings.level,value=>{settings.level=value})
+      const players=el('span','',t('playerCount',profile.options.players??200))
+      players.id='partyPlayers'
+      place.children[0].append(players)
       place.append(campus)
       function chooseArea(){
         area.hidden=area.disabled=isRoyale(settings.mode)
-        campus.hidden=!area.hidden
+        players.hidden=campus.hidden=!area.hidden
       }
       chooseArea()
       form.append(block('partySetup',field('mode',mode),place,field('level',level)))
@@ -186,7 +191,7 @@ export function partyRoom(profile,{start,data,leave,back,changed,end,peerFactory
       if(!alias)return invalid(name,'invalidName')
       nickname=alias
       const player={name:nickname,look:profile.locker.worn}
-      if(host)link.host(player,settings)
+      if(host)link.host(player,isRoyale(settings.mode)?{...settings,players:profile.options.players??200}:settings)
       else{
         const value=roomCode(input.value)
         if(!value)return invalid(input,'invalidRoom')

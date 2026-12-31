@@ -13,8 +13,8 @@ const arena=getArena('campus')
 const field=campusField(arena)
 const {group}=field
 
-test('The campus layer adds only supply packs and beacons to the surveyed model',()=>{
-  assert.deepEqual(group.children.map(o=>o.name),['Supplies · packs','Supplies · beacons'])
+test('The campus layer draws supplies and one transparent safety boundary',()=>{
+  assert.deepEqual(group.children.map(o=>o.name),['Supplies · packs','Supplies · beacons','Safe zone'])
   for(const mesh of group.children){
     const {attributes,index}=mesh.geometry
     for(const a of Object.values(attributes)){
@@ -133,17 +133,20 @@ test('visible supplies and beacons stay paired through pickup, a fresh drop and 
   assert.ok(draw(look).visible.has(drop))
 })
 
-test('The campus stays open even well past the previous match limit',()=>{
+test('The boundary follows the shrinking circle and disappears at full closure',()=>{
   const game=createGame({mode:'royale'},162)
   skipDrop(game)
-  for(const ticks of [1,600000,1200000]){
+  const wall=group.getObjectByName('Safe zone')
+  for(const ticks of [0,111*120,167*120,400*120]){
     game.ticks=ticks
     game.time=ticks/120
-    refreshZone(game)
-    game.step()
-    assert.equal(game.zone,null)
-    assert.equal(game.phase,'live')
-    assert.equal(game.remaining,0)
-    assert.equal(group.getObjectByName('Safe zone'),undefined)
+    refreshZone(game,0,90*120)
+    frame(field,game,game.hero.position,new T.Vector3())
+    assert.equal(wall.visible,ticks>0&&ticks<400*120)
+    if(!wall.visible)continue
+    assert.equal(wall.position.x,game.zone.x)
+    assert.equal(wall.scale.z,game.zone.r)
+    assert.ok(wall.material.transparent&&!wall.material.depthWrite)
+    assert.ok(wall.geometry.attributes.ground.array.every(Number.isFinite))
   }
 })

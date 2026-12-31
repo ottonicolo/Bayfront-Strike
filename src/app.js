@@ -126,7 +126,7 @@ function next(){
   showMenu()
   action?.()
 }
-$('online').onclick=()=>choose(openRoom)
+$('online').onclick=()=>{if(!$('online').disabled)choose(openRoom)}
 $('welcomeClose').onclick=cancelWelcome
 $('beginner').onclick=learn
 $('veteran').onclick=next
@@ -200,6 +200,7 @@ function showMenu(){
     translated=p.lang
   }
   paintLobby(p,t)
+  gatePlayers()
   showAvatar()
   $('web').hidden=$('nosave').hidden=profile.offline
   $('portable').hidden=$('career').hidden=!profile.offline
@@ -219,11 +220,16 @@ function showMenu(){
   audio.setVolume(p.volume)
   if(state==='menu'&&stage&&!game&&body.dataset.loaded!=='true'&&preload!==selection)enter()
 }
+function gatePlayers(){
+  const blocked=!$('population').hidden&&!!$('players').dataset.pending
+  $('online').disabled=blocked
+  $('play').disabled=blocked||body.dataset.loaded!=='true'
+}
 function configure(patch){
   profile.configure(patch)
   if(state==='menu')showMenu()
 }
-bindLobby(()=>profile.options,configure)
+bindLobby(()=>profile.options,configure,gatePlayers)
 async function full(){
   try{
     if(document.fullscreenElement)await document.exitFullscreen()
@@ -446,7 +452,7 @@ function finish(){
   $('winner').className=game.winner===2?'':game.winner===0?'ally':'foe'
   $('summaryMode').textContent=t(game.arena.id)+'   /   '+t(game.options.mode)
   if(solo){
-    $('finalScore').textContent='#'+game.placement+' / '+game.actors.length/game.squadSize
+    $('finalScore').textContent='#'+game.placement+' / '+Math.ceil(game.actors.length/game.squadSize)
     data('records',[['eliminations',a.kills],['survivedTime',measure(game.time)],['accuracy',accuracy(a)],['heads',a.heads],['damage',a.damage],['shots',a.fired]])
   }else{
     $('finalScore').textContent=game.score.join('  :  ')
@@ -527,7 +533,8 @@ async function enter(){
     body.dataset.loaded='true'
     room.progress(100)
     showAvatar()
-    $('play').disabled=$('continue').disabled=false
+    $('continue').disabled=false
+    gatePlayers()
   }catch(e){
     if(cancelled())return
     console.error(e)
@@ -575,7 +582,7 @@ function begin(build,continuing=false){
   enter()
 }
 $('play').onclick=()=>{
-  if(body.dataset.loaded!=='true')return
+  if(body.dataset.loaded!=='true'||$('play').disabled)return
   const start=()=>choose(()=>begin(()=>createGame(profile.options)))
   if(profile.hasMatch())ask('startOver','newGame',t('continueText'),start)
   else start()
@@ -624,8 +631,8 @@ async function load(){
 }
 showMenu()
 delete $('front').pendingLobby
-for(const id of ['store','online','settings','full'])$(id).disabled=false
+for(const id of ['store','settings','full'])$(id).disabled=false
 const featured=previewLook(external.get('outfit'))
-if(room.invitation)choose(openRoom)
+if(room.invitation)$('online').onclick()
 else if(featured)openStore(featured)
 requestAnimationFrame(load)

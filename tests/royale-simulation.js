@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {createGame,rules} from '../src/battle.js'
+import {createGame} from '../src/battle.js'
 import {levels} from '../src/squad.js'
 import {clamp} from '../src/arena.js'
 import {angular} from '../src/ordnance.js'
@@ -9,8 +9,8 @@ import {validPlace} from '../src/storeys.js'
 import {captureRoyale,restoreRoyale} from '../src/royale-save.js'
 import {matchFrame,readFrame} from '../src/match-wire.js'
 
-const [runs='1',start='8921',difficulty='normal',match='all',style='auto',budget='5400']=process.argv.slice(2)
-const repeat=Number(runs),first=Number(start),clock=rules.royale,maxTicks=Number(budget)*120
+const [runs='1',start='8921',difficulty='normal',match='all',style='auto',budget='5400',population='200']=process.argv.slice(2)
+const repeat=Number(runs),first=Number(start),players=Number(population),maxTicks=Number(budget)*120
 assert.ok(Number.isSafeInteger(maxTicks)&&maxTicks>0)
 assert.ok(Number.isSafeInteger(repeat)&&repeat>0&&Number.isSafeInteger(first)&&first>0&&first+repeat<=2**32)
 function select(key,options){
@@ -44,11 +44,11 @@ function verify(g,summary,label){
 }
 function simulate(summary,seed){
   const {mode,level,play}=summary
-  const g=createGame({mode,level},seed)
+  const g=createGame({mode,level,players},seed)
   g.auto=play==='auto'
   const label=()=>JSON.stringify({mode,level,play,seed,ticks:g.ticks,teams:g.teams,alive:g.alive})
-  const dropped=new Set(),startTeams=clock.players/g.squadSize
-  assert.equal(g.alive,clock.players)
+  const dropped=new Set(),startTeams=Math.ceil(players/g.squadSize)
+  assert.equal(g.alive,players)
   assert.equal(g.teams,startTeams)
   assert.ok(g.actors.every(a=>a.drop.stage==='plane'))
   const record={seed,firstShot:null,firstKill:null,finalFour:null,finalTwo:null,checkpoints:{}}
@@ -59,6 +59,7 @@ function simulate(summary,seed){
     g.step(play==='walk'?walk(g):{})
     if(copy){
       if(copy.ticks===until||g.phase==='end'){
+        assert.deepEqual(copy.zone,g.zone,label())
         assert.equal(copy.seed,g.seed,label())
         assert.equal(JSON.stringify(copy.actors),JSON.stringify(g.actors),label())
         assert.equal(copy.phase,g.phase,label())
@@ -66,7 +67,7 @@ function simulate(summary,seed){
       }else if(copy.events.length)copy.drain()
     }
     if(mode==='squad'&&(g.ticks%1800===0||g.phase==='end')){
-      const wire=matchFrame(g,g.events),frame=readFrame(wire,mode,1+summary.frames%3)
+      const wire=matchFrame(g,g.events),frame=readFrame(wire,mode,1+summary.frames%3,players)
       assert.ok(frame,label())
       assert.equal(frame.state.alive,g.alive)
       assert.equal(frame.state.teams,g.teams)
@@ -78,7 +79,7 @@ function simulate(summary,seed){
       const fall=e.kind==='out',victim=fall?e.id:e.target
       assert.ok(!g.actors[victim].alive&&!dropped.has(victim),label())
       dropped.add(victim)
-      if(fall)summary.falls++
+      if(fall)summary.environment++
       else{
         summary.kills++
         record.firstKill??=round(g.time)
@@ -88,12 +89,14 @@ function simulate(summary,seed){
       if(lastKill>0)summary.maxQuiet=Math.max(summary.maxQuiet,round(g.time-lastKill))
       lastKill=g.time
     }
-    if(g.alive!==clock.players-dropped.size)assert.fail(label())
+    if(g.alive!==players-dropped.size)assert.fail(label())
     if(record.firstShot===null&&g.ticks%12===0&&g.actors.some(a=>a.fired))record.firstShot=round(g.time)
     if(g.teams<=4)record.finalFour??=round(g.time)
     if(g.teams<=2)record.finalTwo??=round(g.time)
     if(g.ticks%120!==0)continue
-    assert.equal(g.zone,null)
+    assert.ok(g.zone.r>=0&&g.zone.r>=g.zone.next.r&&g.zone.seconds>=0,label())
+    assert.ok(g.zone.r<=(record.radius??Infinity),label())
+    record.radius=g.zone.r
     assert.equal(g.remaining,0)
     let indoors=0,roofs=0
     const teams=new Set()
@@ -143,7 +146,7 @@ function simulate(summary,seed){
   return {...record,seconds:round(g.time),rank:g.placement}
 }
 for(const mode of modes)for(const level of choices)for(const play of styles){
-  const summary={mode,level,play,firstSeed:first,games:repeat,wins:0,shots:0,kills:0,falls:0,maxQuiet:0,snapshots:0,maxBytes:0,
+  const summary={mode,level,play,players,firstSeed:first,games:repeat,wins:0,shots:0,kills:0,environment:0,maxQuiet:0,snapshots:0,maxBytes:0,
     frames:0,maxFrame:0,entries:0,exits:0,quickReturns:0,maxBlockedSeconds:0,eliminations:{}}
   const records=Array.from({length:repeat},(_,i)=>simulate(summary,first+i))
   for(const k of ['firstShot','firstKill','finalFour','finalTwo','seconds','rank'])summary[k]=mean(records.map(x=>x[k]).filter(x=>x!==null))

@@ -68,7 +68,8 @@ function lobby(query='',device={},offline=false,reduced=false,decode){
     }
     now=end
   }
-  runInNewContext(boot,{document,location,URL,URLSearchParams,navigator:device,matchMedia,Image,POLYU_RELEASE:offline,
+  const history={state:{},replaceState(state,_,url){assert.equal(state,this.state);location.href=url.href}}
+  runInNewContext(boot,{document,location,history,URL,URLSearchParams,navigator:device,matchMedia,Image,POLYU_RELEASE:offline,
     clearTimeout:id=>timers.delete(id),setTimeout(fn,ms){
       const id=++timerId
       timers.set(id,{fn,deadline:now+ms})
@@ -151,13 +152,97 @@ test('The select responds within the input event, even while the main script and
     for(const b of e.modes.children){
       const mode=b.dataset.mode
       b.onclick()
-      assert.equal(e.details.textContent,lobbyWords[mode+'Info'][i])
+      assert.equal(e.details.textContent,lobbyWords[mode+'Info'][i].replace('#',mode==='squad'?50:200))
+      assert.equal(e.population.hidden,!isRoyale(mode))
       assert.equal(e.modes.children.filter(k=>k['aria-pressed']==='true').length,1)
       assert.equal(b['aria-pressed'],'true')
       assert.equal(e.location.disabled,isRoyale(mode))
       assert.equal(e.following.hidden,isRoyale(mode))
     }
   }
+})
+
+test('Royale player counts lock on confirmation before loading, survive translation and keep the invitation URL intact',()=>{
+  const {elements:e,location}=lobby('?mode=squad&lang=en&players=143&view=third#room=SDHE2Z5T')
+  const {players,playerLock}=e
+  assert.equal(players.value,'143')
+  assert.equal(players.readOnly,true)
+  assert.ok(e.details.textContent.includes('36'))
+  assert.equal(playerLock.textContent,'Edit')
+  playerLock.onclick()
+  assert.equal(players.readOnly,false)
+  assert.ok(players.focused&&players.selected)
+  for(const value of ['','NaN','1e2','234','99','0100','100.5','-100','2000']){
+    players.value=value
+    players.oninput()
+    assert.equal(playerLock.disabled,true)
+    assert.equal(players['aria-invalid'],'true')
+    playerLock.onclick()
+    assert.equal(e.front.pendingLobby.players,undefined)
+    assert.equal(players.readOnly,false)
+  }
+  for(const i of [1,2,0]){
+    e.language.value=languages[i]
+    e.language.oninput()
+    assert.equal(e.details.textContent,lobbyWords.invalidCount[i])
+    assert.equal(playerLock.textContent,lobbyWords.lockCount[i])
+  }
+  const type=n=>{players.value=String(n);players.oninput()}
+  for(let n=100;n<=200;n++){
+    if(players.readOnly)playerLock.onclick()
+    type(n)
+    assert.equal(playerLock.disabled,false)
+    assert.equal(players['aria-invalid'],'false')
+    assert.equal(e.details.textContent,'Confirm players')
+    if(n%2)playerLock.onclick()
+    else players.onkeydown({key:'Enter',preventDefault(){}})
+    assert.equal(e.front.pendingLobby.players,n)
+    assert.ok(e.details.textContent.includes(Math.ceil(n/4)))
+    assert.equal(players.readOnly,true)
+    assert.equal(playerLock.textContent,'Edit')
+    const url=new URL(location.href)
+    assert.deepEqual(url.searchParams.getAll('players'),[String(n)])
+    assert.equal(url.searchParams.get('view'),'third')
+    assert.equal(url.hash,'#room=SDHE2Z5T')
+    assert.equal(e.play.disabled,true)
+    assert.equal(e.online.disabled,true)
+  }
+  const refreshed=lobby(new URL(location.href).search)
+  assert.equal(refreshed.elements.players.readOnly,true)
+  assert.equal(refreshed.elements.players.value,'200')
+  assert.equal(lobbyLink(new URLSearchParams('players=100.0')).players,undefined)
+})
+
+test('An unconfirmed count survives the transition from preloading to the full game and stays separate from campaign settings',context=>{
+  const {elements:e,document}=lobby()
+  assert.equal(e.players.value,'200')
+  assert.ok(!e.players.readOnly)
+  e.players.value='127'
+  e.players.oninput()
+  assert.equal(e.front.pendingLobby.players,undefined)
+  globalThis.document=document
+  context.after(()=>{translate('en');delete globalThis.document})
+  const p={mode:'royale',players:200,lang:'en',level:'normal',arena:'canopy'}
+  bindLobby(()=>p,patch=>{Object.assign(p,patch);paintLobby(p,t)})
+  paintLobby(p,t)
+  assert.equal(e.players.value,'127')
+  assert.equal(e.details.textContent,'Confirm players')
+  e.modes.children[3].onclick()
+  assert.ok(e.population.hidden)
+  assert.equal(e.details.textContent,t('coopInfo'))
+  e.modes.children[1].onclick()
+  assert.equal(e.players.value,'127')
+  assert.ok(!e.population.hidden)
+  e.playerLock.onclick()
+  assert.equal(e.players.readOnly,true)
+  assert.equal(p.players,127)
+  assert.ok(e.details.textContent.includes('32'))
+  e.modes.children[0].onclick()
+  assert.ok(e.details.textContent.includes('127'))
+  p.players=133
+  paintLobby(p,t)
+  assert.equal(e.players.value,'133')
+  assert.equal(e.players.readOnly,true)
 })
 
 test('Early changes survive script handoff and duplicate input/change events are harmless',context=>{
@@ -562,7 +647,7 @@ test('Returning from a skipped introduction or the store always restores the Pla
   for(const waiting of ['menu','store','download','painting']){
     const nodes=new Map(),frames=new Map(),style={}
     const noop=()=>{}
-    let time=0,next=0,prepared=false,room,finish,seen=false,change,previews=0,configures=0
+    let time=0,next=0,prepared=false,room,finish,seen=false,change,gate,previews=0,configures=0
     const city=new Promise(resolve=>finish=()=>{prepared=true;resolve()})
     function element(id){
       if(!nodes.has(id))nodes.set(id,{
@@ -594,7 +679,7 @@ test('Returning from a skipped introduction or the store always restores the Pla
       createProfile:()=>profile,createSound:()=>({setVolume:noop,prepare:noop,unlock:noop,pause:noop}),
       controls:()=>({enter:noop,leave:noop,quit:noop}),hud:()=>({}),store:()=>({open:noop,close:noop}),
       partyRoom:(p,hooks)=>(room={...hooks,open:noop,progress:n=>{room.percent=n},link:{state:{}}}),
-      lobbyLink:()=>({}),bindLobby:(get,apply)=>change=apply,previewLook:noop,translate:noop,paintLobby:noop,t:key=>key,
+      lobbyLink:()=>({}),bindLobby:(get,apply,check)=>{change=apply;gate=check},previewLook:noop,translate:noop,paintLobby:noop,t:key=>key,
       firstVisit:()=>!seen,remember:()=>seen=true,practice:()=>({options:{mode:'campaign'},arena:{id:'canopy'}}),
       progressTrack:paint=>progressTrack(paint,requestAnimationFrame),
       initStage:async(canvas,p,progress)=>{progress(43);return stage}
@@ -637,6 +722,24 @@ test('Returning from a skipped introduction or the store always restores the Pla
     assert.equal(element('species').value,'0')
     assert.equal(element('world').dataset.face,8)
     if(waiting==='menu'){
+      const field=element('players'),population=element('population')
+      const play=element('play'),online=element('online')
+      field.dataset.pending='1'
+      gate()
+      assert.ok(play.disabled&&online.disabled)
+      play.onclick()
+      online.onclick()
+      assert.equal(body.dataset.state,'menu')
+      population.hidden=true
+      gate()
+      assert.ok(!play.disabled&&!online.disabled)
+      population.hidden=false
+      gate()
+      assert.ok(play.disabled&&online.disabled)
+      delete field.dataset.pending
+      change({players:153})
+      assert.ok(!play.disabled&&!online.disabled)
+      assert.equal(options.players,153)
       assert.equal(previews,1)
       const before=configures
       for(const lang of languages)for(const mode of lobbyModes)for(const level of lobbyLevels)change({lang,mode,level})

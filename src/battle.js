@@ -5,7 +5,7 @@ import {body,gear,loadout,mains,chamber,reload,equip,supply,service,look,eye,ler
 import {think,levels} from './squad.js'
 import {royaleRules,startRoyale,stepRoyale,eliminateRoyale,evaluateRoyale,audible} from './royale.js'
 
-import {isRoyale,lobbyModes} from './lobby-menu.js'
+import {isRoyale,lobbyModes,validPlayers} from './lobby-menu.js'
 import {callSigns} from './roster.js'
 
 export const modes=lobbyModes
@@ -14,10 +14,10 @@ export const rules={relay:Object.freeze({goal:13,rounds:24,half:12,buy:15,time:1
 export const chapterOf=state=>Math.floor((state.round-1)%rules.relay.half/(rules.relay.half/arenas.length))
 export const chapterArea=(options,index)=>arenas[(arenas.indexOf(options.arena)+index)%arenas.length]
 export const partySize=mode=>mode==='squad'||mode==='coop'?4:1
-export const castSize=(mode,index)=>isRoyale(mode)?royaleRules.players:mode==='coop'?Math.min(9,8+index):3+index
+export const castSize=(mode,index,players=royaleRules.players)=>isRoyale(mode)?players:mode==='coop'?Math.min(9,8+index):3+index
 const TAU=2*Math.PI
 export function checkChoice(options){
-  return options&&arenas.includes(options.arena)&&modes.includes(options.mode)&&levels.includes(options.level)&&mains.includes(options.weapon)
+  return options&&(options.players===undefined||validPlayers(options.players))&&arenas.includes(options.arena)&&modes.includes(options.mode)&&levels.includes(options.level)&&mains.includes(options.weapon)
 }
 export const duration=game=>game.linked>=0?3.12:2.07
 export function openingYaw(arena,p,yaw){
@@ -43,6 +43,7 @@ export class Battle {
     const {arena,mode,level,weapon}=options
     this.options={arena,mode,level,weapon}
     this.mode=isRoyale(mode)?'royale':'relay'
+    if(this.mode==='royale'&&options.players!==undefined)this.options.players=options.players
     this.level=level
     this.seed=seed>>>0||1703068
     this.startingSeed=this.seed
@@ -53,7 +54,7 @@ export class Battle {
     this.remotes=new Map()
     this.online=false
     this.waypoint=null;this.pings=[]
-    this.actors=Array.from({length:castSize(mode,0)},(_,i)=>body(i,this.mode==='royale'?Math.floor(i/this.squadSize):Number(i>=this.squadSize),this.names[i]))
+    this.actors=Array.from({length:castSize(mode,0,options.players)},(_,i)=>body(i,this.mode==='royale'?Math.floor(i/this.squadSize):Number(i>=this.squadSize),this.names[i]))
     this.hero=this.actors[0]
     this.events=[]
     this.held=false

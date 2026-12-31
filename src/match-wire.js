@@ -1,13 +1,15 @@
 import {Vector3} from 'three'
 import {angular,gear,loadout} from './ordnance.js'
 import {castSize,rules,chapterOf} from './battle.js'
+import {phases as zonePhases} from './royale.js'
 import {dropRules} from './drop.js'
 import {clamp} from './arena.js'
+import {validPlayers} from './lobby-menu.js'
 
-const version=6
+const version=7
 const phases=['prepare','live','between','end']
 const reasons=['','eliminated','held','cut','uploaded','survived','draw']
-const kinds=['start','step','jump','land','draw','reload','empty','out','loot','fall','shot','kill','hit','prepare','link','break','pulse','buy','result']
+const kinds=['start','step','jump','land','draw','reload','empty','out','loot','fall','shot','kill','hit','prepare','link','break','pulse','buy','result','storm']
 const priorities=k=>k==='step'?0:k==='shot'||k==='reload'||k==='land'?1:2
 const byte=n=>clamp(Math.round(n*255),0,255)
 const speed=n=>clamp(Math.round(n*100),-32767,32767)
@@ -32,6 +34,10 @@ export function matchFrame(game,list){
   u(game.alive);u(game.teams);u(game.placement)
   u(game.actors.length)
   u(game.drop?1:0)
+  if(game.mode==='royale'){
+    u(game.zone.stage)
+    v.setUint32(at,game.zone.start,true);at+=4
+  }
   for(const a of game.actors){
     point(a.position);u(a.place)
     if(game.drop){
@@ -71,7 +77,7 @@ export function matchFrame(game,list){
   return new Uint8Array(buffer,0,at)
 }
 
-export function readFrame(data,mode,self){
+export function readFrame(data,mode,self,players=200){
   if(!(data instanceof Uint8Array)||data.byteLength>maximum)return null
   try{
     const v=new DataView(data.buffer,data.byteOffset,data.byteLength)
@@ -90,15 +96,23 @@ export function readFrame(data,mode,self){
     const alive=u(),teams=u(),placement=u(),count=u(),flight=u()
     const royale=mode==='squad',campaign=rules.relay
     const budget=campaign.rounds*(campaign.time+campaign.buy+campaign.interval+campaign.upload)
-    assert((royale||mode==='coop')&&count===castSize(mode,chapter)&&(royale||ticks<=120*budget))
+    assert(royale?validPlayers(players):mode==='coop'&&ticks<=120*budget)
+    assert(count===castSize(mode,chapter,players))
     assert(phase&&reason!==undefined&&winner<=2&&attack<2&&linked<=1&&linker<count&&round>0&&round<=(royale?1:campaign.rounds))
-    assert(chapter===chapterOf({round})&&score.every(s=>s<=campaign.goal)&&alive<=count&&teams<=rules.royale.players/4&&placement<=rules.royale.players/4)
+    const squads=Math.ceil(count/4)
+    assert(chapter===chapterOf({round})&&score.every(s=>s<=campaign.goal)&&alive<=count&&teams<=squads&&placement<=squads)
     assert(remaining<=(royale?rules.royale.time:campaign.time))
     if(winner===2)assert(!royale&&phase==='end'&&reason==='draw'&&score.every(s=>s===campaign.half))
     if(!royale)assert(attack===Number(round>campaign.half))
     assert(phase==='end'||phase==='between'?winner>=0:winner<0)
     const state={serverTime,ticks,time:ticks/120,phase,chapter,round,remaining,score,winner,reason,attack,linked,linker}
-    if(mode==='squad')Object.assign(state,{alive,teams,placement})
+    let zone=null
+    if(royale){
+      Object.assign(state,{alive,teams,placement})
+      const stage=u(),start=v.getUint32(at,true);at+=4
+      assert(stage<zonePhases.length&&start<=ticks+zonePhases[0].wait*120)
+      zone={stage,start}
+    }
     assert(flight===0||flight===1&&mode==='squad'&&ticks<=dropRules.duration*120)
     state.drop=flight?{time:ticks/120,done:false}:null
     const actors=[]
@@ -131,7 +145,7 @@ export function readFrame(data,mode,self){
       actors[swap(j,self)]=a
     }
     const size=w(),loot=[]
-    assert(size<=rules.royale.supplies+rules.royale.players)
+    assert(size<=rules.royale.supplies+count)
     for(let j=0;j<size;j++){
       const {x,y,z}=point()
       const bits=u(),place=u()
@@ -155,10 +169,11 @@ export function readFrame(data,mode,self){
       assert(kind&&id<count&&target<count&&node<=1&&winner<=2)
       if(kind==='kill'||kind==='hit')assert(target>=0)
       if(kind==='kill'||kind==='shot')assert(weapon)
+      if(kind==='storm')assert(royale&&amount>0&&amount<=100)
       const e={kind,t:state.time,id,target,weapon,head:!!(flags&1),solid:!!(flags&2),final:!!(flags&4),amount,streak,node,winner}
       if(kind==='shot'){e.start=point();e.point=point()}
       events.push(e)
     }
-    return at===data.byteLength?{state,actors,events,loot,pings}:null
+    return at===data.byteLength?{state,actors,events,loot,pings,zone}:null
   }catch{return null}
 }

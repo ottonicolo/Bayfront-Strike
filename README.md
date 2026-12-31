@@ -10,12 +10,16 @@ On a computer, pick a character after loading and press **Play**. On your first 
 
 | Mode | Objective |
 | --- | --- |
-| [**Solo Royale**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=royale) | Drop in with 199 bots. Find supplies and be the last one standing. |
-| [**Squad Royale**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=squad) | Four per squad, 50 squads. Mark a landing spot and keep your team together. |
+| [**Solo Royale**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=royale) | Drop in with 99 to 199 bots. Find supplies and be the last one standing. |
+| [**Squad Royale**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=squad) | Up to four per squad. Mark a landing spot and keep your team together. |
 | [**Solo Campaign**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign) | Take on two to four opponents. Link a terminal at A or B, or defend both sites. |
 | [**Squad Campaign**](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop) | Lead a squad of four. Switch sides after 12 rounds. First to 13 wins, with a draw at 12–12. |
 
-**Solo Royale** and **Normal** are the defaults. Pick from five difficulties. Royale keeps the full campus open until one player or squad survives. There is no match timer. Both campaigns rotate areas every four rounds.
+**Solo Royale** and **Normal** are the defaults. Pick from five difficulties. Both campaigns rotate areas every four rounds.
+
+In either Royale mode, enter **100–200** players and select **Confirm** to lock the count. Select **Edit** to change it. The default is 200, including you. Online rooms use the host’s count.
+
+The safe zone starts shrinking 60–90 seconds after takeoff. Fewer survivors bring the next contraction forward. Check the map for the next circle. Rooftops and indoor floors take the same damage outside the zone.
 
 **Play online** opens a private room for up to four people. Send a link or room code. The guest applies, the host accepts and the guest confirms readiness. Start with any number of ready teammates. Bots fill all other seats.
 

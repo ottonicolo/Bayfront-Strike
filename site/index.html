@@ -88,7 +88,14 @@
 <button data-mode="campaign" aria-pressed="false"><span data-t="campaign">Solo Campaign</span></button>
 <button data-mode="coop" aria-pressed="false"><span data-t="coop">Squad Campaign</span></button>
 </div>
-<p id="details" aria-live="polite">200 players. Last one standing wins.</p>
+<div id="matchInfo">
+<p id="details" aria-live="polite"></p>
+<div id="population">
+<label for="players"><span data-t="players">Players</span><small id="playerRange">100–200</small></label>
+<input id="players" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="playerRange">
+<button type="button" id="playerLock">Confirm</button>
+</div>
+</div>
 <div id="match">
 <div class="choice">
 <button id="previous" data-label="prev" hidden><svg><use href="#prev"/></svg></button>
@@ -112,13 +119,15 @@
 <span class="linkNote">Windows / macOS · <span data-t="saves">Local saves</span></span>
 </div>
 <div id="portable" hidden><svg><use href="#medal"/></svg><span data-t="saves"></span></div>
-<div id="build" class="badge"><span id="nosave" data-t="noSave">Web · No saves</span><i></i>V1.2.0</div>
+<div id="build" class="badge"><span id="nosave" data-t="noSave">Web · No saves</span><i></i>V1.4.0</div>
 </footer>
 </main>
 <div id="hud" hidden>
 <div id="altimeter" hidden><b id="airHeight"></b><i><span></span></i><span id="airSpeed"></span></div>
-<div id="hurt"></div><div id="angle" hidden></div>
-<div class="top"><div class="scores"><b id="blue">0</b><span id="time">01:15</span><b id="red">0</b></div><div id="targetLine"></div><p id="task"></p></div>
+<div id="storm" hidden></div><div id="hurt"></div><div id="angle" hidden></div>
+<div class="top"><div class="scores"><b id="blue">0</b><span id="time">01:15</span><b id="red">0</b></div><div id="targetLine"></div>
+<div id="zoneInfo" hidden><span id="zonePhase"></span><span id="zoneRoute"><i id="zoneArrow"></i><b id="zoneGap"></b></span><span id="zoneLoss"></span></div>
+<p id="task"></p></div>
 <div id="map"><canvas id="radar" width="270" height="368"></canvas><span class="badge" id="place"></span></div>
 <div id="pickup" hidden></div>
 <div id="news"></div><div id="markers"></div>

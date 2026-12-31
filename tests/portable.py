@@ -196,7 +196,10 @@ def campus_roster(game):
     require(all(a['id'] == i and a['team'] == i // size for i, a in enumerate(actors)), 'Inconsistent team assignment')
     live = [a for a in actors if a['alive']]
     require(game['alive'] == len(live) and game['teams'] == len({a['team'] for a in live}), 'Incorrect survivors')
-    require(game['remaining'] == 0 and game.get('zone') is None, 'Unexpected campus clock limit or ring')
+    zone = game.get('zone')
+    require(game['remaining'] == 0 and isinstance(zone, dict) and set(zone) == {'stage', 'start'} and
+            type(zone['stage']) is int and zone['stage'] >= 0 and
+            type(zone['start']) is int and 0 <= zone['start'] <= game['ticks'] + 90 * 120, 'Invalid campus circle')
 
 
 def campus_location(page):

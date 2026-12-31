@@ -6,7 +6,7 @@ import {gear} from '../src/ordnance.js'
 import {captureRoyale,restoreRoyale,validRoyale} from '../src/royale-save.js'
 import {phases,refreshZone} from '../src/royale.js'
 import {skipDrop} from '../src/drop.js'
-import {buildings,building} from '../src/places.js'
+import {buildings,building,indoorPoint} from '../src/places.js'
 import {validPlace} from '../src/storeys.js'
 import {storeyHeight} from '../src/floorplan.js'
 
@@ -21,7 +21,7 @@ const setTime=(game,s)=>{
   game.ticks=Math.round(s*120)
   game.time=game.ticks/120
   game.remaining=0
-  refreshZone(game)
+  refreshZone(game,0,phases[0].wait*120)
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 function leaveFinalists(game,n){
@@ -93,24 +93,83 @@ test('Every squad deploys with four teammates per group and independently reserv
   }
 })
 
-test('Open campus play has no closing zone, forced regrouping or countdown',()=>{
-  assert.equal(rules.royale.time,0)
-  assert.equal(rules.royale.stages,0)
-  assert.deepEqual(phases,[])
+test('The lobby accepts exact integer populations and the last squad retains only its real members',()=>{
+  for(const players of [0,99,100.5,'120',201,NaN,null]){
+    assert.throws(()=>match(242,{players}),/Invalid match/)
+  }
   for(const mode of ['royale','squad']){
-    const g=onFoot(516,{mode})
-    for(const t of [60,1730,3612,43200]){
-      setTime(g,t)
-      assert.equal(g.zone,null)
-      assert.deepEqual(g.circles,[])
-      assert.equal(g.remaining,0)
-      assert.equal(g.phase,'live')
-      g.step()
-      assert.equal(g.phase,'live')
-      assert.equal(g.remaining,0)
-      assert.equal(g.time,t+1/120)
+    for(const players of [100,101,126,137,155,199,200]){
+      const g=onFoot(773,{mode,players})
+      assert.equal(g.alive,players)
+      assert.equal(g.actors.length,players)
+      assert.equal(g.teams,Math.ceil(players/g.squadSize))
+      assert.equal(g.count(g.teams-1),players%g.squadSize||g.squadSize)
+      const save=captureRoyale(g)
+      assert.equal(restoreRoyale(save).actors.length,players)
+      save.actors[0].bot.focus=players
+      assert.equal(validRoyale(save),false)
+      step(g,1)
+      assert.equal(g.zone.start,90*120)
     }
   }
+})
+
+test('The opening protects the drop, then population or elapsed time triggers a continuous contraction',()=>{
+  assert.equal(rules.royale.time,0)
+  assert.equal(rules.royale.stages,phases.length)
+  for(const mode of ['royale','squad']){
+    const g=onFoot(516,{mode})
+    assert.equal(g.zone.seconds,90)
+    setTime(g,89)
+    assert.ok(!g.zone.closing)
+    setTime(g,90)
+    assert.ok(g.zone.closing)
+    const radius=g.zone.r
+    step(g,1)
+    assert.ok(g.zone.r<radius)
+    setTime(g,132)
+    assert.equal(g.zone.r,phases[0].r)
+    assert.equal(g.zone.stage,1)
+    assert.equal(g.remaining,0)
+    const fast=onFoot(516,{mode})
+    leaveFinalists(fast,120)
+    step(fast,1)
+    assert.equal(fast.zone.start,60*120)
+    assert.equal(fast.zone.r,fast.circles[0].r)
+    fast.ticks=fast.zone.start-1
+    step(fast,1)
+    assert.ok(fast.zone.closing)
+    fast.ticks+=42*120-1
+    step(fast,1)
+    assert.equal(fast.zone.stage,1)
+    assert.equal(fast.zone.seconds,34)
+    leaveFinalists(fast,40)
+    step(fast,1)
+    assert.equal(fast.zone.seconds,8)
+    const scheduled=fast.zone.start
+    step(fast,120)
+    assert.equal(fast.zone.start,scheduled)
+  }
+})
+
+test('Every target is nested with a reachable centre and the last ten metres exclude all buildings',()=>{
+  const sites=new Set()
+  for(let seed=391;seed<435;seed++){
+    const g=onFoot(seed)
+    for(let i=1;i<g.circles.length;i++){
+      const q=g.circles[i],p=g.circles[i-1]
+      assert.ok(dist(q,p)+q.r<=p.r+1e-6)
+      assert.ok(g.arena.nodes.some(n=>n.x===q.x&&n.z===q.z))
+    }
+    const end=g.circles.at(-1)
+    sites.add(end.x+','+end.z)
+    assert.equal(end.r,0)
+    assert.ok(g.arena.safe(end.x,end.z,4))
+    for(const h of buildings(g.arena)){
+      assert.ok(Math.hypot(Math.max(Math.abs(h.x-end.x)-h.width*.5,0),Math.max(Math.abs(h.z-end.z)-h.depth*.5,0))>=17)
+    }
+  }
+  assert.ok(sites.size>24)
 })
 
 test('Spawn protection expires on firing, each primary has separate ammunition, and supplies replenish a hurt player',()=>{
@@ -237,27 +296,53 @@ test('The player can win or place exactly once and the final state stays still',
   }
 })
 
-test('Distant survivors can stay at opposite ends after hours of play with no environmental countdown',()=>{
+test('Remaining on different floors or the roof cannot stall a final circle, even with armour',()=>{
   const g=onFoot(754)
-  leaveFinalists(g,2)
-  const ends=g.arena.starts.toSorted((a,b)=>a[1]-b[1])
-  for(const [a,spot] of [[g.hero,ends[0]],[g.actors[1],ends.at(-1)]]){
-    a.grace=0
-    a.position.set(spot[0],g.arena.elevation(...spot),spot[1])
+  leaveFinalists(g,3)
+  const h=buildings(g.arena).find(b=>b.code==='L')
+  const at=indoorPoint(h,2.2,1.82)
+  g.loot=[]
+  g.drive=()=>true
+  for(const [i,a] of g.actors.slice(0,3).entries()){
+    a.place=h.id;a.inside=i<2;a.grace=0
+    if(a.inside)a.position.set(at.x,h.base+storeyHeight(h)*i,at.z)
+    else a.position.set(h.x,h.y,h.z)
   }
-  assert.ok(dist(g.hero.position,g.actors[1].position)>300)
-  setTime(g,3600*3)
-  step(g,240)
-  assert.equal(g.phase,'live')
-  assert.equal(g.alive,2)
-  assert.equal(g.time,10802)
-  assert.ok(g.actors.slice(0,2).every(a=>a.hp===100))
-  assert.ok(!g.drain().some(e=>e.kind==='out'||e.kind==='storm'))
-  assert.ok(captureRoyale(g))
-  g.hero.fired++
-  g.hit(g.hero,g.actors[1],180,'body')
+  g.hero.hp=81
+  g.actors[1].hp=71
+  g.ticks=300*120
+  refreshZone(g,phases.length-1,g.ticks)
+  step(g,120)
+  assert.deepEqual(g.actors.slice(0,3).map(a=>a.hp),[61,51,80])
+  assert.equal(g.hero.shield,15)
+  assert.ok(g.drain().some(e=>e.kind==='storm'&&e.amount===20))
+  step(g,600)
   assert.equal(g.phase,'end')
+  assert.equal(g.placement,2)
+  assert.equal(g.alive,1)
+})
+
+test('The fully closed circle also damages the centre, with one winner when a pulse is lethal to both',()=>{
+  const g=onFoot(2074)
+  leaveFinalists(g,2)
+  g.loot=[]
+  g.drive=()=>true
+  g.ticks=360*120
+  refreshZone(g,phases.length-1,g.ticks-14*120)
+  const {x,z,r}=g.zone
+  assert.equal(r,0)
+  for(const a of g.actors.slice(0,2)){
+    a.grace=0
+    const u=x+1.2*a.id
+    a.position.set(u,g.arena.elevation(u,z),z)
+  }
+  step(g,120)
+  assert.equal(g.hero.hp,80)
+  step(g,480)
+  assert.equal(g.phase,'end')
+  assert.equal(g.alive,1)
   assert.equal(g.placement,1)
+  assert.equal(g.drain().filter(e=>e.kind==='result').length,1)
 })
 
 test('A live 200-player save restores the exact simulation and rejects invalid actors, item counts and paths',()=>{

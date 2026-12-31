@@ -1,9 +1,9 @@
-import {lobbyLevels} from './lobby-menu.js'
+import {lobbyLevels,validPlayers} from './lobby-menu.js'
 import {slots,sizes} from './wardrobe.js'
 
 const site='https://ottonicolo.github.io/PolyU-Battleground/'
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const label='polyu-battleground-v2'
+const label='polyu-battleground-v3'
 const limit=16384
 const connectTime=18000,approvalTime=60000,recoveryTime=12000,activeTimeout=28000
 const issue=new Set(['roomFull','roomBusy','declined','kicked','hostLeft','timeout','protocol','unavailable'])
@@ -13,7 +13,14 @@ const exact=(o,keys)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Object.key
 const slot=x=>Number.isInteger(x)&&x>0&&x<4
 const seq=x=>Number.isSafeInteger(x)&&x>=0
 const validLook=o=>exact(o,slots)&&slots.every(k=>seq(o[k])&&o[k]<sizes[k])
-const validSettings=s=>exact(s,['mode','level','arena'])&&['squad','coop'].includes(s.mode)&&lobbyLevels.includes(s.level)&&['canopy','switchyard','highrise'].includes(s.arena)
+function validSettings(s){
+  const fields=['mode','level','arena']
+  if(s?.mode==='squad'&&Object.hasOwn(s,'players')){
+    if(!validPlayers(s.players))return false
+    fields.push('players')
+  }
+  return exact(s,fields)&&['squad','coop'].includes(s.mode)&&lobbyLevels.includes(s.level)&&['canopy','switchyard','highrise'].includes(s.arena)
+}
 const freeze=o=>Object.freeze({...o})
 const member=p=>Object.freeze({...p,look:freeze(p.look)})
 const validMember=p=>exact(p,['id','name','look','ready','online'])&&(p.id===0||slot(p.id))&&typeof p.online==='boolean'&&typeof p.ready==='boolean'&&!!p.name&&playerName(p.name)===p.name&&validLook(p.look)
@@ -248,7 +255,8 @@ export function createParty({peerFactory=makePeer,onChange=quiet,onStart=quiet,o
     }
     if(cmd==='accepted'&&msg.length===6&&slot(x)&&typeof y==='string'&&y.length===32&&validSettings(game)&&localSeat(group,x)){
       const back=phase==='reconnecting'&&secret===y&&self===x
-      if(!back&&phase!=='waiting'||!settings||Object.keys(game).some(k=>game[k]!==settings[k]))return false
+      if(!back&&phase!=='waiting'||!settings||game.mode!==settings.mode||game.level!==settings.level||
+         game.arena!==settings.arena||(game.players??200)!==(settings.players??200))return false
       const missed=current&&back&&!round&&consent
       if(current!==null&&(!back||!validRound(current)||!missed&&(current.id!==round?.id||current.seed!==round?.seed)))return false
       if(!current&&group.find(m=>m.id===x).ready)return false

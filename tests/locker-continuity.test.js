@@ -278,7 +278,7 @@ test('Importing a v1 locker preserves outfits and royale wins, separating incomp
     assert.deepEqual(p.locker,locker)
     assert.equal(p.options.mode,target)
     assert.equal(p.resume(),null)
-    assert.deepEqual(p.options,{...old.options,mode:target})
+    assert.deepEqual(p.options,{...old.options,mode:target,players:200})
     assert.deepEqual(p.stats.byMode.royale,old.stats.byMode.royale)
     assert.equal(p.stats.legacy.matches,3)
     assert.equal(p.stats.matches,4)

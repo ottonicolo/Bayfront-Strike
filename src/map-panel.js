@@ -1,7 +1,7 @@
 import {t} from './language.js'
 import {legendText} from './polyu-atlas.js'
 import {clamp} from './arena.js'
-import {MapView,drawChart,areaName,pinName,airborne,course} from './cartography.js'
+import {MapView,drawChart,areaName,pinName,airborne,course,zoneLabel} from './cartography.js'
 
 const $=id=>document.getElementById(id)
 const glyph=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
@@ -15,7 +15,7 @@ function panel(game,touch){
   const status=areaName(game)
   const badge=royale?game.alive+' '+t('remaining'):t(game.options.mode)
   const allies=team?legend('ally','mapAlly')+(game.online?territory('ping'):''):''
-  const mission=royale?legend('loot','pickups'):legend('site','mapSite')
+  const mission=royale?legend('safe','safeZone')+legend('next','nextZone')+legend('loot','pickups'):legend('site','mapSite')
   const kind=airborne(game)?'deck':'access'
   const terrain=territory('walkway')+territory('roof')+'<div id="atlasSurface"><i class="legend-'+kind+'"></i>'+legendText(kind)+'</div>'
 
@@ -23,6 +23,7 @@ function panel(game,touch){
     '<aside class="atlas-info">'+
       '<div class="atlas-heading"><div><small id="atlasBadge">'+badge+'</small><h2>'+t(game.arena.id)+'</h2></div>'+key('Close','close',glyph('closeX'))+'</div>'+
       '<div class="atlas-location">'+glyph('target')+'<span id="atlasHere">'+status+'</span></div>'+
+      (royale?'<div id="atlasZone"></div>':'')+
       '<div class="atlas-legend">'+legend('hero','you')+allies+legend('foe','ping')+mission+terrain+'</div>'+
       '<div class="atlas-way">'+glyph('marker')+'<div aria-live="polite"><b id="atlasPin"></b><span id="atlasDetails"></span></div>'+
          key('Clear','mapClear',glyph('closeX')+'<span>'+t('mapClear')+'</span>')+'</div>'+
@@ -122,6 +123,7 @@ export function tactical(game,input,base,pin,commit,close,detail,reopen=close){
       $('atlasSurface').innerHTML='<i class="legend-'+kind+'"></i>'+legendText(kind)
     }
     drawChart(ctx,base,game,view,point,false,detail)
+    if(game.zone)update('atlasZone',zoneLabel(game.zone))
     update('atlasZoom',Number(view.zoom.toFixed(1))+'×')
     if(game.online){
       update('atlasHere',areaName(game))

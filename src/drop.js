@@ -1,5 +1,6 @@
 import {clamp,getArena} from './arena.js'
 import {stride} from './podium.js'
+import {validPlayers} from './lobby-menu.js'
 import {buildings,building,roofAt,nearHatch,deckLanding} from './places.js'
 
 const from=Object.freeze({x:34,y:180,z:182}),to=Object.freeze({x:-8,y:180,z:-191})
@@ -136,7 +137,8 @@ function reserve(game,h){
   if(!lead||lead.drop.stage!=='plane')return
   const other=freeDeck(game,h.x,h.z)
   if(!other)return
-  for(let i=0;i<game.squadSize;i++){
+  const count=Math.min(game.squadSize,game.actors.length-lead.id)
+  for(let i=0;i<count;i++){
     const a=game.actors[lead.id+i],d=a.drop
     const x=other.x+d.start[0]-lead.drop.start[0],z=other.z+d.start[2]-lead.drop.start[2]
     if(!ontoDeck(game,a,other,x,z,true))continue
@@ -358,7 +360,8 @@ export function stepDrop(game,input={},dt=1/120){
 const actorKeys='stage elapsed exit x y z roof pin ax az turn pressed steering start'.split(' ')
 export function validDrop(snapshot){
   if(!exact(snapshot?.drop,['time','done'])||snapshot.drop.done!==false||!within(snapshot.drop.time,0,duration)||
-     !Array.isArray(snapshot.actors)||snapshot.actors.length!==dropRules.players)return false
+     !Array.isArray(snapshot.actors)||!validPlayers(snapshot.actors.length)||
+     snapshot.actors.length!==(snapshot.options?.players??dropRules.players))return false
   const arena=getArena('campus'),now=snapshot.drop.time
   let active=false
   for(const a of snapshot.actors){

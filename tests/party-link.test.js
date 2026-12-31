@@ -547,7 +547,7 @@ test('Unsolicited calls and malformed applications do not become visible request
   const contacts=[['<b>',starter],['A\u200D',starter],['A',{...starter,head:800}],['A',{...starter,test:2}]]
   for(const [name,look] of contacts){
     const p=s.factory('guest-'+s.calls)
-    const conn=p.connect(peer.id,{label:'polyu-battleground-v2',reliable:true,serialization:'raw'})
+    const conn=p.connect(peer.id,{label:'polyu-battleground-v3',reliable:true,serialization:'raw'})
     s.clock.advance(4)
     conn.send(JSON.stringify(['apply',name,look]))
     s.clock.advance(200)
@@ -758,4 +758,70 @@ test('A previous channel cannot revive or end a freshly joined match',()=>{
   assert.deepEqual(g.log.leaves,[['left',0]])
   h.leave();s.clock.advance(250)
   assert.equal(s.clock.queue.size+s.peers.size,0)
+})
+
+test('Only squad rooms accept whole campus populations from 100 through 200',()=>{
+  const s=new Server(),host=s.newClient()
+  for(const players of [null,undefined,99,201,132.5,'121',Infinity]){
+    assert.equal(host.host(player('Host'),{...settings,players}),false)
+    assert.equal(host.state.status,'invalidSettings')
+  }
+  assert.equal(host.host(player('Host'),{...settings,mode:'coop',players:104}),false)
+  assert.equal(s.calls,0)
+  for(const players of [100,101,153,198,199,200]){
+    const h=s.newClient()
+    assert.ok(h.host(player('Host'),{...settings,players}))
+    s.clock.advance(3)
+    const guest=s.accept(h)
+    assert.equal(guest.state.settings.players,players)
+    assert.ok(h.start(game))
+    s.clock.advance()
+    assert.equal(guest.log.starts[0][1].settings.players,players)
+    assert.deepEqual(guest.state.settings,h.state.settings)
+    h.leave()
+    s.clock.advance()
+  }
+})
+
+test('The squad size cannot change silently between an application and approval',()=>{
+  const s=new Server(),h=s.newClient()
+  assert.ok(h.host(player('Host'),{...settings,players:147}))
+  s.clock.advance(3)
+  const g=s.ask(h)
+  const members=['Host','Moon'].map((name,id)=>({...player(name),id,ready:!id,online:true}))
+  s.wires[0].other.send(JSON.stringify(['accepted',1,'x'.repeat(32),settings,members,null]))
+  s.clock.advance()
+  assert.equal(g.state.status,'protocol')
+})
+
+test('Room peers agree on partial final squads and ignore frames for other populations',async()=>{
+  const {createSession}=await import('../src/session.js')
+  const {readFrame,matchFrame}=await import('../src/match-wire.js')
+  const {createGame}=await import('../src/battle.js')
+  for(const players of [100,101,126,199,200]){
+    const s=new Server(),h=s.newClient()
+    assert.ok(h.host(player('Host'),{...settings,players}))
+    s.clock.advance(3)
+    const g=s.accept(h)
+    h.start(game)
+    s.clock.advance()
+    const host=createSession(h,h.state,game.seed),guest=createSession(g,g.state,game.seed)
+    host.start();guest.start();s.clock.advance()
+    assert.ok(host.data(h.log.frames.at(-1)[0],1))
+    host.step();s.clock.advance()
+    const frame=g.log.frames.at(-1)[0]
+    assert.ok(guest.data(frame,0))
+    assert.equal(guest.game.actors.length,players)
+    const teams=Math.ceil(players/4)
+    assert.equal(guest.game.teams,teams)
+    assert.equal(guest.game.count(teams-1),players%4||4)
+    const other=players===200?199:200
+    assert.equal(readFrame(frame,'squad',1,other),null)
+    const mismatch=createGame({...settings,players:other},game.seed)
+    mismatch.ticks=30
+    assert.equal(guest.data(matchFrame(mismatch,[]),0),false)
+    assert.equal(guest.game.actors.length,players)
+    assert.equal(guest.game.ticks,host.game.ticks)
+    h.leave()
+  }
 })

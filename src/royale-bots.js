@@ -1,5 +1,5 @@
 import {personality} from './roster.js'
-import {travelBuilding} from './indoor-ai.js'
+import {sheltered,travelBuilding} from './indoor-ai.js'
 import {sameSpace} from './storeys.js'
 import {building,buildings} from './places.js'
 import {groundLevel,safeDrop} from './terrain.js'
@@ -62,7 +62,8 @@ function sense(game,a,bins,opts){
 function leaderFor(game,a){
   if(game.squadSize===1)return null
   let first=null
-  for(let i=a.team*4;i<a.team*4+4;i++){
+  const start=a.team*game.squadSize,end=Math.min(start+game.squadSize,game.actors.length)
+  for(let i=start;i<end;i++){
     const member=game.actors[i],remote=game.remotes.get(i)
     if(!member.alive||remote?.connected===false)continue
     if(a.team||game.auto||!i||remote)return member
@@ -124,12 +125,38 @@ function destination(game,a){
   return goal
 }
 
-function travel(game,a,dt,rate){
+function within(p,circle,scale){
+  return square(p.x-circle.x,p.z-circle.z)<=(circle.r*scale)**2
+}
+
+function relocate(game,a,circle,urgent){
   const {arena}=game,p=a.position,b=a.bot
-  const listen=b.hearing>0
+  const prior=arena.nodes[b.goal]
+  if(b.route.length&&prior&&within(prior,circle,.85))return b.goal
+  const r=circle.r
+  if(r<3)return arena.nearest(circle.x,circle.z)
+  const style=personality(game,a)
+  const bearing=Math.atan2(p.z-circle.z,p.x-circle.x)
+  const turn=urgent?Math.min(.4,13/r)*(style-.5):(game.random()-.5)*Math.min(5,115/r)
+  const reach=r*(urgent?.58+.19*style:.23+.56*game.random())
+  for(const angle of [bearing+turn,bearing-turn,bearing]){
+    const node=arena.nodes[arena.nearest(circle.x+reach*Math.cos(angle),circle.z+reach*Math.sin(angle))]
+    if(node&&within(node,circle,.85)&&square(p.x-node.x,p.z-node.z)>1)return node.id
+    if(!turn)break
+  }
+  return arena.nearest(circle.x,circle.z)
+}
+
+function travel(game,a,dt,rate,circle,urgent,aiming){
+  const {arena}=game,p=a.position,b=a.bot
+  const listen=b.hearing>0&&!urgent
   b.active-=dt
+  if(circle&&b.active>0&&(b.route.length?!within(arena.nodes[b.goal],circle,.9):urgent)){
+    b.active=Math.min(b.active,.05+personality(game,a)*.35)
+  }
   if(b.active<=0){
-    const goal=destination(game,a)
+    let goal=urgent?-1:destination(game,a)
+    if(circle&&(goal<0||!within(arena.nodes[goal],circle,.9)))goal=relocate(game,a,circle,urgent)
     if(goal>=0&&(goal!==b.goal||!b.route.length)){
       b.goal=goal
       b.route=arena.path(p.x,p.z,goal)
@@ -141,7 +168,7 @@ function travel(game,a,dt,rate){
     const yaw=Math.atan2(p.x-b.searchX,p.z-b.searchZ)
     a.yaw+=clamp(angular(yaw-a.yaw),-dt*5,dt*5)
   }
-  a.pitch=lerp(a.pitch,0,ease(dt,7.8))
+  if(!aiming)a.pitch=lerp(a.pitch,0,ease(dt,7.8))
   let n=arena.nodes[b.route[0]]
   if(!n){a.moveX=a.moveZ=0;return}
   let distance=near(p,n)
@@ -162,7 +189,7 @@ function travel(game,a,dt,rate){
   const dx=n.x-p.x,dz=n.z-p.z,speed=Math.min(rate,distance/dt)/Math.max(.01,distance)
   a.moveX=lerp(a.moveX,dx*speed,ease(dt,26))
   a.moveZ=lerp(a.moveZ,dz*speed,ease(dt,26))
-  if(!listen){
+  if(!listen&&!aiming){
     const yaw=Math.atan2(-dx,-dz)
     a.yaw+=clamp(angular(yaw-a.yaw),-dt*5.23,dt*5.23)
   }
@@ -248,7 +275,8 @@ function footing(game,a,dt,entering){
 function tactics(game,a,bins,dt){
   const b=a.bot,opts=skill[game.level==='friendly'&&!a.team&&!game.auto?'normal':game.level]
   if(a.drop?.roof&&a.id%game.squadSize===0&&a.drop.roof!==b.post){
-    for(let i=a.id;i<a.id+game.squadSize;i++)game.actors[i].bot.post=a.drop.roof
+    const end=Math.min(a.id+game.squadSize,game.actors.length)
+    for(let i=a.id;i<end;i++)game.actors[i].bot.post=a.drop.roof
   }
   b.walk=Math.max(0,b.walk-dt)
   b.hearing=Math.max(0,b.hearing-dt)
@@ -275,27 +303,34 @@ function tactics(game,a,bins,dt){
   }else if(!n&&danger&&a.weapon!=='pistol'&&a.ammo[3][0])equip(a,'pistol')
   else if(!danger&&a.weapon==='pistol'&&a.ammo[mains.indexOf(a.primary)].some(Boolean))equip(a,a.primary)
   else if((!n||(!danger&&n<gear[a.weapon].mag*.51))&&reserve)game.reload(a)
+  const z=game.zone
+  const circle=z&&(z.closing||z.stage>0||z.seconds<=22+10*personality(game,a))?z.next:null
+  const urgent=circle&&(a.place?!sheltered(building(game.arena,a.place),circle):!within(a.position,circle,.87))
   const distance=danger?near(a.position,target.position):Infinity
-  if(danger&&distance>5&&b.walk<=0&&(a.hp<40&&a.hit<.51||a.reload&&a.reload<.23)){
+  if(danger&&!urgent&&distance>5&&b.walk<=0&&(a.hp<40&&a.hit<.51||a.reload&&a.reload<.23)){
     b.walk=2.07+game.random()*1.71
     b.route=[];b.active=0
   }
   a.sprint=false
-  if(danger&&(b.walk<=0||distance<5)&&chamber(a).some(Boolean)){
-    approach(game,a,dt,target,opts)
-    if(b.route.length){b.route=[];b.active=0}
-  }else{
-    if((a.place||!b.memory)&&travelBuilding(game,a,dt))return true
-    const leader=leaderFor(game,a)
-    const style=personality(game,a)
-    const stride=9+Math.floor(style*11)
-    const phase=(game.time+a.id*1.67)%stride
-    a.sprint=!!(b.walk>0||leader&&leader!==a&&near(a.position,leader.position)>15||
-      !b.memory&&b.route.length>3&&phase<stride*(.21+style*.38))&&!a.reload
-    const speed=a.sprint?6.56:a.reload?3.17:3.37+style*1.19
-    travel(game,a,dt,speed*opts.pace)
-    if(!a.sprint&&!b.memory&&a.speed>1)a.yaw+=Math.cos(phase*1.1+a.id)*dt*1.6
+  const fight=danger&&(b.walk<=0||distance<5)&&chamber(a).some(Boolean)
+  if(fight){
+    const hold=!urgent||distance<7&&within(a.position,z,.95)
+    if(hold||!a.place)approach(game,a,dt,target,opts)
+    if(hold){
+      if(b.route.length){b.route=[];b.active=0}
+      return
+    }
   }
+  if((a.place||!b.memory&&!urgent)&&travelBuilding(game,a,dt,urgent,circle))return true
+  const leader=leaderFor(game,a)
+  const style=personality(game,a)
+  const stride=9+Math.floor(style*11)
+  const phase=(game.time+a.id*1.67)%stride
+  a.sprint=!!(urgent||b.walk>0||leader&&leader!==a&&near(a.position,leader.position)>15||
+    !b.memory&&b.route.length>3&&phase<stride*(.21+style*.38))&&!a.reload&&!fight
+  const speed=a.sprint?6.56:a.reload?3.17:fight?2.94:3.37+style*1.19
+  travel(game,a,dt,speed*opts.pace,circle,urgent,fight)
+  if(!a.sprint&&!b.memory&&a.speed>1)a.yaw+=Math.cos(phase*1.1+a.id)*dt*1.6
 }
 
 export function thinkRoyale(game,a,bins,dt){

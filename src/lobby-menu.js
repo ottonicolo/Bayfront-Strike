@@ -4,6 +4,7 @@ export const languages=['en','zh-Hans','zh-Hant']
 export const lobbyArenas=['canopy','switchyard','highrise']
 export const lobbyLevels=['friendly','easy','normal','hard','expert']
 export const lobbyModes=['royale','squad','campaign','coop']
+export const validPlayers=n=>Number.isInteger(n)&&n>=100&&n<=200
 export const isRoyale=mode=>mode==='royale'||mode==='squad'
 export const lobbyWords={
   title:['PolyU Battleground','理大战场','理大戰場'],
@@ -49,8 +50,13 @@ export const lobbyWords={
   squad:['Squad Royale','吃鸡多人','吃雞多人'],
   campaign:['Solo Campaign','战役单人','戰役單人'],
   coop:['Squad Campaign','战役多人','戰役多人'],
-  royaleInfo:['200 players. Last one standing wins.','200 人，最后一人获胜。','200 人，最後一人獲勝。'],
-  squadInfo:['50 squads of four. One winner.','四人一队，50 支小队争夺第一。','四人一隊，50 支小隊爭奪第一。'],
+  royaleInfo:['# players · Solo','# 人单排','# 人單排'],
+  squadInfo:['# squads · Up to 4','# 队 · 每队至多 4 人','# 隊 · 每隊最多 4 人'],
+  players:['Players','参赛人数','參賽人數'],
+  lockCount:['Confirm','确认','確認'],
+  editCount:['Edit','修改','修改'],
+  pendingCount:['Confirm players','请确认人数','請確認人數'],
+  invalidCount:['Enter 100–200','请输入 100–200','請輸入 100–200'],
   avatar:['Character','角色','角色'],
   animal:['Animal','小动物','小動物'],
   species:['Species','动物','動物'],
@@ -78,6 +84,8 @@ export function lobbyLink(params){
   if(languages.includes(params.get('lang')))options.lang=params.get('lang')
   if(lobbyArenas.includes(params.get('arena')))options.arena=params.get('arena')
   if(lobbyLevels.includes(params.get('level')))options.level=params.get('level')
+  const players=parseCount(params.get('players'))
+  if(players)options.players=players
   const mode=params.get('mode')
   if(lobbyModes.includes(mode))options.mode=mode
   else if(['relay','clash','range'].includes(mode)||options.arena)options.mode='campaign'
@@ -96,6 +104,20 @@ export function translateElements(root,t){
   }
 }
 const $=id=>document.getElementById(id)
+const parseCount=s=>/^\d{3}$/.test(s)&&validPlayers(+s)?+s:0
+function showCount(p,t){
+  const field=$('players'),button=$('playerLock'),n=p.players||200
+  const pending=field.dataset.pending
+  if(!pending&&field.value!==String(n)){
+    field.value=String(n)
+    field.readOnly=n!==200
+  }
+  const invalid=!parseCount(field.value)
+  button.textContent=t(field.readOnly?'editCount':'lockCount')
+  button.disabled=invalid
+  field.setAttribute('aria-invalid',invalid)
+  $('details').textContent=t(pending?invalid?'invalidCount':'pendingCount':p.mode+'Info').replace('#',p.mode==='squad'?Math.ceil(n/4):n)
+}
 export function paintLobby(p,t){
   const royale=isRoyale(p.mode)
   document.title=t('title')
@@ -104,13 +126,52 @@ export function paintLobby(p,t){
   document.body.dataset.terrain=royale?'campus':'district'
   if($('language').value!==p.lang)$('language').value=p.lang
   for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.mode===p.mode)
-  $('details').textContent=t(p.mode+'Info')
+  $('population').hidden=!royale
+  if(royale)showCount(p,t)
+  else $('details').textContent=t(p.mode+'Info')
   $('arena').textContent=t(royale?'campus':p.arena)
   $('previous').hidden=$('following').hidden=$('location').disabled=royale
   if($('level').value!==p.level)$('level').value=p.level
   $('difficulty').textContent=t(p.level)
 }
-export function bindLobby(current,configure){
+export function bindLobby(current,configure,gate=()=>{}){
+  const field=$('players'),button=$('playerLock')
+  const n=current().players
+  if(!field.dataset.pending){
+    if(n&&(!field.value||n!==200))field.readOnly=true
+    field.value=String(n||200)
+  }
+  field.oninput=()=>{
+    field.dataset.pending='1'
+    const p=current()
+    showCount(p,key=>lobbyWords[key][languages.indexOf(p.lang)])
+    gate()
+  }
+  button.onclick=()=>{
+    if(field.readOnly){
+      field.readOnly=false
+      field.focus()
+      field.select()
+      field.oninput()
+      return
+    }
+    const players=parseCount(field.value)
+    if(!players)return
+    delete field.dataset.pending
+    field.readOnly=true
+    configure({players})
+    if(!globalThis.POLYU_RELEASE)try{
+      const url=new URL(location.href)
+      url.searchParams.set('players',players)
+      history.replaceState(history.state,'',url)
+    }catch{}
+  }
+  field.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing&&!e.repeat&&!field.readOnly){
+      e.preventDefault()
+      button.onclick()
+    }
+  }
   function select(id,key,allowed){
     const el=$(id)
     el.oninput=el.onchange=()=>{

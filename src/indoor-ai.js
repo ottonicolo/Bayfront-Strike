@@ -170,12 +170,19 @@ function patrolRoof(h,u,v,q){
   if(goal.v<7.29)return {u:goal.u,v:7.62}
   return goal
 }
-export function travelBuilding(game,a,dt,urgent=false){
+export function sheltered(h,circle){
+  const r=circle.r-2
+  if(r<12||square(h.door.x-circle.x,h.door.z-circle.z)>r*r)return false
+  return square(Math.abs(h.x-circle.x)+h.width*.5,Math.abs(h.z-circle.z)+h.depth*.5)<=r*r
+}
+export function travelBuilding(game,a,dt,urgent=false,circle=null){
   const lead=urgent?null:follow(game,a)||(game.mode==='royale'?searchCampus(game,a,urgent):null)
   const arena=game.arena,p=a.position
   if(!a.place){
     if(!lead)return false
-    return walkToDoor(game,a,building(arena,lead.place),dt)
+    const h=building(arena,lead.place)
+    if(circle&&!sheltered(h,circle))return false
+    return walkToDoor(game,a,h,dt)
   }
   const h=building(arena,a.place),{u,v}=indoorLocal(h,p.x,p.z)
   const escort=lead?.place===h.id?lead:null

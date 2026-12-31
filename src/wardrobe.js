@@ -105,7 +105,7 @@ export function equip(locker,look){
 export function reward(game){
   if(game?.phase!=='end')return 0
   const kills=Math.min(35,Math.max(0,game.hero.kills||0))
-  const teams=(game.actors?.length||200)/(game.squadSize||1)
+  const teams=Math.ceil((game.actors?.length||200)/(game.squadSize||1))
   const place=game.mode==='royale'?Math.floor((teams-Math.max(1,game.placement||teams))*25/teams)*5:0
   return 105+kills*9+(game.winner===0?100:0)+place
 }

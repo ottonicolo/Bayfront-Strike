@@ -21,7 +21,8 @@ body[data-state=room] #overlay{grid-template-columns:minmax(0,1fr);grid-template
 #room .partyPortrait i{margin:0;width:100%}
 #room .partySetup{display:grid;grid-template-columns:1.1fr 1.27fr .89fr;gap:12px}
 #room .partyField{display:grid;gap:6px;grid-template-columns:minmax(0,1fr);min-width:0;font-size:14px}
-#room .partyField>span:first-child{color:#bcd1df}
+#room .partyField>span:first-child{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;color:#bcd1df}
+#partyPlayers{font-weight:700;font-variant-numeric:tabular-nums;color:var(--mint)}
 #room input,#room game-choice,#room .partyCampus{font:600 16px/1.25 var(--font);display:flex;align-items:center;height:var(--unit);width:100%;min-width:0;padding:0 12px;background-color:#06141fb5;border:1px solid #adcce942;color:#fffaf1}
 #room game-choice{display:block}
 #room input{user-select:text;-webkit-user-select:text;cursor:text;caret-color:var(--mint)}

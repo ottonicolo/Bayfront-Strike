@@ -71,7 +71,7 @@ test('Only supported settings and unique key bindings survive a reload',t=>{
   const local=environment(t)
   const p=createProfile()
   assert.equal(p.durable,true)
-  assert.deepEqual(p.options,{lang:'en',bindings:{},volume:.65,sensitivity:1,fov:72,quality:'auto',
+  assert.deepEqual(p.options,{players:200,lang:'en',bindings:{},volume:.65,sensitivity:1,fov:72,quality:'auto',
     arena:'canopy',mode:'royale',level:'normal',weapon:'rifle'})
   const bindings={KeyW:'KeyZ',KeyS:'ArrowDown',KeyH:'F8'}
   p.configure({bindings,lang:'zh-Hans',quality:'ultra',sensitivity:.25,fov:94,volume:0,mode:'coop',level:'expert',
@@ -82,8 +82,32 @@ test('Only supported settings and unique key bindings survive a reload',t=>{
     p.configure({bindings:map})
   }
   assert.equal(local.writes,2)
-  assert.deepEqual(createProfile().options,{lang:'zh-Hans',quality:'ultra',sensitivity:.25,fov:94,volume:0,mode:'coop',
+  assert.deepEqual(createProfile().options,{players:200,lang:'zh-Hans',quality:'ultra',sensitivity:.25,fov:94,volume:0,mode:'coop',
     level:'expert',arena:'switchyard',weapon:'marksman',bindings:{KeyW:'KeyZ',KeyS:'ArrowDown',KeyH:'F8'}})
+})
+
+test('Custom counts survive offline restarts and are independent of an existing save',t=>{
+  environment(t)
+  const profile=createProfile()
+  const old=JSON.parse(profile.exportText())
+  delete old.options.players
+  assert.ok(profile.importText(JSON.stringify(old)))
+  assert.equal(profile.options.players,200)
+  for(const mode of ['royale','squad']){
+    profile.configure({mode,players:137})
+    const g=createGame(profile.options,234)
+    assert.equal(g.actors.length,137)
+    assert.equal(g.teams,mode==='squad'?35:137)
+    assert.ok(profile.save(g))
+    profile.configure({players:100})
+    const fresh=createProfile()
+    assert.equal(fresh.options.players,100)
+    assert.equal(fresh.resume().actors.length,137)
+    assert.equal(createGame(fresh.options,234).actors.length,100)
+    const copy=JSON.parse(profile.exportText())
+    copy.match.options.players=136
+    assert.equal(profile.importText(JSON.stringify(copy)),false)
+  }
 })
 
 test('Checkpoints round-trip every mode, map and random stream through storage and JSON',t=>{

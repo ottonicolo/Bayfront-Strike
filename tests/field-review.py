@@ -264,7 +264,7 @@ def interactive(page):
         check(before['count']==OPENING_ROSTERS[mode],'Roster')
         if mode in ('royale','squad'):
             check(before['alive']==CAMPUS_PLAYERS and before['teams']==(CAMPUS_SQUADS if mode=='squad' else CAMPUS_PLAYERS),'First tick')
-            check(not before['zone'] and before['remaining']==0,'Unexpected ring or time limit')
+            check(before['zone'] and before['remaining']==0,'Expected a safe zone without a forced result timer')
             land(page)
             check(page.evaluate("""()=>{
                 const [m,s]=document.getElementById('time').textContent.split(':').map(Number)

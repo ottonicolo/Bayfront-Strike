@@ -106,11 +106,72 @@ export function supplies(group){
   }
 }
 
+function storm(group,layout){
+  const time={value:0}
+  const segments=256,geometry=new T.CylinderGeometry(1,1,126,segments,1,true)
+  const position=geometry.attributes.position
+  const ground=new T.BufferAttribute(new Float32Array(position.count),1).setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('ground',ground)
+  const wall=new T.Mesh(geometry,new T.ShaderMaterial({
+    transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true,uniforms:{time},
+    vertexShader:`
+      varying vec2 plane;
+      varying float reach;
+      attribute float ground;
+      void main(){
+        plane=vec2(uv.x*6.2831853,uv.y*126.-ground);
+        vec4 v=modelViewMatrix*vec4(position,1.);
+        reach=length(v.xyz);
+        gl_Position=projectionMatrix*v;
+      }`,
+    fragmentShader:`
+      varying vec2 plane;
+      varying float reach;
+      uniform float time;
+      void main(){
+        float y=plane.y;
+        float bend=sin(plane.x*11.+time*.43)+.4*sin(plane.x*19.-time*.61);
+        float wave=.5+.5*sin(y*1.24-time*1.6+.42*bend);
+        float rim=exp(-abs(y-.19)*6.);
+        float band=1.-smoothstep(.018,.082,abs(y-.83-.09*bend));
+        float ray=pow(.5+.5*cos(plane.x*61.+.38*bend),12.);
+        float haze=.048+.064*wave+.065*ray+rim*.65+band*.23;
+        float alpha=haze*(1.-smoothstep(28.,124.,y))*(1.-smoothstep(157.,452.,reach));
+        if(alpha<.012)discard;
+        gl_FragColor=vec4(mix(vec3(.014,.48,.72),vec3(.15,1.,.85),clamp(.27+ray*.39+.47*rim+.67*band,0.,1.)),alpha);
+        #include <colorspace_fragment>
+      }`
+  }))
+  wall.name='Safe zone'
+  wall.visible=false
+  wall.renderOrder=6
+  group.add(wall)
+  let oldX,oldZ,oldR=-1
+  return game=>{
+    const {x,z,r}=game.zone
+    wall.visible=!game.view.inside&&r>.006&&r<Math.hypot(layout.width+Math.abs(x),layout.depth+Math.abs(z))+.5
+    if(!wall.visible)return
+    if(Math.abs(r-oldR)>.14||Math.abs(x-oldX)>.14||Math.abs(z-oldZ)>.14){
+      for(let i=0;i<=segments;i++){
+        const y=layout.elevation(x+position.getX(i)*r,z+position.getZ(i)*r)
+        ground.setX(i,y)
+        ground.setX(i+segments+1,y)
+      }
+      ground.needsUpdate=true
+      oldX=x;oldZ=z;oldR=r
+    }
+    wall.position.set(x,62.95,z)
+    wall.scale.set(r,1,r)
+    time.value=game.time
+  }
+}
+
 export function campusField(layout){
   const stage=placement(layout)
-  const stock=supplies(stage.group)
+  const stock=supplies(stage.group),ring=storm(stage.group,layout)
   stage.update=(game,eye,frustum)=>{
     stock(game,eye,frustum)
+    ring(game)
   }
   return stage
 }

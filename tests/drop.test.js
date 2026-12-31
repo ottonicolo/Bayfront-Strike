@@ -308,3 +308,20 @@ test('Invalid airborne records cannot move players into walls or give them impos
   }
   assert.deepEqual(restoreRoyale(snapshot),g)
 })
+
+test('Partial squads reassign all remaining jumpers when the player reserves their rooftop',()=>{
+  for(const players of [101,102,103,197,198,199]){
+    const team=Math.floor((players-1)/4)
+    const g=createGame({mode:'squad',players},5-team%5)
+    const last=g.actors.slice(team*4)
+    assert.equal(last.length,players%4)
+    const h=building(g.arena,last[0].drop.roof)
+    assert.ok(h)
+    g.waypoint={x:h.x,z:h.z}
+    g.step()
+    assert.equal(g.hero.drop.roof,h.id)
+    assert.ok(last.every(a=>a.drop.roof&&a.drop.roof!==h.id))
+    assert.ok(validDrop(g))
+    assert.equal(validDrop({...g,actors:g.actors.slice(0,-1)}),false)
+  }
+})

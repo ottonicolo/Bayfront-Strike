@@ -7,8 +7,9 @@ import {gear,loadout,mains,service} from './ordnance.js'
 import {thinkRoyale} from './royale-bots.js'
 import {beginDrop,dropRules,stepDrop} from './drop.js'
 
-export const phases=Object.freeze([])
-export const royaleRules=Object.freeze({goal:1,time:0,players:dropRules.players,grace:6,stages:0,supplies:260})
+import {phases,refreshZone,updateZone,exposure} from './safe-zone.js'
+export {phases,refreshZone}
+export const royaleRules=Object.freeze({goal:1,time:0,players:dropRules.players,grace:6,stages:phases.length,supplies:260})
 const slots=new WeakMap()
 const step=1/120
 const square=(x,z)=>x*x+z*z
@@ -34,8 +35,9 @@ function grid(arena){
 
 function startSpots(game){
   const {arena,squadSize}=game
+  const count=game.actors.length
   const anchors=arena.starts.slice(),out=[]
-  if(anchors.length<royaleRules.players)throw Error('Missing campus starts')
+  if(anchors.length<count)throw Error('Missing campus starts')
   for(let i=anchors.length-1;i>1;i--){
     const j=1+Math.floor(game.random()*i)
     const point=anchors[j]
@@ -61,7 +63,7 @@ function startSpots(game){
       if(out.length===start+squadSize)break
     }
     if(out.length!==start+squadSize)out.length=start
-    if(out.length===royaleRules.players)return out
+    if(out.length>=count)return out.slice(0,count)
   }
   throw Error('Missing team positions')
 }
@@ -121,7 +123,7 @@ function supplies(game,points){
   }
   let n=loot.length
   const insert=(h,i,x)=>{
-    if(n<=royaleRules.players)return
+    if(n<=game.actors.length)return
     loot[--n]={place:h.id,inside:true,...indoorPoint(h,x,4.32),y:h.base+storeyHeight(h)*i,drop:false}
   }
   for(const h of buildings(arena)){
@@ -132,17 +134,13 @@ function supplies(game,points){
   return loot
 }
 
-export function refreshZone(game){
-  game.zone=null
-  game.circles=[]
-}
 export function startRoyale(game){
   game.startingSeed=game.seed
   game.phase='live';game.remaining=0
   game.round=1;game.route=0
   game.reason='';game.overtime=false
   game.linked=-1;game.linker=-1
-  game.alive=game.actors.length;game.teams=game.alive/game.squadSize;game.placement=0
+  game.alive=game.actors.length;game.teams=Math.ceil(game.alive/game.squadSize);game.placement=0
   const points=spread(game)
   game.loot=supplies(game,points)
   refreshZone(game)
@@ -161,7 +159,7 @@ export function audible(hero,actor,kind){
 }
 
 function collect(game,a){
-  if(!a.alive||!a.grounded)return
+  if(!a.alive||!a.grounded||game.zone.r===0)return
   const p=a.position
   for(let i=game.loot.length-1;i>=0;i--){
     const item=game.loot[i]
@@ -273,6 +271,7 @@ export function stepRoyale(game,input){
     delete game.drop
     for(const a of actors)delete a.drop
   }
+  updateZone(game)
   bins.build(actors)
   for(let j=0;j<actors.length&&game.phase==='live';j++){
     const a=actors[(j+game.ticks)%actors.length]
@@ -286,6 +285,8 @@ export function stepRoyale(game,input){
   }
   if(game.phase!=='live')return
   separate(game,bins)
+  if(game.ticks%120===0)exposure(game,eliminateRoyale)
+  if(game.phase!=='live')return
   if(!game.view.alive&&game.view.death>.82)game.spectate()
   evaluateRoyale(game)
 }

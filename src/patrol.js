@@ -31,7 +31,8 @@ export function planSearch(game){
       }
       if(post)load[post]=(load[post]||0)+1
     }
-    for(let k=0;k<game.squadSize;k++)game.actors[j+k].bot.post=post
+    const end=Math.min(j+game.squadSize,game.actors.length)
+    for(let k=j;k<end;k++)game.actors[k].bot.post=post
   }
 }
 function stops(h,i){

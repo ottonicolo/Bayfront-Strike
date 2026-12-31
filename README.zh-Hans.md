@@ -10,12 +10,16 @@
 
 | 模式 | 玩法 |
 | --- | --- |
-| [**吃鸡单人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=royale) | 与 199 名电脑玩家一起跳伞，搜集补给，活到最后。 |
-| [**吃鸡多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=squad) | 四人一队，共 50 队。标出落点，与队友一起行动。 |
+| [**吃鸡单人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=royale) | 与 99 至 199 名电脑玩家一起跳伞，搜集补给，活到最后。 |
+| [**吃鸡多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=squad) | 每队最多四人。标出落点，与队友一起行动。 |
 | [**战役单人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=campaign) | 独自迎战两至四名对手。进攻方连接 A 或 B 点，防守方守住两处终端。 |
 | [**战役多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=coop) | 四人协作攻防。打完 12 回合换边，先赢 13 回合获胜，12 比 12 平局。 |
 
-默认是**吃鸡单人**和**普通**难度，共五档。吃鸡全程开放主校，不缩圈、不限时，最后存活的玩家或小队获胜。两种战役每四回合轮换一次区域。
+默认是**吃鸡单人**和**普通**难度，共五档。两种战役每四回合轮换一次区域。
+
+两种吃鸡模式都能设置 **100 至 200 人**，默认 200 人，含自己。输入人数后点**确认**锁定，点**修改**解锁。联机沿用房主设置。
+
+开局 60 至 90 秒后开始缩圈。存活人数少时会提前收圈。地图虚线标出下一圈，楼内和天台在圈外也会掉血。
 
 点**联机**创建最多四人的房间，分享邀请链接或房间码。好友申请、房主同意、好友准备好后即可开局。人数不足时自动补齐电脑队友，对手也由电脑操控。
 

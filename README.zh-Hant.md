@@ -10,12 +10,16 @@
 
 | 模式 | 玩法 |
 | --- | --- |
-| [**吃雞單人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=royale) | 與 199 名電腦玩家一起跳傘，搜集補給，留到最後。 |
-| [**吃雞多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=squad) | 四人一隊，共 50 隊。標出降落點，與隊友一起行動。 |
+| [**吃雞單人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=royale) | 與 99 至 199 名電腦玩家一起跳傘，搜集補給，留到最後。 |
+| [**吃雞多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=squad) | 每隊最多四人。標出降落點，與隊友一起行動。 |
 | [**戰役單人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=campaign) | 獨自迎戰兩至四名對手。進攻方連接 A 或 B 點，防守方守住兩處終端。 |
 | [**戰役多人**](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=coop) | 四人合作攻防。打完 12 回合換邊，先贏 13 回合獲勝，12 比 12 平局。 |
 
-預設為**吃雞單人**及**普通**難度，共五級。吃雞全程開放主校，不縮圈、不限時，最後存活的玩家或小隊勝出。兩種戰役每四回合輪換一次區域。
+預設為**吃雞單人**及**普通**難度，共五級。兩種戰役每四回合輪換一次區域。
+
+兩種吃雞模式都能設定 **100 至 200 人**，預設 200 人，包括自己。輸入人數後按**確認**鎖定，按**修改**解鎖。連線時沿用房主設定。
+
+開局 60 至 90 秒後開始縮圈。存活人數少時會提早收圈。地圖虛線標示下一圈，樓內和天台在圈外也會扣血。
 
 按**連線**建立最多四人的房間，分享邀請連結或房間代碼。好友申請、房主同意、好友準備好後即可開局。人數不足時自動補上電腦隊友，對手亦由電腦操控。
 

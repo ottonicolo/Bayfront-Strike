@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import {arenas,getArena} from '../src/arena.js'
 import {createGame,rules} from '../src/battle.js'
 import {skipDrop,dropPlane,dropRules,dropTarget} from '../src/drop.js'
-import {course,drawChart,MapView,peerPins,pinAt,sector,tracked} from '../src/cartography.js'
+import {course,drawChart,MapView,peerPins,pinAt,sector,tracked,zoneLabel} from '../src/cartography.js'
+import {buildings as houses,indoorPoint} from '../src/places.js'
 import {paintAtlas,walkways,levelEdges} from '../src/map-art.js'
 import {gestures} from '../src/map-panel.js'
 import {indicator} from '../src/survey.js'
-import {hud} from '../src/hud.js'
+import {hud,measure} from '../src/hud.js'
 import {languages,t,translate} from '../src/language.js'
 import {landmarks,mapLabels,locationName,localName,bearing,legendText} from '../src/polyu-atlas.js'
 import {cores,buildings,flights} from '../src/polyu-outlines.js'
@@ -131,7 +132,8 @@ test('All eight campus area and mode combinations draw colored maps with and wit
       if(game.mode==='relay')assert.ok(ctx.words.includes('A')&&ctx.words.includes('B'))
       if(game.mode==='royale'){
         assert.ok(ctx.words.includes('UNIVERSITY')||ctx.words.includes('LIBRARY')||ctx.words.includes('INNOVATION'))
-        assert.equal(game.zone,null)
+        assert.ok(game.zone.r>game.zone.next.r)
+        assert.ok(ctx.colors.has('#132b3cbe'))
       }
       view.center(game.hero.position)
       draw(false);draw(true)
@@ -139,6 +141,46 @@ test('All eight campus area and mode combinations draw colored maps with and wit
       assert.equal(ctx.counts.get('save'),ctx.counts.get('restore'))
     }
   }
+})
+
+test('Zone boundaries follow the campus map and rotated indoor floor plans until the last ring closes',()=>{
+  const game=createGame({mode:'squad'},273),a=game.hero
+  skipDrop(game)
+  const h=houses(game.arena).find(q=>Math.abs(q.plan.c-1)>.5)
+  const p=indoorPoint(h,0,0),next=indoorPoint(h,2,0)
+  game.zone={...p,r:4,next:{...next,r:1}}
+  a.position.set(p.x,h.base,p.z)
+  for(const mini of [true,false]){
+    const v=new MapView(game.arena,344,344,6)
+    v.center(p);v.zoomAt(6)
+    for(const inside of [true,false]){
+      a.inside=inside;a.place=inside?h.id:0
+      const {g,colors}=recording(),arcs=[]
+      let last
+      g.arc=(...args)=>{last=args}
+      const stroke=g.stroke
+      g.stroke=()=>{
+        if(g.strokeStyle==='#063548c9'||g.strokeStyle==='#132b3cbe')arcs.push(last)
+        stroke()
+      }
+      drawChart(g,{},game,v,null,mini)
+      assert.ok(colors.has('#b13f3859')&&colors.has('#063548c9')&&colors.has('#132b3cbe'))
+      const [x,y,r]=arcs[0],[nx,ny,nr]=arcs[1]
+      close(r,4*nr)
+      if(mini&&inside){
+        close(ny,y)
+        close(nx-x,2*nr)
+      }else{
+        close(x,v.px(p.x));close(y,v.py(p.z))
+        close(nx,v.px(next.x));close(ny,v.py(next.z))
+      }
+    }
+  }
+  game.zone.r=game.zone.next.r=0
+  const screen=recording()
+  drawChart(screen.g,{},game,new MapView(game.arena,530,720),null)
+  assert.ok(screen.colors.has('#b13f3859'))
+  assert.ok(!screen.colors.has('#063548c9')&&!screen.colors.has('#132b3cbe'))
 })
 
 test('A pin stays inside the level and provides a direction when it leaves the screen',()=>{
@@ -318,6 +360,16 @@ test('The HUD keeps a pin for one match and releases every map handler in all th
         ui.map(g,{},close)
         assert.ok(at('tactical').markup.includes(t('mapClear')))
         assert.ok(!at('tactical').markup.includes('mapMark'))
+        assert.equal(at('tactical').markup.includes('legend-next'),g.mode==='royale')
+        if(g.mode==='royale'){
+          assert.ok(at('tactical').markup.includes(t('safeZone')))
+          assert.equal(at('atlasZone').textContent,zoneLabel(g.zone))
+          assert.ok(at('atlasZone').textContent.includes(measure(g.zone.seconds)))
+          const zone={...g.zone,closing:true,seconds:2.12}
+          assert.equal(zoneLabel(zone),t('zoneMove',1,'0:03'))
+          assert.equal(zoneLabel({...zone,final:true}),t('zoneLastMove','0:03'))
+          assert.equal(zoneLabel({...zone,r:0}),t('zoneGone'))
+        }
         assert.equal(at('atlasDetails').textContent,sector(g.arena,{x:3,z:-7}))
         assert.equal(at('atlasClear').disabled,false)
         assert.ok(at('atlasPin').textContent.includes(' m'))
@@ -380,6 +432,53 @@ test('The HUD keeps a pin for one match and releases every map handler in all th
       }
     }
   }
+})
+
+test('The HUD guides players to the next area and removes the warning after re-entry, final collapse or a mode change',context=>{
+  const elements=new Map(),sound=[]
+  const node=()=>({
+    dataset:{},hidden:true,style:{setProperty(){}},classList:{toggle(){}},
+    append(){},replaceChildren(){},querySelector:node,
+    get firstElementChild(){return node()},
+    get parentElement(){return node()},
+    getContext:()=>recording().g
+  })
+  function at(id){
+    if(!elements.has(id))elements.set(id,node())
+    return elements.get(id)
+  }
+  globalThis.document={body:node(),createElement:node,getElementById:at}
+  globalThis.innerHeight=810
+  context.after(()=>{delete globalThis.document;delete globalThis.innerHeight})
+  const ui=hud({label:key=>key},{play:key=>sound.push(key)})
+  const paint=(game,events=[])=>ui.paint(game,{stats:{weather:'rain',light:'day'},project:()=>null},events)
+  const game=createGame({mode:'royale'},194)
+  paint(game)
+  assert.ok(at('zoneInfo').hidden)
+  skipDrop(game)
+  const a=game.hero,p=a.position
+  a.yaw=0
+  const next={x:p.x,z:p.z-41,r:12}
+  game.zone={...next,r:22,next,stage:2,seconds:7,closing:true,damage:5}
+  paint(game,[{kind:'storm',id:0,amount:5}])
+  assert.deepEqual(sound,['hurt'])
+  assert.equal(at('zoneLoss').hidden,false)
+  assert.ok(at('zoneLoss').textContent.includes('−5'))
+  assert.equal(at('zoneGap').textContent,'29 m')
+  assert.equal(at('zoneArrow').style.transform,'rotate(0rad)')
+  assert.equal(at('zonePhase').textContent,t('zoneMove',3,'0:07'))
+  assert.ok(!at('zoneInfo').hidden&&!at('storm').hidden)
+  game.time+=.2
+  p.z-=41
+  paint(game)
+  assert.ok(at('zoneRoute').hidden&&at('storm').hidden&&at('zoneLoss').hidden)
+  game.time+=.2
+  game.zone.r=game.zone.next.r=0
+  paint(game)
+  assert.ok(!at('storm').hidden&&at('zoneRoute').hidden)
+  assert.equal(at('zonePhase').textContent,t('zoneGone'))
+  paint(createGame({mode:'campaign'},95))
+  assert.ok(at('zoneInfo').hidden&&at('storm').hidden)
 })
 
 test('Tapping exact grid lines and clipped waypoints is stable at the map edges',()=>{

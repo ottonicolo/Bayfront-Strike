@@ -73,7 +73,7 @@ export function survey(input){
     if(!solo)return
     local.zoom=local.w/(110*local.fit)
     $('board').innerHTML='<div class="overview"><canvas width="1280" height="1280"></canvas><aside><h3>'+t('campus')+
-      '</h3><b></b><span>'+t('pickups')+'</span><span>'+t('ping')+'</span></aside></div>'
+      '</h3><b></b><span>'+t('pickups')+'</span><span>'+t('ping')+'</span><span>'+t('safeZone')+'</span><span>'+t('nextZone')+'</span></aside></div>'
     board=$('board').querySelector('canvas').getContext('2d')
     report=$('board').querySelector('b')
     overview=new MapView(layout,690,690,25)

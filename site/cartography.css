@@ -31,6 +31,14 @@ body[data-state=tactical] #overlay{grid-template-columns:minmax(0,1fr);grid-temp
 #atlasClose svg,#atlasClear svg{width:18px;height:18px}
 .atlas-location{margin-top:-4px;padding:11px 0;display:flex;align-items:center;gap:9px;color:#e5f4ec;border-block:1px solid #d1e5ea25;letter-spacing:.04em}
 .atlas-location svg{color:var(--mint);width:17px;height:17px}
+#atlasZone{font:700 15px/1.2 var(--bold);font-variant-numeric:tabular-nums;color:var(--mint);letter-spacing:.03em}
+#atlasZone+.atlas-legend{gap:clamp(5px,1vh,11px)}
+@media(min-width:721px) and (max-height:880px){
+.atlas-info:has(#atlasZone){gap:clamp(10px,1.65vh,14px)}
+}
+@media(max-width:720px) and (orientation:portrait){
+#atlasZone{grid-column:1/-1;grid-row:5;font-size:12px}
+}
 .atlas-legend{display:grid;gap:clamp(8px,1.23vh,14px);font:600 15px/1.15 var(--font);color:#dae4e7}
 .atlas-legend>div{display:flex;align-items:center;gap:11px}
 .atlas-legend i{width:18px;height:16px;display:grid;place-items:center;flex-shrink:0}

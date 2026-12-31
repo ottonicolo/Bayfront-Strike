@@ -45,13 +45,16 @@ function control(slot,actor,game,packet){
   return false
 }
 function install(game,frame,targets,reset){
-  const {actors,events,state,loot,pings}=frame
+  const {actors,events,state,loot,pings,zone}=frame
   const next=state.round!==game.round
   if(next||state.chapter!==game.chapter&&game.mode==='relay')game.setChapter(state.chapter)
   if(actors.some(a=>a.place&&!building(game.arena,a.place)))return
   const first=next||reset
   Object.assign(game,state)
-  if(game.mode==='royale'){game.loot=loot;refreshZone(game)}
+  if(zone){
+    game.loot=loot
+    refreshZone(game,zone.stage,zone.start)
+  }
   game.pings=pings
   if(next){game.watching=0;game.events.length=0}
   for(let j=0;j<actors.length;j++){
@@ -156,7 +159,7 @@ export function createSession(link,state,seed){
       return true
     }
     if(from!==0||!loaded)return false
-    const frame=readFrame(packet,settings.mode,self)
+    const frame=readFrame(packet,settings.mode,self,settings.players)
     if(!frame||frame.state.ticks<lastSequence)return false
     install(game,frame,targets,!started)
     lastSequence=frame.state.ticks

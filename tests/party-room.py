@@ -25,7 +25,7 @@ window.RTCPeerConnection=class extends window.RTCPeerConnection {
     }
 }
 function observe(channel){
-    if(channel.label!=='polyu-battleground-v2')return
+    if(channel.label!=='polyu-battleground-v3')return
     const n=++roomTraffic.channels
     channel.addEventListener('close',()=>{if(n===roomTraffic.channels)roomTraffic.open=false})
     channel.addEventListener('open',()=>{if(n===roomTraffic.channels)roomTraffic.open=true})

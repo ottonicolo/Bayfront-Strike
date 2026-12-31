@@ -36,7 +36,7 @@ function roomTest(test,hash='',lang='en'){
   }
   translate(lang)
   const peers=[],starts=[],routes=[],selections=[],channel=new EventEmitter()
-  Object.assign(channel,{open:true,reliable:true,serialization:'raw',label:'polyu-battleground-v2',peer:'remote',
+  Object.assign(channel,{open:true,reliable:true,serialization:'raw',label:'polyu-battleground-v3',peer:'remote',
     send(msg){selections.push(JSON.parse(msg))},close(){this.open=false}})
   const receive=(...args)=>channel.emit('data',JSON.stringify(args))
   const profile={options:{mode:'royale',level:'normal',arena:'canopy'},locker:freshLocker()}
@@ -207,3 +207,34 @@ for(const [lang,labels] of [['en',['Friendly','Easy','Normal','Hard','Pro']],['z
     assert.equal(peers.length,0)
   })
 }
+
+test('Hosts can switch from campaign to squad without losing the chosen population',test=>{
+  const {room,profile,byId,submit,all}=roomTest(test,'','zh-Hans')
+  assert.equal(byId('partyPlayers').textContent,'200 人')
+  room.close()
+  Object.assign(profile.options,{mode:'campaign',players:117})
+  room.open()
+  assert.equal(byId('partyPlayers').hidden,true)
+  byId('partyMode').value='squad'
+  byId('partyMode').onchange()
+  assert.equal(byId('partyPlayers').hidden,false)
+  assert.equal(byId('partyPlayers').textContent,'117 人')
+  submit()
+  assert.equal(room.link.state.settings.players,117)
+  assert.match(all().find(n=>n.className==='partyBrief').textContent,/117 人/)
+})
+
+test('The guest sees the host population both before approval and in the lobby',test=>{
+  const {byId,submit,receive,profile,all}=roomTest(test,'#room=ABCD23YZ')
+  profile.options.players=189
+  byId('partyName').value='Alex'
+  submit()
+  const options={mode:'squad',arena:'canopy',level:'easy',players:152}
+  const brief=()=>all().find(n=>n.className==='partyBrief').textContent
+  receive('wait',options)
+  assert.match(brief(),/152 players/)
+  const members=['Sam','Alex'].map((name,id)=>({id,name,look:id?profile.locker.worn:starter,online:true,ready:!id}))
+  receive('accepted',1,'a'.repeat(32),options,members,null)
+  assert.match(brief(),/152 players/)
+  assert.equal(profile.options.players,189)
+})
