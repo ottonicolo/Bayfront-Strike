@@ -4,8 +4,6 @@
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant"><img src="docs/readme/play-zh-Hant.svg" alt="開始" height="42"></a> &nbsp; <a href="https://github.com/ottonicolo/PolyU-Battleground/releases/latest/download/PolyU-Battleground.zip"><img src="docs/readme/download-zh-Hant.svg" alt="下載 Windows 和 macOS 版" height="42"></a></p>
 
-<p align="center"><b>飛越紅磡，降落在圖書館天台，再到大學廣場與隊友會合。</b></p>
-
 在電腦上等候載入完成，選好角色後按**開始**。首次進入可跟隨按鍵指引練習，亦可直接開局。手機和平板會顯示宣傳頁，可複製連結。
 
 ## 選擇模式

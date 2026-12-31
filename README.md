@@ -4,8 +4,6 @@
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en"><img src="docs/readme/play-en.svg" alt="Play" height="42"></a> &nbsp; <a href="https://github.com/ottonicolo/PolyU-Battleground/releases/latest/download/PolyU-Battleground.zip"><img src="docs/readme/download-en.svg" alt="Download for Windows and macOS" height="42"></a></p>
 
-<p align="center"><b>Drop over Hung Hom. Land on the library roof. Meet your squad in University Square.</b></p>
-
 On a computer, pick a character after loading and press **Play**. On your first visit, choose the guided practice or go straight into a match. Phones and tablets show a preview with a link to copy.
 
 ## Choose a match
