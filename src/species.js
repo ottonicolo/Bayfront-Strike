@@ -1,4 +1,6 @@
 export const species=Object.freeze(['panda','red-panda','dog','cat','fox','rabbit','wolf','ox','sheep','lion','tiger','koala'])
+export const divinities=Object.freeze(['GPT','Gemini','Claude'])
+export const validDivinity=value=>divinities.includes(value)
 export const humans=8
 export const isAnimal=face=>Number.isInteger(face)&&face>=humans&&face<humans+species.length
 export const avatarKind=face=>isAnimal(face)?'animal':face<4?'male':'female'

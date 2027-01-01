@@ -1,4 +1,5 @@
 from picker import choose
+from divineplay import offline_characters, web_characters
 import argparse
 import tempfile
 from pathlib import Path
@@ -170,6 +171,7 @@ def offline(driver, args, work):
         require(updated['serial'] == data['serial'] and updated['match']['ticks'] > data['match']['ticks'], 'Stale resume')
         require(updated['locker'] == look and len(updated['match']['actors']) == count and
                 updated['match']['options']['mode'] == args.mode, 'Resumed appearance')
+        offline_characters(page)
     print('PASS  ZIP, offline restart,', args.mode, 'credits, custom outfit, perspective and language', flush=True)
 
 
@@ -213,6 +215,7 @@ def website(driver, args, url):
         page.locator('body[data-state=menu]').wait_for(state='attached')
         require(page.evaluate("k=>localStorage.length===1&&localStorage.getItem(k)==='done'", INTRO),
                 'Room setup persisted game information')
+        web_characters(page)
         require(not errors, str(errors[:4]))
         print('PASS  web-only memory, session reset, English and Simplified Chinese', flush=True)
     finally:

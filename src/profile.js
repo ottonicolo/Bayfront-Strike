@@ -8,6 +8,8 @@ import {arenas,getArena,radius} from './arena.js'
 import {gear,loadout,mains} from './ordnance.js'
 import {levels} from './squad.js'
 import {captureRoyale,validRoyale,restoreRoyale} from './royale-save.js'
+import {divinities} from './divinity.js'
+import {validDivineActor,validDivineEvent,restoreDivineActor} from './divinity-save.js'
 import {freshLocker,upgradeLocker,validLocker,lockLocker,reward,equip} from './wardrobe.js'
 
 const key='polyu-battleground.profile.v1'
@@ -44,8 +46,13 @@ const settings={
   lang:one(['en','zh-Hans','zh-Hant']),bindings:keysValid,volume:unit,sensitivity:num(.25,2.5),fov:num(58,94),
   quality:one(['auto','ultra','performance']),arena:one(arenas),mode:one(modes),level:one(levels),weapon:one(mains)
 }
-const validSettings=schema(settings)
-const matchOptions=schema({arena:settings.arena,mode:settings.mode,level:settings.level,weapon:settings.weapon})
+function selectable(fields){
+  const ordinary=schema(fields)
+  const divine=schema({...fields,divinity:one(divinities)})
+  return o=>plain(o)&&Object.hasOwn(o,'divinity')?divine(o):ordinary(o)
+}
+const validSettings=selectable(settings)
+const matchOptions=selectable({arena:settings.arena,mode:settings.mode,level:settings.level,weapon:settings.weapon})
 
 function emptyRecord(){
   return {matches:0,wins:0,rounds:0,kills:0,deaths:0,heads:0,best:0,objectives:0,assists:0,damage:0}
@@ -112,11 +119,11 @@ events('out spawn start buy draw reload empty jump land step pulse')
 events('prepare start',{round:int(1,rules.relay.rounds)})
 events('link break',{node:flag})
 events('result',{winner:flag,reason:reasons,final:bool})
-events('hit',{target:id,head:bool,amount:int(1,145)})
+events('hit',{target:id,head:bool,amount:int(1,198)})
 events('kill',{target:id,weapon,head:bool,streak:int(1,1000000)})
 events('shot',{start:point,point,weapon,solid:bool,target:targetId})
 function validEvents(data){
-  return Array.isArray(data)&&data.length<=150&&data.every(event=>plain(event)&&eventSchemas.get(event.kind)?.some(test=>test(event)))
+  return Array.isArray(data)&&data.length<=150&&data.every(event=>plain(event)&&(event.kind==='divine'?validDivineEvent(event,10,86410):eventSchemas.get(event.kind)?.some(test=>test(event))))
 }
 function ammoValid(ammo){
   return array(ammo,loadout.length)&&ammo.every((slot,k)=>{
@@ -141,6 +148,7 @@ const actorShape=schema({
   attackers:list=>array(list,10)&&list.every(int(0,145)),step:unit,spotted:num(0,1.35),bot:botShape
 })
 function validActor(a,i,match,arena,ceiling){
+  if(a?.divinity)return validDivineActor(a,i,match,arena,actorShape)
   if(!actorShape(a)||a.id!==i||a.team!==Number(i>=partySize(match.options.mode))||a.alive!==(a.hp>0))return false
   if(a.weapon!=='pistol'&&a.primary!==a.weapon||a.heads>a.kills||a.streak>a.best||a.best>a.kills)return false
   if(Math.max(a.fire,a.death,a.hit)>match.time+10.1||a.grounded&&a.vy!==0)return false
@@ -172,6 +180,8 @@ const matchShape=schema({...gameFields,actors:list=>Array.isArray(list)&&list.le
 function validMatch(m){
   if(m?.mode==='royale')return validRoyale(m)
   if(!matchShape(m)||!checkChoice(m.options)||isRoyale(m.options.mode)||m.options.level!==m.level||m.overtime)return false
+  if(m.options.divinity!==m.actors[0]?.divinity||m.events.some(e=>
+    e.kind==='divine'&&e.divinity!==m.actors[e.id]?.divinity||e.kind==='hit'&&e.amount>145&&!m.actors[e.target]?.divinity))return false
   const chapter=chapterOf(m),size=partySize(m.options.mode)
   if(!int(0,2)(chapter)||m.actors.length!==castSize(m.options.mode,chapter)||m.watching>=size)return false
   if(Math.abs(m.time-m.ticks/120)>1e-8||m.events.some(e=>e.t>m.time+1e-8||e.id>=m.actors.length||e.target>=m.actors.length))return false
@@ -205,8 +215,9 @@ function restore(snapshot){
     const actor=game.actors[a.id]
     a.position=actor.position.copy(a.position)
     Object.assign(actor,a)
+    if(actor.divinity)restoreDivineActor(actor)
   }
-  for(const event of game.events)if(event.kind==='shot'){
+  for(const event of game.events)if(event.kind==='shot'||event.kind==='divine'){
     event.start=new Vector3().copy(event.start)
     event.point=new Vector3().copy(event.point)
   }
@@ -331,6 +342,10 @@ export function createProfile(){
     for(const k of Object.keys(settings)){
       if(!Object.hasOwn(partial,k)||!settings[k](partial[k]))continue
       options[k]=k==='bindings'?{...partial[k]}:partial[k]
+    }
+    if(Object.hasOwn(partial,'divinity')){
+      if(divinities.includes(partial.divinity))options.divinity=partial.divinity
+      else if(partial.divinity==='')delete options.divinity
     }
     data.options=options
     protect(data)

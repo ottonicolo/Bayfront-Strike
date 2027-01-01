@@ -1,4 +1,4 @@
-import {species} from './species.js'
+import {species,divinities} from './species.js'
 
 export const languages=['en','zh-Hans','zh-Hant']
 export const lobbyArenas=['canopy','switchyard','highrise']
@@ -59,6 +59,7 @@ export const lobbyWords={
   invalidCount:['Enter 100–200','请输入 100–200','請輸入 100–200'],
   avatar:['Character','角色','角色'],
   animal:['Animal','小动物','小動物'],
+  god:['God','神','神'],
   species:['Species','动物','動物'],
   wardrobe:['Wardrobe','衣橱','衣櫥'],
   animalSkins:['All skins unlocked','全部皮肤已解锁','全部造型已解鎖'],
@@ -81,9 +82,10 @@ export const lobbyWords={
 }
 export function lobbyLink(params){
   const options={}
-  if(languages.includes(params.get('lang')))options.lang=params.get('lang')
-  if(lobbyArenas.includes(params.get('arena')))options.arena=params.get('arena')
-  if(lobbyLevels.includes(params.get('level')))options.level=params.get('level')
+  for(const [name,values] of [['god',divinities],['lang',languages],['arena',lobbyArenas],['level',lobbyLevels]]){
+    const value=params.get(name)
+    if(values.includes(value))options[name==='god'?'divinity':name]=value
+  }
   const players=parseCount(params.get('players'))
   if(players)options.players=players
   const mode=params.get('mode')
@@ -207,7 +209,7 @@ export function promotionalURL(href,lang){
   if(lang!=='en'||options.lang)options.lang=lang
   const animal=from.searchParams.get('animal')
   if(species.includes(animal))options.animal=animal
-  for(const [key,value] of Object.entries(options))to.searchParams.set(key,value)
+  for(const [key,value] of Object.entries(options))to.searchParams.set(key==='divinity'?'god':key,value)
   for(const key of ['outfit','view','quality','weapon']){
     const value=from.searchParams.get(key)
     if(value&&/^[a-z0-9._,-]{1,90}$/i.test(value))to.searchParams.set(key,value)

@@ -104,7 +104,7 @@ def unpack(path, work, expected=None, title=TITLE):
     folder = work / title
     required = ['Start.html', '开始.html', 'data/offline.js', 'data/app.js', 'data/NOTICE.txt', 'data/open.js']
     if title == TITLE:
-        required += ['data/lobby.js', 'data/cartography.css', 'data/locker.css', 'data/party.css']
+        required += ['data/lobby.js', 'data/cartography.css', 'data/locker.css', 'data/party.css','data/divine.css']
     for entry in required:
         require((folder / entry).is_file(), f'Missing {entry}')
     return folder
@@ -127,7 +127,7 @@ def launcher(page, offline):
             client:client.src===resource('app.js')&&client.src===resource(entry.dataset.client),
             order:sources.indexOf(entry.src)<sources.indexOf(client.src)&&sources.filter(s=>s===client.src).length===1,
             packaging:offline?client.type!=='module'&&sources[0]===resource('offline.js'):client.type==='module',
-            css:['cartography.css','locker.css','party.css'].every(f=>required.includes(f))&&required.every(f=>styles.includes(resource(f)))
+            css:['cartography.css','locker.css','party.css','divine.css'].every(f=>required.includes(f))&&required.every(f=>styles.includes(resource(f)))
         }
     }""", offline)
     require(report and report.pop('names') == list(MODES) and all(report.values()), f'Invalid desktop entry {report}')

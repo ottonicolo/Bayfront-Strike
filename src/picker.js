@@ -59,6 +59,13 @@ function expand(owner){
       portraitCell(icon,humans+i)
       row.prepend(icon)
     }
+    if(owner.id==='divinity'){
+      const icon=document.createElement('i')
+      icon.className='celestialFace'
+      icon.setAttribute('aria-hidden','true')
+      row.dataset.deity=option.value
+      row.prepend(icon)
+    }
     row.onpointermove=e=>{if(e.pointerType==='mouse'&&pos!==i)highlight(i,false)}
     row.onmousedown=e=>e.preventDefault()
     row.onclick=()=>commit(i)

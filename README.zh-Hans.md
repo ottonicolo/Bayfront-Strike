@@ -38,7 +38,7 @@
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=canopy"><img width="32%" src="docs/readme/canopy.webp" alt="大学广场"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=switchyard"><img width="32%" src="docs/readme/switchyard.webp" alt="创新楼"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=highrise"><img width="32%" src="docs/readme/highrise.webp" alt="李嘉诚楼"></a></p>
 
-落到天台后，可以直接穿过门口走楼梯，也可以跳下。矮墙和课桌可以跳上去。落差 3 米内安全，超过 3 米会受伤，达到 12 米直接淘汰。主校区有 45 处可进入的楼宇、楼翼和场馆，共 303 个室内楼层，包括图书馆自习区、学生电脑中心和时装设计室。出入口和室内布局按游戏需要调整。日光随香港时间变化。开局等概率出现晴天、雨天或阴天，整场最多变天一次。
+落到天台后，可以直接穿过门口走楼梯，也可以跳下。矮墙和课桌可以跳上去。人类和小动物在 3 米内落地安全，超过 3 米会受伤，达到 12 米直接淘汰。主校区有 45 处可进入的楼宇、楼翼和场馆，共 303 个室内楼层，包括图书馆自习区、学生电脑中心和时装设计室。出入口和室内布局按游戏需要调整。日光随香港时间变化。开局等概率出现晴天、雨天或阴天，整场最多变天一次。
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=canopy"><img width="49%" src="docs/readme/library.webp" alt="楼宇一览"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=royale"><img width="49%" src="docs/readme/map-zh-Hans.webp" alt="地图与标记"></a></p>
 
@@ -54,6 +54,12 @@
 <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=wolf">狼</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=ox">牛</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=sheep">绵羊</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=lion">狮子</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=tiger">老虎</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;animal=koala">考拉</a></p>
 
 [查看全部 128 套造型](docs/outfits.zh-Hans.md)
+
+选择**神**，每位角色都有固定装扮、专属特效和独立指引，血量 2,000，技能冷却 3 秒。GPT 按住左键发射光束。Gemini 点击左键发射溅射星弹。Claude 点击地面施放范围攻击。
+
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;god=GPT"><img width="32%" src="site/covers/gpt.webp" alt="GPT"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;god=Gemini"><img width="32%" src="site/covers/gemini.webp" alt="Gemini"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;god=Claude"><img width="32%" src="site/covers/claude.webp" alt="Claude"></a></p>
+
+落地后连按两下 `Space` 开关飞行，按住 `Space` 上升，按住 `Ctrl` 下降。神落地免伤。基础操作和三位角色的指引都能在**设置**中重练。
 
 ## 操作
 

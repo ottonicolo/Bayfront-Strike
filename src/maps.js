@@ -30,6 +30,12 @@ function materialSet(keys){
   })).catch(e=>{task=null;throw e})
 }
 export const outfitMaps=materialSet(['faces','fabric','muzzles','manes','eyelids','fur'])
+const divineBodies=new Map()
+const divineFx=materialSet(['celestial-fx-relay','celestial-fx-folio','celestial-fx-atelier'])
+export function celestialMaps(id){
+  if(!divineBodies.has(id))divineBodies.set(id,materialSet(['celestial-body-'+id.toLowerCase()]))
+  return Promise.all([divineBodies.get(id)(),divineFx()])
+}
 export const hallMaps=materialSet(['exhibits','acoustic','spines','studies','ridge','textiles','rainbeads','courttree','folio','panels','reliefs'])
 export async function prepareMaps(urls,include=null,ready){
   const names=['brick','bark','lawn','stone','leaf','sky','wood','concrete','aggregate','banyan','gate','asphalt','hibiscus','roof','cirrus','glass','steel','fern','diner','ficus','mulch','runoff','limestone','sprig','zoysia','pendant','harbour-print','screen']

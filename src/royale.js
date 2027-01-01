@@ -6,6 +6,8 @@ import {clamp,radius} from './arena.js'
 import {gear,loadout,mains,service} from './ordnance.js'
 import {thinkRoyale} from './royale-bots.js'
 import {beginDrop,dropRules,stepDrop} from './drop.js'
+import {endFlight} from './divinity.js'
+import {advanceMeteors} from './divine-combat.js'
 
 import {phases,refreshZone,updateZone,exposure} from './safe-zone.js'
 export {phases,refreshZone}
@@ -73,7 +75,7 @@ function spread(game){
   for(let i=0;i<game.actors.length;i++){
     const a=game.actors[i],[x,z,view]=points[i]
     a.position.set(x,arena.elevation(x,z),z)
-    a.shield=15
+    a.shield=a.divinity?0:15
     a.weapon=a.primary=i?mains[Math.floor(game.random()*mains.length)]:game.options.weapon
     a.grace=royaleRules.grace
     a.attackers=[]
@@ -159,7 +161,7 @@ export function audible(hero,actor,kind){
 }
 
 function collect(game,a){
-  if(!a.alive||!a.grounded||game.zone.r===0)return
+  if(a.divinity||!a.alive||!a.grounded||game.zone.r===0)return
   const p=a.position
   for(let i=game.loot.length-1;i>=0;i--){
     const item=game.loot[i]
@@ -187,6 +189,7 @@ function collect(game,a){
 export function eliminateRoyale(game,a){
   if(!a.alive||game.phase!=='live')return
   a.hp=0;a.alive=false;a.death=0;a.deaths++
+  if(a.divinity)endFlight(a)
   a.speed=a.moveX=a.moveZ=a.reload=0
   a.sprint=false
   a.bot.route=[]
@@ -283,6 +286,8 @@ export function stepRoyale(game,input){
     game.move(a,step)
     if((game.ticks+a.id)%8===0)collect(game,a)
   }
+  if(game.phase!=='live')return
+  advanceMeteors(game,step)
   if(game.phase!=='live')return
   separate(game,bins)
   if(game.ticks%120===0)exposure(game,eliminateRoyale)

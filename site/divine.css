@@ -1,0 +1,132 @@
+[data-deity="GPT"]{--accent:#8edfff;--spark:91,196,255;--cell:0%}
+[data-deity="Gemini"]{--accent:#dec0ff;--spark:183,122,255;--cell:50%}
+[data-deity="Claude"]{--accent:#ffd384;--spark:255,173,65;--cell:100%}
+.celestialFace,.crest,#drift i{display:block;flex:none;aspect-ratio:1;background:no-repeat var(--cell) center/300% 100%}
+.celestialFace{background-image:url("materials/celestial-portraits.webp")}
+.crest{background-image:url("materials/celestial-emblems.webp")}
+#divineChoice{box-shadow:inset 0 -2px 0 var(--accent);color:var(--accent)}
+#divineChoice .celestialFace{height:76%;border-radius:3px}
+#choicePopup[data-owner=divinity] [role=option]{justify-content:flex-start;gap:12px;padding:6px 12px}
+#choicePopup[data-owner=divinity] [aria-selected=true]::after{margin-left:auto;border-color:var(--accent)}
+#choicePopup[data-owner=divinity] [aria-selected=true]{color:var(--accent)}
+#choicePopup[data-owner=divinity] i{width:40px;border-radius:4px}
+#room .partyPortrait[data-deity]{--outfit:var(--accent)}
+body[data-deity]:not([data-deity=""]) #store svg{display:none}
+body[data-deity]:not([data-deity=""]) #store::before{content:"";display:block;width:22px;height:22px;background:url("materials/celestial-emblems.webp") var(--cell) center/300% 100% no-repeat}
+body[data-deity]:not([data-deity=""]) #portraits{--cover-position:77% 10%}
+#powerPeek{position:absolute;right:var(--bar);bottom:12.5vh;align-items:center;justify-content:flex-start;text-align:left;gap:16px;padding:13px 16px 13px 19px;color:#fff;filter:drop-shadow(0 8px 19px #030b2033);background:linear-gradient(110deg,#061422eb,#101d2fce 76%,#172034e5);border-left:3px solid var(--accent);clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+#powerPeek:focus-visible,#powerPeek:hover{background:#0c2037;box-shadow:inset 0 0 0 2px var(--accent)}
+#powerPeek .crest{width:clamp(46px,5.7vh,72px);filter:drop-shadow(0 0 12px rgba(var(--spark),.3))}
+#powerPeek b{display:block;font:800 italic clamp(27px,3.5vh,46px)/1 var(--poster);letter-spacing:.01em}
+#powerPeek small{display:block;color:var(--accent);margin-top:6px;font:600 clamp(14px,1.65vh,18px)/1.25 var(--font)}
+#powerPeek svg{margin-left:16px;width:18px;color:var(--accent)}
+#drift{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+#drift i{position:absolute;opacity:0;background-image:url("materials/celestial-motes.webp");animation:rising 7s ease-in-out infinite}
+body[data-deity="Claude"] #drift i{animation-name:falling}
+body[data-deity="Gemini"] #drift i{animation-name:flicker}
+@keyframes rising{0%{opacity:0;transform:translate(-3vw,20vh) scale(.58) rotate(-104deg)}34%,69%{opacity:.81}100%{opacity:0;transform:translate(6vw,-16vh) rotate(95deg)}}
+@keyframes falling{0%{opacity:0;transform:translate(10vw,-22vh) rotate(-95deg)}25%,70%{opacity:.84}47%{transform:translate(-1vw,4vh) rotate(56deg)}100%{opacity:0;transform:translate(-14vw,26vh) rotate(193deg)}}
+@keyframes flicker{0%{opacity:0;transform:translate(1vw,6vh) scale(.3)}20%,63%{opacity:.97}37%{opacity:.2;transform:translate(-2vw,-2vh) scale(.95)}100%{opacity:0;transform:translate(-4vw,-9vh) scale(1.16) rotate(79deg)}}
+#sanctum{--pad:clamp(24px,5.6vw,130px);position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,33vw,630px);align-items:center;gap:2vw;padding:0 var(--pad) 0 calc(var(--pad)*.5);background:linear-gradient(90deg,#03102d40,transparent 35%,#05092048 63%,#030d20b8),url("materials/celestial-observatory.webp") center bottom/cover no-repeat,#101935;isolation:isolate;overflow-y:auto}
+#sanctum::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 32% 76%,rgba(var(--spark),.25),transparent 51%),linear-gradient(transparent 77%,#07152b94)}
+#divineBack{position:absolute;left:calc(var(--pad)*.64);top:clamp(15px,3.8vh,61px);z-index:2}
+#figure{position:relative;height:100%;min-height:360px}
+#divineView{display:block;position:absolute;width:100%;height:100%;inset:0;touch-action:none;cursor:grab;transition:opacity .24s}
+#divineView:active{cursor:grabbing}
+#divineView:focus-visible{outline-offset:-3px;outline-color:var(--accent)}
+#figureWait{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#091625d9;padding:10px 16px;cursor:pointer}
+#viewTools{position:absolute;left:50%;bottom:3.1vh;transform:translateX(-50%);display:flex;align-items:center;gap:15px;color:#deebfc;white-space:nowrap;text-shadow:0 1px 8px #050d2d}
+#viewTools .tool{width:42px;padding:0}
+#viewTools [aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+#powerDetails{margin:4vh 0;padding:clamp(22px,3.1vw,62px);background:linear-gradient(159deg,rgba(var(--spark),.13),#09112170 32%,#0b1626b5),#071326e0;border-top:2px solid var(--accent);border-bottom:1px solid #fff4;box-shadow:0 15px 90px #030d1e66;backdrop-filter:blur(14px)}
+#divineRoster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,.94vw,24px)}
+#divineRoster button{position:relative;flex-direction:column;padding:0 0 9px;font:700 18px/1.1 var(--bold);letter-spacing:.03em;gap:9px;color:#b8c6dd;background-color:#d1dbff09;border-bottom:2px solid #8890a04a}
+#divineRoster .celestialFace{width:100%;filter:saturate(.58) brightness(.78);transition:filter .15s}
+#divineRoster button:is(:hover,[aria-pressed=true]) i{filter:none}
+#divineRoster button[aria-pressed=true]{color:var(--accent);background-color:rgba(var(--spark),.13);border-color:var(--accent)}
+.divineIdentity{display:flex;align-items:center;gap:clamp(16px,1.6vw,34px);margin:clamp(18px,4vh,46px) 0 clamp(16px,3.3vh,40px)}
+.divineIdentity .crest{width:21%;max-width:112px;filter:drop-shadow(0 0 16px rgba(var(--spark),.32))}
+#divineTitle{font-size:clamp(41px,4.2vw,86px);text-transform:none;line-height:1.04}
+#powerVitals{font:700 clamp(15px,1.32vw,26px)/1.2 var(--bold);margin-top:7px;letter-spacing:.032em;color:var(--accent);white-space:pre}
+#powerDetails h3{color:var(--accent);font:700 clamp(21px,1.8vw,32px)/1.16 var(--bold);text-transform:none;margin:0 0 .36em}
+#powerDetails p,.powerFlight{line-height:1.54;font-size:clamp(15px,1.2vw,21px);color:#e4efff;text-wrap:pretty}
+.powerFlight{margin:2.8vh 0;border-top:1px solid var(--line);padding-top:2.25vh;font-size:clamp(14px,1.1vw,19px)}
+.powerFlight span{display:block}
+#flyMode{color:#b8c9dd}
+#powerDetails .foot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+#powerDetails .foot button{height:auto;font-size:clamp(17px,1.44vw,25px)}
+#powerDetails .primary{background-color:var(--accent)}
+#powerDetails .primary:hover{filter:brightness(1.1)}
+#training{margin-top:20px;border-top:1px solid var(--line);padding-top:17px}
+#trainingTitle{margin:0;font-size:21px}
+#trainingHint{font-size:14px;color:var(--soft)}
+#lessons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:12px}
+#lessons button{min-height:45px;padding:5px;gap:7px;font-size:17px;text-transform:none;letter-spacing:0}
+#lessons .celestialFace{border-radius:3px;width:30px}
+#lessons button:hover,#lessons button[aria-pressed=true]{border-color:var(--accent,var(--mint));color:var(--accent,var(--mint));background:#17334b}
+#magic,#introPower{display:flex;position:absolute;align-items:center;background:linear-gradient(112deg,#061526f5 0,#111b2eeb 73%,rgba(var(--spark),.12)),#0b1731;border-bottom:3px solid var(--accent);gap:17px;padding:9px 16px 10px 20px}
+#magic{right:var(--gutter);bottom:var(--bottom);text-align:right}
+#magic .skillReadout,#introPower>span{display:grid;gap:3px;text-transform:none}
+#skillName,#lessonPower{font:700 clamp(19px,2.6vh,36px)/1.14 var(--bold)}
+#skillState,#lessonState{font:600 clamp(14px,1.67vh,24px)/1.15 var(--font);color:var(--accent)}
+#altitude{position:absolute;right:0;bottom:calc(100% + 5px);padding:6px 11px;line-height:1.16;color:var(--accent);background:#071526df;text-transform:none;white-space:pre}
+#dial{width:clamp(44px,6.3vh,80px);position:relative;aspect-ratio:1;display:grid;place-items:center;background:#0c1323;border-radius:50%}
+#dial::after{content:"";position:absolute;inset:0;border-radius:inherit;mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));background:conic-gradient(var(--accent) calc(var(--charge)*1turn),#ffffff38 0)}
+#dial .crest{width:75%}
+#magic.casting .crest{filter:drop-shadow(0 0 5px var(--accent))}
+#magic.spent .crest{opacity:.27}
+#coolTime{position:absolute;font-size:clamp(19px,2.7vh,38px);font-variant-numeric:tabular-nums}
+#hud[data-deity]:not([data-deity=""]) #reticle{color:var(--accent)}
+#hud[data-deity]:not([data-deity=""]) .hp:not(.low){--mint:var(--accent)}
+#introPower{top:calc(var(--inset) + 54px);left:var(--inset);padding:11px 21px 13px 14px;gap:12px;min-width:190px;border:0}
+#introPower .crest{width:42px}
+#lessonCharge{position:absolute;bottom:0;left:0;width:100%;height:3px;background:var(--accent);transform-origin:left}
+#lesson[data-deity]:not([data-deity=""]) .badge,.partyPortrait[data-deity],#divineChoice,#divineTitle,#powerName,#divineRoster [data-deity],#lessons [data-deity]{text-transform:none}
+@media(min-width:800px) and (min-aspect-ratio:6/5){
+  body[data-deity]:not([data-deity=""]) #front header nav{margin-right:clamp(0px,100vw - 685px,33vw)}
+}
+#lesson[data-deity]:not([data-deity=""]) #introCount{color:var(--accent)}
+#lesson[data-deity]:not([data-deity=""]) #introProgress{background:var(--accent)}
+#lesson[data-deity]:not([data-deity=""]) .instruction{max-width:88vw;white-space:normal}
+#lesson[data-deity]:not([data-deity=""]) #introKey{white-space:nowrap;flex:none}
+#lesson[data-deity]:not([data-deity=""]) #introText{font-size:clamp(18px,2.3vh,29px);line-height:1.3;text-wrap:balance}
+@media(max-height:760px){
+  #powerDetails{margin:2vh 0;padding:20px 26px}
+  #divineRoster .celestialFace{max-width:11vh}
+  #divineRoster button{flex-direction:row;gap:7px;padding:6px;font-size:16px}
+  #divineRoster button .celestialFace{width:min(36%,46px)}
+  .divineIdentity{margin:3.5vh 0 3vh}
+  #powerDetails .crest{max-width:65px}
+  .powerFlight{margin:2.5vh 0}
+}
+@media(max-width:920px){
+  #sanctum{--pad:3vw;grid-template-columns:minmax(0,1fr) min(41vw,380px)}
+  #powerDetails{padding:20px}
+  #divineRoster button{font-size:15px}
+  #powerPeek{gap:9px;right:2.8vw;padding:10px 14px}
+  #powerPeek b{font-size:25px}
+  #powerPeek svg{margin-left:0}
+  #powerPeek .crest{width:32px}
+  #powerPeek small{font-size:13px}
+}
+@media(max-height:510px),(max-width:730px){
+  #powerPeek{display:none}
+  #magic{padding:5px 11px;gap:8px}
+  #magic .skillReadout{display:none}
+  #dial{width:36px}
+  #introPower{top:var(--inset);left:50%;transform:translateX(-50%);padding:6px 10px;min-width:0}
+  #introPower .crest{width:32px}
+  #lessons{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #powerDetails{padding:14px}
+  #powerDetails .foot button{min-height:36px;font-size:15px;padding:6px}
+  #powerDetails p,.powerFlight{font-size:13px}
+  #divineTitle{font-size:35px}
+  #viewTools{font-size:14px;gap:8px}
+}
+@media(max-width:640px){
+  #sanctum{grid-template-columns:1fr}
+  #figure{height:76vh}
+  #divineRoster .celestialFace{max-width:44px}
+  #powerDetails{margin:1vh auto 4vh;max-width:430px}
+}
+@media(prefers-reduced-motion:reduce){#drift{display:none}#divineView{transition:none}}

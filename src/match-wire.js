@@ -5,11 +5,13 @@ import {phases as zonePhases} from './royale.js'
 import {dropRules} from './drop.js'
 import {clamp} from './arena.js'
 import {validPlayers} from './lobby-menu.js'
+import {powers,divinities,flightSpeed,flightLimit,liftSpeed,doubleJump,maxHealth} from './divinity.js'
 
-const version=7
+const version=7,divineVersion=8
+const effects=['beam','launch','impact']
 const phases=['prepare','live','between','end']
 const reasons=['','eliminated','held','cut','uploaded','survived','draw']
-const kinds=['start','step','jump','land','draw','reload','empty','out','loot','fall','shot','kill','hit','prepare','link','break','pulse','buy','result','storm']
+const kinds=['start','step','jump','land','draw','reload','empty','out','loot','fall','shot','kill','hit','prepare','link','break','pulse','buy','result','storm','divine']
 const priorities=k=>k==='step'?0:k==='shot'||k==='reload'||k==='land'?1:2
 const byte=n=>clamp(Math.round(n*255),0,255)
 const speed=n=>clamp(Math.round(n*100),-32767,32767)
@@ -23,8 +25,9 @@ export function matchFrame(game,list){
   const u=n=>v.setUint8(at++,n)
   const i=n=>{v.setInt16(at,n,true);at+=2}
   const w=n=>{v.setUint16(at,n,true);at+=2}
-  const point=p=>{i(speed(p.x));i(speed(p.y));i(speed(p.z))}
-  u(version)
+  const point=(p,scale=1)=>{i(speed(p.x/scale));i(speed(p.y/scale));i(speed(p.z/scale))}
+  const divine=game.actors.slice(0,4).some(a=>a.divinity)
+  u(divine?divineVersion:version)
   v.setFloat64(at,Date.now(),true);at+=8
   v.setUint32(at,game.ticks,true);at+=4
   u(phases.indexOf(game.phase));u(game.chapter||0);u(game.round)
@@ -46,7 +49,20 @@ export function matchFrame(game,list){
     }
     i(Math.round(angular(a.yaw)*10000));i(Math.round(a.pitch*10000))
     i(speed(a.moveX));i(speed(a.moveZ));i(speed(a.vy))
-    u(a.hp);u(a.shield)
+    if(divine&&a.id<4){
+      w(a.hp)
+      u((divinities.indexOf(a.divinity)+1)|(+!!a.flying<<2)|(+!!a.meteor<<3))
+      if(a.divinity){
+        w(Math.round(a.cooldown*120));u(Math.round(a.channel*120));u(Math.round(a.jumpWindow*120))
+        const m=a.meteor
+        if(m){
+          point(m.start)
+          point(m.start.clone().addScaledVector(m.dir,m.length),2)
+          w(Math.round(m.travel*100))
+        }
+      }
+    }else u(a.hp)
+    u(a.shield)
     u(loadout.indexOf(a.weapon)|(loadout.indexOf(a.primary)<<2)|(+a.grounded<<4)|(+a.sprint<<5)|(+a.inside<<6))
     u(byte(a.crouch));u(byte(a.ads));u(byte(a.reload));u(byte(a.draw))
     u(byte(a.death/2));u(byte(a.fire/2));u(byte(a.hit/2));u(byte(a.grace/6))
@@ -69,6 +85,13 @@ export function matchFrame(game,list){
   u(list.length)
   for(const e of list){
     u(kinds.indexOf(e.kind));u(e.id);u((e.target??-1)+1)
+    if(e.kind==='divine'){
+      u(divinities.indexOf(e.divinity)+1)
+      u((effects.indexOf(e.phase)<<3)|Number(!!e.solid)<<1)
+      w(Math.round(e.duration*1000));u(0);u(0)
+      point(e.start);point(e.point,2)
+      continue
+    }
     u(loadout.indexOf(e.weapon)+1)
     u(Number(!!e.head)|Number(!!e.solid)<<1|Number(!!e.final)<<2)
     u(e.amount);u(e.streak);u(e.node);u(e.winner)
@@ -85,8 +108,9 @@ export function readFrame(data,mode,self,players=200){
     const u=()=>v.getUint8(at++)
     const i=()=>{const n=v.getInt16(at,true);at+=2;return n}
     const w=()=>{const n=v.getUint16(at,true);at+=2;return n}
-    const point=()=>new Vector3(i()/100,i()/100,i()/100)
-    if(u()!==version)return null
+    const point=(scale=1)=>new Vector3(i()*scale/100,i()*scale/100,i()*scale/100)
+    const protocol=u(),divine=protocol===divineVersion
+    if(!divine&&protocol!==version)return null
     const serverTime=v.getFloat64(at,true);at+=8
     assert(Number.isSafeInteger(serverTime)&&serverTime>0&&serverTime<8640000000000000)
     const ticks=v.getUint32(at,true);at+=4
@@ -121,17 +145,35 @@ export function readFrame(data,mode,self,players=200){
       if(drop)assert(drop.stage&&drop.elapsed<=dropRules.duration&&Math.abs(drop.x)<=128&&Math.abs(drop.z)<=194&&drop.y>=0&&drop.y<=125&&drop.roof<255)
       const yaw=i()/10000,pitch=i()/10000
       const moveX=i()/100,moveZ=i()/100,vy=i()/100
-      const hp=u(),shield=u(),bits=u()
+      const extended=divine&&j<4,hp=extended?w():u(),code=extended?u():0
+      const divinity=divinities[(code&3)-1],flying=!!(code&4)
+      assert(code<16&&(!(code&8)||divinity==='Gemini')&&(!flying||divinity&&hp>0))
+      const cooldown=divinity?w()/120:0,channel=divinity?u()/120:0,jumpWindow=divinity?u()/120:0
+      let meteor=null
+      if(code&8){
+        const start=point(),dir=point(2).sub(start),length=dir.length(),travel=w()/100
+        assert(cooldown>0&&length<=powers.Gemini.range+.03&&travel<=length+.04)
+        meteor={start,dir:dir.normalize(),length,travel:Math.min(length,travel)}
+      }
+      const shield=u(),bits=u()
       const weapon=loadout[bits&3],primary=loadout[(bits>>2)&3]
       const grounded=!!(bits&16),sprint=!!(bits&32),inside=!!(bits&64)
       const crouch=u()/255,ads=u()/255,reload=u()/255,draw=u()/255
       const death=u()*2/255,fire=u()*2/255,hit=u()*2/255,grace=u()*6/255
       const step=u()/255,spotted=u()*1.4/255,progress=u()/255,interact=u()-1
       const kills=u(),deaths=u()
-      assert(hp<=100&&shield<=45&&Math.abs(pitch)<=1.58&&interact<=1&&bits<128&&place<255&&(!inside||place>0)&&(!place||!drop||drop.stage==='landed')&&Math.abs(moveX)<=(flight?55:8)&&Math.abs(moveZ)<=(flight?55:8)&&Math.abs(vy)<=80)
-      assert(Math.abs(position.x)<=(inside?143:128)&&Math.abs(position.z)<=(inside?209:194)&&position.y>=0&&position.y<=(flight?183:place?126:80))
+      const maxMove=flight?55:divinity?flightSpeed:8
+      assert(hp<=maxHealth({divinity})&&shield<=45&&Math.abs(pitch)<=1.58&&interact<=1&&bits<128&&place<255&&(!inside||place>0)&&(!place||!drop||drop.stage==='landed')&&Math.abs(moveX)<=maxMove&&Math.abs(moveZ)<=maxMove&&Math.abs(vy)<=80)
+      assert(Math.abs(position.x)<=(inside?143:128)&&Math.abs(position.z)<=(inside?209:194)&&position.y>=0&&position.y<=(flight?183:divinity?flightLimit:place?126:80))
       const a={position,place,inside,drop,yaw,pitch,moveX,moveZ,vy,hp,shield,alive:hp>0,weapon,primary,grounded,sprint,crouch,ads,reload,draw,
         death,fire,hit,grace,step,spotted,progress,interact,kills,deaths,speed:Math.hypot(moveX,moveZ)}
+      if(divinity){
+        assert(!shield&&!reload&&vy<=liftSpeed&&cooldown<=powers[divinity].cooldown&&channel<=cooldown&&
+          channel<=(divinity==='GPT'?powers.GPT.duration:0)&&jumpWindow<=doubleJump&&!(flying&&grounded))
+        if(drop&&drop.stage!=='landed')assert(!cooldown&&!flying&&!jumpWindow)
+        if(meteor)Object.assign(meteor,{inside,place})
+        Object.assign(a,{divinity,flying,cooldown,channel,jumpWindow,meteor})
+      }
       if(j<4){
         a.assists=u();a.heads=u();a.objectives=u();a.best=u();a.streak=u()
         a.damage=w();a.hits=w();a.fired=w();a.credits=w()
@@ -164,7 +206,18 @@ export function readFrame(data,mode,self,players=200){
     const n=u(),events=[]
     assert(n<=150)
     for(let j=0;j<n;j++){
-      const kind=kinds[u()],id=swap(u(),self),target=swap(u()-1,self),weapon=loadout[u()-1],flags=u()
+      const kind=kinds[u()],id=swap(u(),self),target=swap(u()-1,self),slot=u()-1,flags=u()
+      if(kind==='divine'){
+        const divinity=divinities[slot],phase=effects[flags>>3],duration=w()/1000
+        assert(divine&&divinity&&actors[id]?.divinity===divinity&&target<count&&phase&&!(flags&5)&&!u()&&!u())
+        const start=point(),end=point(2),power=powers[divinity]
+        assert(start.distanceTo(end)<=power.range+.03)
+        if(phase==='launch')assert(divinity==='Gemini'&&target===-1&&Math.abs(start.distanceTo(end)-duration*power.speed)<.07)
+        else assert(divinity==='GPT'?phase==='beam'&&duration===power.interval:phase==='impact'&&duration===power.duration)
+        events.push({kind,t:state.time,id,target,divinity,phase,duration,start,point:end,solid:!!(flags&2),radius:power.radius})
+        continue
+      }
+      const weapon=loadout[slot]
       const amount=u(),streak=u(),node=u(),winner=u()
       assert(kind&&id<count&&target<count&&node<=1&&winner<=2)
       if(kind==='kill'||kind==='hit')assert(target>=0)

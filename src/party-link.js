@@ -1,5 +1,6 @@
 import {lobbyLevels,validPlayers} from './lobby-menu.js'
 import {slots,sizes} from './wardrobe.js'
+import {validDivinity} from './divinity.js'
 
 const site='https://ottonicolo.github.io/PolyU-Battleground/'
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -23,7 +24,8 @@ function validSettings(s){
 }
 const freeze=o=>Object.freeze({...o})
 const member=p=>Object.freeze({...p,look:freeze(p.look)})
-const validMember=p=>exact(p,['id','name','look','ready','online'])&&(p.id===0||slot(p.id))&&typeof p.online==='boolean'&&typeof p.ready==='boolean'&&!!p.name&&playerName(p.name)===p.name&&validLook(p.look)
+const memberKeys=['id','name','look','ready','online']
+const validMember=p=>exact(p,validDivinity(p?.divinity)?[...memberKeys,'divinity']:memberKeys)&&(p.id===0||slot(p.id))&&typeof p.online==='boolean'&&typeof p.ready==='boolean'&&!!p.name&&playerName(p.name)===p.name&&validLook(p.look)
 const roster=(group,self)=>Array.isArray(group)&&group.length>1&&group.length<=4&&group.every(validMember)&&group[0].id===0&&group[0].online&&group[0].ready&&new Set(group.map(p=>p.id)).size===group.length&&group.some(p=>p.id===self&&p.online)
 const validStart=o=>exact(o,['seed'])&&seq(o.seed)
 const validRound=o=>exact(o,['id','seed'])&&seq(o.seed)&&seq(o.id)&&o.id>0&&o.id<=4294967295
@@ -229,11 +231,11 @@ export function createParty({peerFactory=makePeer,onChange=quiet,onStart=quiet,o
       if(!round)amend(x,{ready:false})
       return admit(c,x,seat)
     }
-    if(cmd!=='apply'||msg.length!==3||!x||playerName(x)!==x||!validLook(y))return false
+    if(cmd!=='apply'||msg.length!==3&&!(msg.length===4&&validDivinity(msg[3]))||!x||playerName(x)!==x||!validLook(y))return false
     if(round||[...seats.values()].some(s=>s.peer===c.link.peer)||[...links].some(other=>other.request&&other.link.peer===c.link.peer))return reject(c,'roomBusy')
     if(seats.size>=3)return reject(c,'roomFull')
     c.until=now()+approvalTime
-    c.request=member({id:String(++serial),name:x,look:y})
+    c.request=member({id:String(++serial),name:x,look:y,...(msg[3]?{divinity:msg[3]}:{})})
     if(!outgoing(c,'wait',settings))return false
     update()
     return true
@@ -241,7 +243,7 @@ export function createParty({peerFactory=makePeer,onChange=quiet,onStart=quiet,o
   function localSeat(group,id){
     if(!roster(group,id))return false
     const p=group.find(m=>m.id===id)
-    return p.name===local.name&&slots.every(k=>p.look[k]===local.look[k])
+    return p.name===local.name&&p.divinity===local.divinity&&slots.every(k=>p.look[k]===local.look[k])
   }
   function guestControl(c,msg){
     const [cmd,x,y,game,group,current]=msg
@@ -356,7 +358,7 @@ export function createParty({peerFactory=makePeer,onChange=quiet,onStart=quiet,o
       c.opened=true;c.last=now()
       if(!host()){
         if(secret)outgoing(c,'resume',self,secret)
-        else outgoing(c,'apply',local.name,local.look)
+        else outgoing(c,'apply',local.name,local.look,...(local.divinity?[local.divinity]:[]))
       }
     }
     link.on('data',data=>receive(c,data))
@@ -466,13 +468,14 @@ export function createParty({peerFactory=makePeer,onChange=quiet,onStart=quiet,o
     const name=playerName(player?.name)
     role=kind
     room=host()?'':roomCode(code)
-    const error=!name?'invalidName':!validLook(player?.look)?'invalidLook':host()&&!validSettings(options)?'invalidSettings':!host()&&!room?'invalidRoom':''
+    const invalidSkin=!validLook(player?.look)||player.divinity!==undefined&&player.divinity!==''&&!validDivinity(player.divinity)
+    const error=!name?'invalidName':invalidSkin?'invalidLook':host()&&!validSettings(options)?'invalidSettings':!host()&&!room?'invalidRoom':''
     local=settings=null
     if(error){finish(error,false);return false}
     if(!globalThis.crypto?.getRandomValues){finish('unsupported',false);return false}
     if(host()){room=random(8);settings=freeze(options)}
     identity=liveRoom(host()?room:random(20))
-    local=member({name,look:player.look})
+    local=member({name,look:player.look,...(player.divinity?{divinity:player.divinity}:{})})
     status='';phase='connecting';deadline=now()+connectTime
     interval=clock.setInterval(pulse,500)
     interval?.unref?.()

@@ -1,4 +1,5 @@
 import {sameSpace,spaceRay} from './storeys.js'
+import {divineTimers} from './divinity.js'
 import {Vector3} from 'three'
 import {clamp,slabTime} from './arena.js'
 
@@ -50,8 +51,8 @@ function intersect(p,dir,a,range){
   const leg=slabTime(p.x,p.y,p.z,dir.x,dir.y,dir.z,hitbox)
   return leg<range?{distance:leg,part:'legs'}:null
 }
-export function trace(arena,actors,source,from,dir){
-  const barrier=spaceRay(arena,source,from,dir)
+export function trace(arena,actors,source,from,dir,range=138){
+  const barrier=spaceRay(arena,source,from,dir,range)
   let distance=barrier,target=null,part=''
   for(const a of actors){
     if(!a.alive||a.drop&&a.drop.stage!=='landed'||a.team===source.team||!sameSpace(source,a))continue
@@ -59,7 +60,7 @@ export function trace(arena,actors,source,from,dir){
     if(result){target=a;distance=result.distance;part=result.part}
   }
   const point=from.clone().addScaledVector(dir,distance)
-  return {distance,point,part,target,solid:!target&&barrier<137.99}
+  return {distance,point,part,target,solid:!target&&barrier<range-.01}
 }
 export function deviation(a){
   const g=gear[a.weapon],fast=clamp(a.speed/4,0,1.45)
@@ -71,12 +72,12 @@ export function damage(g,part,d){
 }
 export const chamber=a=>a.ammo[loadout.indexOf(a.weapon)]
 export function equip(a,k){
-  if(!a.alive||a.progress>0||k===a.weapon||k!=='pistol'&&k!==a.primary)return false
+  if(a.divinity||!a.alive||a.progress>0||k===a.weapon||k!=='pistol'&&k!==a.primary)return false
   a.reload=0;a.weapon=k;a.draw=0;a.ads=0;a.shots=0;a.bloom=0
   return true
 }
 export function reload(a){
-  if(!a.alive||a.progress>0||a.reload||a.draw<.94)return false
+  if(a.divinity||!a.alive||a.progress>0||a.reload||a.draw<.94)return false
   const [mag,reserve]=chamber(a)
   if(mag>=gear[a.weapon].mag||!reserve)return false
   a.reload=.0001
@@ -85,6 +86,7 @@ export function reload(a){
 export function service(a,dt,infinite=false){
   const g=gear[a.weapon]
   a.hit+=dt;a.fire+=dt;a.death+=dt
+  if(a.divinity)divineTimers(a,dt)
   a.grace=Math.max(0,a.grace-dt)
   a.spotted=Math.max(0,a.spotted-dt)
   a.draw=Math.min(1,a.draw+dt*3.44)

@@ -7,14 +7,22 @@ import {paintAtlas} from './map-art.js'
 import {clamp} from './arena.js'
 
 const key='polyu-battleground.intro.v1'
-let done=false
-export function firstVisit(){
-  if(done)return false
-  try{return localStorage.getItem(key)!=='done'}catch{return true}
+const completed=new Set(),pending=new Set()
+const slot=god=>god?key+'.'+god:key
+export function firstVisit(god=''){
+  if(completed.has(god))return false
+  if(pending.has(god))return true
+  try{return localStorage.getItem(slot(god))!=='done'}catch{return true}
 }
-export function remember(){
-  done=true
-  try{localStorage.setItem(key,'done')}catch{}
+export function remember(god=''){
+  pending.delete(god)
+  completed.add(god)
+  try{localStorage.setItem(slot(god),'done')}catch{}
+}
+export function rearm(god=''){
+  completed.delete(god)
+  pending.add(god)
+  try{localStorage.removeItem(slot(god))}catch{}
 }
 
 const $=id=>document.getElementById(id)

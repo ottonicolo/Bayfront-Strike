@@ -295,7 +295,7 @@ test('The desktop loader resolves scripts and styles from the launcher including
     const {head,document}=lobby('',{},offline)
     const base=offline?'file:///Game/data/':'https://example.test/'
     assert.equal(document.body.dataset.entry,'desktop')
-    assert.deepEqual(head.filter(n=>n.rel==='stylesheet').map(n=>n.href),['cartography.css','locker.css','party.css'].map(name=>base+name))
+    assert.deepEqual(head.filter(n=>n.rel==='stylesheet').map(n=>n.href),['cartography.css','locker.css','party.css','divine.css'].map(name=>base+name))
     const app=head.at(-1)
     assert.equal(app.tag,'script')
     assert.equal(app.id,'client')
@@ -520,8 +520,8 @@ test('Late and failed image decodes never replace the last chosen cover or blank
 test('Animal is the initial choice and all twelve species have unique localized names',()=>{
   const part=html.split('<game-choice id="avatar"')[1].split('</game-choice>')[0]
   const options=[...part.matchAll(/<option value="(\w+)" data-t="(\w+)"( selected)?>/g)]
-  assert.deepEqual(options.map(m=>m[1]),['animal','male','female'])
-  assert.deepEqual(options.map(m=>m[2]),['animal','male','female'])
+  assert.deepEqual(options.map(m=>m[1]),['animal','male','female','god'])
+  assert.deepEqual(options.map(m=>m[2]),['animal','male','female','god'])
   assert.deepEqual(options.filter(m=>m[3]).map(m=>m[1]),['animal'])
   const animals=html.split('<game-choice id="species"')[1].split('</game-choice>')[0]
   const list=[...animals.matchAll(/<option value="(\d+)" data-t="([\w-]+)">/g)]

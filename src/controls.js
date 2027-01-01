@@ -1,6 +1,7 @@
 import {t} from './language.js'
 import {clamp} from './arena.js'
 import {gear} from './ordnance.js'
+import {doubleJump} from './divinity.js'
 const codes='KeyW KeyS KeyA KeyD Space ShiftLeft ControlLeft AltLeft KeyE KeyR KeyB KeyQ Digit1 Digit2 KeyM KeyV KeyH KeyF F3'.split(' ')
 const aliases={ShiftRight:'ShiftLeft',ControlRight:'ControlLeft'}
 const labels={
@@ -181,6 +182,7 @@ export function controls(profile,ui){
   let touch=matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches,lookId=-1,moveId=-1
   let previousX=0,previousY=0,moveX=0,moveZ=0,baseX=0,baseY=0,limit=1
   const pressed=new Set(),down=new Set(),pads=new Map()
+  let jumpedAt=0,extraJump=false
   const sample={}
   const playing=()=>ui.state()==='playing'
   const apple=/Mac|iPhone|iPad/.test(navigator.platform)
@@ -192,16 +194,19 @@ export function controls(profile,ui){
   }
   function keys(){
     $('keys').replaceChildren()
+    const god=ui.game()?.hero?.divinity||(!ui.game()&&profile.options.divinity)
     for(const id of [...codes,'fire','aim','mark','unmark','score','pause']){
+      if(god&&['KeyR','KeyB','KeyQ','Digit1','Digit2'].includes(id))continue
+      const title=t(god&&({Space:'controlsGodJump',ControlLeft:'controlsGodDescend',fire:'castKey'})[id]||id)
       const line=document.createElement('div')
       const modify=codes.includes(id)
       const el=document.createElement(modify?'button':'kbd')
-      line.textContent=t(id)
+      line.textContent=title
       if(modify){
         el.textContent=waiting===id?'…':label(id)
         el.setAttribute('data-binding',id)
         el.setAttribute('aria-pressed',waiting===id)
-        el.setAttribute('aria-label',t(id)+' · '+el.textContent)
+        el.setAttribute('aria-label',title+' · '+el.textContent)
         el.onclick=()=>{waiting=waiting===id?'':id;keys()}
       }else el.textContent=({fire:t('leftClick'),aim:t('rightClick'),mark:t('middle'),unmark:'Delete',score:'Tab',pause:'Esc'})[id]
       line.append(el);$('keys').append(line)
@@ -211,6 +216,7 @@ export function controls(profile,ui){
   function quit(){waiting=''}
   function reset(){
     down.clear();pressed.clear();pads.clear()
+    extraJump=false
     moveId=lookId=-1
     moveX=moveZ=0
     stick.firstElementChild.style.transform=''
@@ -235,7 +241,7 @@ export function controls(profile,ui){
     if(!playing()||!game?.hero.alive||free||game.phase==='between')return
     if(!Number.isFinite(dx+dy))return
     const a=game.hero
-    const speed=(touch?.0047:.00224)*profile.options.sensitivity/(1+a.ads*(gear[a.weapon].zoom-1))
+    const speed=(touch?.0047:.00224)*profile.options.sensitivity/(1+a.ads*((a.divinity?1.66:gear[a.weapon].zoom)-1))
     a.yaw-=dx*speed
     a.pitch=clamp(a.pitch-dy*speed,-1.48,1.48)
   }
@@ -260,6 +266,11 @@ export function controls(profile,ui){
     if(code==='Digit2')game.select('pistol')
     if(code==='KeyR')game.reload()
     if(code==='Space'&&game.phase==='prepare'){game.ready();return}
+    if(code==='Space'&&a.divinity&&(!a.drop||a.drop.stage==='landed')){
+      const time=performance.now()
+      if(pressed.has(code)&&time-jumpedAt<=doubleJump*1000)extraJump=true
+      jumpedAt=time
+    }
     pressed.add(code);down.add(code)
   }
   function release(code){
@@ -276,11 +287,13 @@ export function controls(profile,ui){
     sample.boost=down.has('ShiftLeft')||Math.hypot(moveX,moveZ)>.975
     sample.crouch=down.has('ControlLeft')
     sample.jump=pressed.has('Space')
+    sample.ascend=down.has('Space')
     sample.fire=down.has('fire')||pressed.has('fire')
     sample.trigger=pressed.has('fire')
     sample.use=down.has('KeyE')||pressed.has('KeyE')
     sample.aim=down.has('aim')
     pressed.clear()
+    if(extraJump){extraJump=false;pressed.add('Space')}
     return sample
   }
   addEventListener('keydown',e=>{

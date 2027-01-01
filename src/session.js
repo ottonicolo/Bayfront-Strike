@@ -3,9 +3,11 @@ import {createGame} from './battle.js'
 import {refreshZone} from './royale.js'
 import {loadout,angular,service} from './ordnance.js'
 import {matchFrame,readFrame,swap} from './match-wire.js'
+import {grantDivinity,powers} from './divinity.js'
+import {releaseDivinity} from './divine-flight.js'
 
 const dt=1/120
-const verbs=['jump','trigger','fire','crouch','boost','use','aim']
+const verbs=['jump','trigger','fire','crouch','boost','use','aim','ascend']
 const finite=(x,n)=>Number.isFinite(x)&&Math.abs(x)<=n
 const valid=(x,n)=>Number.isInteger(x)&&x>=0&&x<n
 const sendRate=6
@@ -19,12 +21,13 @@ function control(slot,actor,game,packet){
   if(!slot.ready||game.phase==='end'||++slot.cost>80)return false
   if(id===1&&packet.length===8){
     const mark=mx!==null||mz!==null
-    if(!finite(yaw,3.15)||!finite(pitch,1.5)||!finite(x,1)||!finite(z,1)||!valid(flags,128)||
+    if(!finite(yaw,3.15)||!finite(pitch,1.5)||!finite(x,1)||!finite(z,1)||!valid(flags,actor.divinity?256:128)||
        mark&&(!finite(mx,game.arena.width)||!finite(mz,game.arena.depth)))return false
     slot.timeout=0
     const p=slot.input
     p.x=x;p.z=z
     if(flags&32&&!p.use)p.pendingUse=true
+    if(flags&1&&p.jump&&actor.divinity&&(!actor.drop||actor.drop.stage==='landed'))p.nextJump=true
     for(let i=0;i<verbs.length;i++){
       if(i<2&&p[verbs[i]])continue
       p[verbs[i]]=!!(flags&(1<<i))
@@ -87,6 +90,7 @@ function predict(game,input,targets,age){
   }
   for(let i=0;i<game.actors.length;i++){
     const q=game.actors[i],t=targets[i]
+    if(q.meteor)q.meteor.travel=Math.min(q.meteor.length,q.meteor.travel+powers.Gemini.speed*dt)
     if(!q.alive||!t)continue
     const p=q.position,w=t.position,lead=Math.min(.08,age*dt)
     const k=i?.23:.13
@@ -110,7 +114,7 @@ function predict(game,input,targets,age){
 
 export function createSession(link,state,seed){
   const {self,settings}=state
-  const game=createGame(settings,seed)
+  const game=createGame({...settings,divinity:state.members.find(m=>m.id===self)?.divinity},seed)
   game.online=true
   game.outfits={}
   let loaded=false,started=false,closed=false,age=0,elapsed=0,flags=0
@@ -125,6 +129,7 @@ export function createSession(link,state,seed){
       const actor=game.actors[j]
       if(!actor)continue
       actor.name=member.name
+      if(member.divinity&&member.divinity!==actor.divinity)grantDivinity(actor,member.divinity)
       game.outfits[j]=member.look
       seats.add(j)
       if(self||!j)continue
@@ -138,6 +143,10 @@ export function createSession(link,state,seed){
     for(let j=1;j<4;j++){
       if(seats.has(j))continue
       game.actors[j].name=game.names[swap(j,self)]
+      if(game.actors[j].divinity){
+        releaseDivinity(game.arena,game.actors[j])
+        for(let k=pending.length-1;k>=0;k--)if(pending[k].kind==='divine'&&pending[k].id===j)pending.splice(k,1)
+      }
       delete game.outfits[j]
       if(game.remotes.delete(j))game.pings=game.pings.filter(p=>p.id!==j)
     }
@@ -161,6 +170,7 @@ export function createSession(link,state,seed){
     if(from!==0||!loaded)return false
     const frame=readFrame(packet,settings.mode,self,settings.players)
     if(!frame||frame.state.ticks<lastSequence)return false
+    for(let j=0;j<4;j++)if(frame.actors[j].divinity!==game.actors[j].divinity)return false
     install(game,frame,targets,!started)
     lastSequence=frame.state.ticks
     started=true
@@ -192,6 +202,7 @@ export function createSession(link,state,seed){
       const hero=game.hero,mark=game.waypoint
       let bits=0
       for(let j=0;j<verbs.length;j++)if(input[verbs[j]])bits|=1<<j
+      if(!hero.divinity)bits&=127
       const fresh=!!(bits&3)||bits!==flags||mark!==lastPin
       if(fresh||last&&elapsed-lastSend>=4){
         const packet=[1,angular(hero.yaw),hero.pitch,input.x||0,input.z||0,bits,mark?.x??null,mark?.z??null]

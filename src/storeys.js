@@ -168,7 +168,7 @@ export function resolvePlace(arena,a,x,z,dt=1/120){
 }
 export function limitJump(arena,a,ground){
   const h=building(arena,a.place)
-  const max=Math.max(ground,level(h,stairProgress(h,a.position))+headroom(h))
+  const max=Math.max(ground,level(h,stairProgress(h,a.position))+(a.flying?Math.min(1.65,headroom(h)):headroom(h)))
   if(a.position.y<=max)return
   a.position.y=max
   a.vy=Math.min(0,a.vy)
@@ -304,6 +304,6 @@ export function roomRay(h,x,y,z,dx,dy,dz,limit=138){
 }
 export function spaceRay(arena,a,p,d,limit=138){
   if(a.inside)return roomRay(building(arena,a.place),p.x,p.y,p.z,d.x,d.y,d.z,limit)
-  const stop=arena.wallDistance(p,d,limit)
+  const stop=arena.wallDistance(p,d,limit,!!a.divinity)
   return deckRay(arena,p.x,p.y,p.z,d.x,d.y,d.z,stop)
 }

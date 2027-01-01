@@ -7,6 +7,9 @@ import {royaleRules,startRoyale,stepRoyale,eliminateRoyale,evaluateRoyale,audibl
 
 import {isRoyale,lobbyModes,validPlayers} from './lobby-menu.js'
 import {callSigns} from './roster.js'
+import {validDivinity,grantDivinity,toggleFlight,endFlight,flightSpeed} from './divinity.js'
+import {castDivinity,advanceMeteors} from './divine-combat.js'
+import {flightSurface} from './divine-flight.js'
 
 export const modes=lobbyModes
 export const normalMatch={arena:'canopy',mode:'royale',level:'normal',weapon:'rifle'}
@@ -17,7 +20,8 @@ export const partySize=mode=>mode==='squad'||mode==='coop'?4:1
 export const castSize=(mode,index,players=royaleRules.players)=>isRoyale(mode)?players:mode==='coop'?Math.min(9,8+index):3+index
 const TAU=2*Math.PI
 export function checkChoice(options){
-  return options&&(options.players===undefined||validPlayers(options.players))&&arenas.includes(options.arena)&&modes.includes(options.mode)&&levels.includes(options.level)&&mains.includes(options.weapon)
+  return options&&(options.divinity===undefined||options.divinity===''||validDivinity(options.divinity))&&
+    (options.players===undefined||validPlayers(options.players))&&arenas.includes(options.arena)&&modes.includes(options.mode)&&levels.includes(options.level)&&mains.includes(options.weapon)
 }
 export const duration=game=>game.linked>=0?3.12:2.07
 export function openingYaw(arena,p,yaw){
@@ -42,6 +46,7 @@ export class Battle {
     if(!checkChoice(options))throw Error('Invalid match')
     const {arena,mode,level,weapon}=options
     this.options={arena,mode,level,weapon}
+    if(options.divinity)this.options.divinity=options.divinity
     this.mode=isRoyale(mode)?'royale':'relay'
     if(this.mode==='royale'&&options.players!==undefined)this.options.players=options.players
     this.level=level
@@ -56,6 +61,7 @@ export class Battle {
     this.waypoint=null;this.pings=[]
     this.actors=Array.from({length:castSize(mode,0,options.players)},(_,i)=>body(i,this.mode==='royale'?Math.floor(i/this.squadSize):Number(i>=this.squadSize),this.names[i]))
     this.hero=this.actors[0]
+    if(options.divinity)grantDivinity(this.hero,options.divinity)
     this.events=[]
     this.held=false
     this.attack=0
@@ -103,6 +109,7 @@ export class Battle {
     })
     a.bot.lane=(index%2)^this.route
     a.bot.scan=this.random()*.14
+    if(a.divinity)grantDivinity(a,a.divinity)
     if(pilot)this.watching=0
   }
   setChapter(index){
@@ -144,7 +151,7 @@ export class Battle {
     return a.credits+gear[a.primary].price+(a.shield?550:0)
   }
   buy(k,a=this.hero){
-    if(this.phase!=='prepare')return false
+    if(a.divinity||this.phase!=='prepare')return false
     if(this.command)this.command('buy',k)
     if(k==='shield'){
       if(a.shield){a.credits+=550;a.shield=0}
@@ -160,7 +167,7 @@ export class Battle {
     return true
   }
   select(k,a=this.hero){
-    if(!a.alive||a.drop&&a.drop.stage!=='landed'||!['prepare','live'].includes(this.phase))return false
+    if(a.divinity||!a.alive||a.drop&&a.drop.stage!=='landed'||!['prepare','live'].includes(this.phase))return false
     if(this.command)this.command('select',k)
     if(this.mode!=='relay'&&mains.includes(k)){
       a.primary=k
@@ -204,7 +211,10 @@ export class Battle {
     }
     this.phase=!relay||this.winner===2||this.score[team]>=rules.relay.goal?'end':'between'
     this.remaining=this.phase==='end'?0:rules.relay.interval
-    for(const a of this.actors){a.progress=0;a.interact=-1;a.speed=a.moveX=a.moveZ=0;a.sprint=false}
+    for(const a of this.actors){
+      a.progress=0;a.interact=-1;a.speed=a.moveX=a.moveZ=0;a.sprint=false
+      if(a.divinity){a.channel=0;a.meteor=null}
+    }
     this.send('result',this.hero,{winner:this.winner,reason:this.reason,final:this.phase==='end'})
   }
   count(team){
@@ -249,7 +259,7 @@ export class Battle {
     }
     return true
   }
-  hit(a,b,amount,part){
+  hit(a,b,amount,part,track=true){
     if(!b.alive||!sameSpace(a,b)||b.team===a.team||b.drop&&b.drop.stage!=='landed'||b.grace>0||this.phase!=='live')return
     const block=Math.min(b.shield,Math.ceil(amount*.52))
     const dealt=Math.min(b.hp,amount-block)
@@ -260,7 +270,8 @@ export class Battle {
       b.bot.searchX=a.position.x;b.bot.searchZ=a.position.z
       b.bot.hearing=.86;b.bot.memory=2.28;b.bot.scan=0
     }
-    b.hit=0;b.spotted=1.34;a.hits++
+    b.hit=0;b.spotted=1.34
+    if(track)a.hits++
     a.damage+=dealt+block
     const head=part==='head'
     this.send('hit',a,{target:b.id,head,amount:dealt+block})
@@ -272,6 +283,7 @@ export class Battle {
       return eliminateRoyale(this,b)
     }
     b.alive=false;b.death=0;b.deaths++;b.reload=0;b.speed=b.moveX=b.moveZ=0;b.progress=0;b.interact=-1
+    if(b.divinity)endFlight(b)
     b.respawn=0
     for(const q of this.actors)if(q!==a&&b.attackers[q.id]>=18)q.assists++
     a.credits=Math.min(8000,a.credits+300)
@@ -279,6 +291,7 @@ export class Battle {
     this.evaluate()
   }
   fire(a,yaw,pitch){
+    if(a.divinity)return castDivinity(this,a,yaw,pitch)
     const stats=gear[a.weapon],slot=chamber(a)
     if(this.phase!=='live'||!a.alive||a.drop&&a.drop.stage!=='landed'||a.progress||a.fire<stats.delay||a.draw<1||a.reload)return false
     if(!slot[0]){
@@ -312,7 +325,8 @@ export class Battle {
     this.control(a,dt,remote.input,remote)
     if(queued)remote.input.use=false
     remote.input.pendingUse=false
-    remote.input.jump=remote.input.trigger=false
+    remote.input.jump=!!remote.input.nextJump
+    remote.input.nextJump=remote.input.trigger=false
     return true
   }
   control(a,dt,input,state=this,predict=false){
@@ -325,9 +339,11 @@ export class Battle {
     a.useHeld=!!input.use
     const using=input.use&&(predict?this.usable(a)>=0:this.operate(a,dt,this.usable(a)))
     if(!using){a.progress=0;a.interact=-1}
+    if(a.divinity)toggleFlight(a,input,using)
     const length=Math.max(1,Math.hypot(x,z))
     a.sprint=!!(input.boost&&!input.crouch&&!input.aim&&!input.fire&&!a.reload&&!using&&(x||z))
-    const speed=using?0:(a.sprint?7.1:crouched?2.45:a.weapon==='smg'||a.weapon==='pistol'?5.35:4.89)*(1-.44*a.ads)/length
+    const pace=a.flying?(a.sprint?flightSpeed:11):a.sprint?7.1:crouched?2.45:!a.divinity&&(a.weapon==='smg'||a.weapon==='pistol')?5.35:4.89
+    const speed=using?0:pace*(1-.44*a.ads)/length
     const blend=ease(dt,a.grounded?21:7.5)
     a.moveX=lerp(a.moveX,(x*Math.cos(a.yaw)+z*Math.sin(a.yaw))*speed,blend)
     a.moveZ=lerp(a.moveZ,(z*Math.cos(a.yaw)-x*Math.sin(a.yaw))*speed,blend)
@@ -336,6 +352,12 @@ export class Battle {
       this.send('jump',a)
     }
     if(predict)return
+    if(a.divinity){
+      if(!using&&input.fire)this.fire(a)
+      else a.channel=0
+      state.held=!!input.fire
+      return
+    }
     if(!using&&input.fire&&(!state.held||gear[a.weapon].auto||input.trigger)){
       if(chamber(a)[0]||!state.held)this.fire(a)
     }
@@ -347,6 +369,7 @@ export class Battle {
     const drop=speed*(speed/gravity+dt)*.5-Math.max(0,height-a.position.y)
     a.position.y=height;a.vy=0;a.grounded=true
     if(speed>3)this.send('land',a)
+    if(a.divinity){a.flying=false;return}
     const amount=Math.min(a.hp,fallDamage(drop))
     if(this.command||!amount||!a.alive||this.phase!=='live')return
     a.hp-=amount;a.hit=0
@@ -363,14 +386,18 @@ export class Battle {
     const pos=a.position,priorY=pos.y,ox=pos.x,oz=pos.z
     pos.x+=a.moveX*dt;pos.z+=a.moveZ*dt
     const scene=this.arena
-    const height=resolvePlace(scene,a,ox,oz,dt)
+    const sky=a.divinity&&flightSurface(scene,a,ox,oz)
+    const height=sky?sky.floor:resolvePlace(scene,a,ox,oz,dt)
     if(a.grounded&&priorY-height<.29){pos.y=height;a.vy=0}
     else{
       a.grounded=false
-      a.vy-=gravity*dt
+      if(!a.flying)a.vy-=gravity*dt
+      if(a.divinity)a.vy=Math.max(-76,a.vy)
       pos.y+=a.vy*dt
       if(a.inside)limitJump(scene,a,height)
-      else if(!a.place&&scene.cap(pos,1.76-a.crouch*.55))a.vy=Math.min(0,a.vy)
+      else if(sky){
+        if(pos.y>sky.limit){pos.y=sky.limit;a.vy=Math.min(0,a.vy)}
+      }else if(!a.place&&scene.cap(pos,1.76-a.crouch*.55))a.vy=Math.min(0,a.vy)
       if(pos.y<=height)this.land(a,height,dt)
     }
     a.speed=Math.hypot(a.moveX,a.moveZ)
@@ -402,7 +429,9 @@ export class Battle {
     }
   }
   separate(a,x,z){
-    const floor=resolvePlace(this.arena,a,x,z,0)
+    const sky=a.divinity&&flightSurface(this.arena,a,x,z)
+    const floor=sky?sky.floor:resolvePlace(this.arena,a,x,z,0)
+    if(sky&&a.position.y>sky.limit)a.position.y=sky.limit
     if(a.grounded&&a.position.y-floor>.23)a.grounded=false
     if(a.grounded||a.position.y<floor)a.position.y=floor
   }
@@ -435,6 +464,8 @@ export class Battle {
       if(!this.drive(a,dt,input)&&(this.ticks+a.id)%2===0)think(this,a,dt*2)
       if(this.phase==='live')this.move(a,dt)
     }
+    if(this.phase!=='live')return
+    advanceMeteors(this,dt)
     if(this.phase!=='live')return
     this.avoid()
     if(!this.view.alive&&this.view.death>.82&&this.mode==='relay')this.spectate()

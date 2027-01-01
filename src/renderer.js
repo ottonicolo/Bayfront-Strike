@@ -3,6 +3,7 @@ import {city,environmentMaps,yieldStage} from './city.js'
 import {daylight} from './daylight.js'
 import {field} from './field.js'
 import {campusField,supplies} from './campus-field.js'
+import {celestialStage} from './celestial-stage.js'
 import {createArsenal} from './arsenal.js'
 import {createFrames,preheatFrames} from './frames.js'
 import {createFrameShadows,preheatFrameShadows} from './frame-shadows.js'
@@ -285,6 +286,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
   const buffer=indoorUpload(r)
   const indoors=interiorStage(createHalls(),buffer.upload)
   const passage=doorView()
+  const divine=celestialStage(r,scene,indoors,camera,effects.group)
   let door=null
   const clip=new T.Frustum(),matrix=new T.Matrix4(),projected=new T.Vector3()
   const fields=Object.create(null)
@@ -308,7 +310,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     try{
       await yieldStage()
       progress(55)
-      const initial=createGame(options,1879)
+      const initial=createGame({...options,divinity:undefined},1879)
       select(initial)
       const alternate=getArena(initial.mode==='royale'?'canopy':'campus')
       const other=fieldFor(fields,alternate)
@@ -408,6 +410,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     if(active?.layout===game.arena)return
     rig.reset()
     effects.reset()
+    divine.reset()
     airlift.reset()
     active=mountField(scene,fields,game.arena,active,bodies.group,effects.group,airlift.group)
     prepareAccess(active)
@@ -428,7 +431,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     }
     camera.position.copy(pose.position).applyMatrix4(active.group.matrixWorld)
     camera.rotation.set(pose.pitch,pose.yaw+active.angle,pose.roll,'YXZ')
-    const fov=flight?.fov??360/Math.PI*Math.atan(Math.tan(options.fov*Math.PI/360)/(1+(gear[a.weapon].zoom-1)*a.ads))
+    const fov=flight?.fov??360/Math.PI*Math.atan(Math.tan(options.fov*Math.PI/360)/(1+((a.divinity?1.66:gear[a.weapon].zoom)-1)*a.ads))
     const near=flight ? .065+.482*T.MathUtils.smoothstep(pose.position.y-(a.drop.y??12),7,54) : .065
     if(Math.abs(camera.fov-fov)>.001||camera.near!==near){
       camera.fov=fov;camera.near=near;camera.updateProjectionMatrix()
@@ -455,10 +458,11 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     if(readyForPlay)indoors.prefetch(game,dt)
     if(house)r.toneMappingExposure=1.02
     stats.actors=ensemble.update(game,clip,shoulder,wardrobe,house)
+    divine.update(game,ensemble.roster,events,dt,shoulder||!!flight,weather)
     bodies.update(ensemble.roster,game.drop?.time??game.time,dt,ensemble.looks,pose.position,game.view)
     if(!house)shadows.update(active,game.arena,quality,pose.position,light.climate)
     effects.update(game,events,dt,bodies,shoulder)
-    if(live(a)&&!shoulder&&!flight)weapon.update({
+    if(live(a)&&!shoulder&&!flight&&!a.divinity)weapon.update({
       dt,time:game.time,aspect:camera.aspect,weapon:a.weapon,ads:a.ads,speed:a.speed,
       grounded:a.grounded,crouch:a.crouch,sprint:a.sprint,reload:a.reload,draw:a.draw,fire:a.fire,
       ammo:chamber(a)[0],maxAmmo:gear[a.weapon].mag,suit:ensemble.looks[slot(a.id)]
@@ -469,6 +473,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     selected=game
     previewKey=null
     effects.reset()
+    divine.select(game)
     rig.reset()
     airlift.reset()
     indoors.reset()
@@ -485,7 +490,8 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     passage.render(r,camera,active,door,scene,indoors,stats.inside?indoors.scene:scene)
     if(live(game.view)&&!shoulder&&!stats.flight){
       r.autoClear=false;r.clearDepth()
-      try{r.render(weapon.scene,weapon.camera)}
+      const held=game.view.divinity?divine.first:weapon
+      try{if(held)r.render(held.scene,held.camera)}
       finally{r.autoClear=true}
     }
     stats.calls=r.info.render.calls
@@ -504,7 +510,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     await flushUploads(gl,false,84)
   }
   function previewGame(values){
-    const initial=createGame(values,1879)
+    const initial=createGame({...values,divinity:undefined},1879)
     skipDrop(initial)
     return initial
   }
@@ -518,6 +524,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     previewKey=key
   }
   return {select,render,resize,firstView,measure:timing.measure,project,stats,prepared,prepareCity,preview,
+    prefetchDivinity:divine.prefetchDivinity,prepareDivinities:divine.prepareDivinities,
     suspendCity(){},
     configure(values,outfit=locker){
       options=values;locker=outfit;resize(values.quality)

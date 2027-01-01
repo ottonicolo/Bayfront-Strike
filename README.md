@@ -38,7 +38,7 @@ Royale spans the main campus. Campaign starts in University Square, at Innovatio
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=canopy"><img width="32%" src="docs/readme/canopy.webp" alt="University Square"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=switchyard"><img width="32%" src="docs/readme/switchyard.webp" alt="Innovation Tower"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=highrise"><img width="32%" src="docs/readme/highrise.webp" alt="Li Ka Shing Tower"></a></p>
 
-Walk through an open doorway to reach the stairs or jump off the roof. Jump onto low walls and desks. Falls up to 3 m are safe. Longer falls deal increasing damage. A drop of 12 m or more costs all your health. The main campus has 45 accessible buildings, wings and venues across 303 indoor levels. Explore the library’s study spaces, the Student Computer Centre and the fashion design studio. Entrances and floor plans are adapted for play. Daylight follows Hong Kong time. Matches start with an equal chance of sun, rain or overcast skies. The weather can change once.
+Walk through an open doorway to reach the stairs or jump off the roof. Jump onto low walls and desks. For humans and animals, falls up to 3 m are safe. Longer falls deal increasing damage. A drop of 12 m or more costs all your health. The main campus has 45 accessible buildings, wings and venues across 303 indoor levels. Explore the library’s study spaces, the Student Computer Centre and the fashion design studio. Entrances and floor plans are adapted for play. Daylight follows Hong Kong time. Matches start with an equal chance of sun, rain or overcast skies. The weather can change once.
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=campaign&amp;arena=canopy"><img width="49%" src="docs/readme/library.webp" alt="Building guide"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;mode=royale"><img width="49%" src="docs/readme/map.webp" alt="Maps and markers"></a></p>
 
@@ -54,6 +54,12 @@ Start as a random animal, or pick one below. All 128 outfits are free for animal
 <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=wolf">Wolf</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=ox">Ox</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=sheep">Sheep</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=lion">Lion</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=tiger">Tiger</a> &nbsp;·&nbsp; <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;animal=koala">Koala</a></p>
 
 [Browse all 128 outfits](docs/outfits.md)
+
+**God** unlocks three characters with fixed outfits and effects. Each has 2,000 HP, a 3-second cooldown and a separate tutorial. Hold the left mouse button for GPT’s beam. Click to launch Gemini’s exploding star or cast Claude’s area strike.
+
+<p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;god=GPT"><img width="32%" src="site/covers/gpt.webp" alt="GPT"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;god=Gemini"><img width="32%" src="site/covers/gemini.webp" alt="Gemini"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;god=Claude"><img width="32%" src="site/covers/claude.webp" alt="Claude"></a></p>
+
+After landing, double-tap `Space` to start or stop flying. Hold `Space` to climb and `Ctrl` to descend. Gods take no fall damage. Replay any tutorial in **Settings**.
 
 ## Controls
 

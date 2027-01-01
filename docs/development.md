@@ -41,6 +41,8 @@ The launcher looks for the installed game alongside the application and falls ba
 
 The checkout includes the runtime meshes, lighting and textures. The local authoring archive contains survey inputs in `sources/` and the character references under `sources/artwork/PolyU-Battleground-1.3/characters/`. The added material originals live in `sources/artwork/PolyU-Battleground-1.5/`. The model files and layered source archive are separate from the public build.
 
+The [three God characters](../src/celestial-model.js) share their skinned meshes across the character viewer and the match. [Casting effects](../src/celestial-fx.js) attach to the animated hands. Use `node tools/celestial-art.cjs --check` with the local artwork in `sources/artwork/PolyU-Battleground-1.6/` to verify the covers, body textures and spell textures. Omit `--check` to rebuild them. The website and ZIP include the ready-to-use textures.
+
 With those sources present, `node tools/cover.mjs` packs the cover illustrations and wardrobe icons. Character depth sampling uses Python, PyTorch and Transformers with [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf). Use the local checkpoint with its configuration and the weight checksum verified by the script.
 
 ```sh

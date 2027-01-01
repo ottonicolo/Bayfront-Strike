@@ -99,7 +99,7 @@ PROBE = """()=>{
     snapshots()
     window.finishAudit=()=>{snapshots();observer.disconnect();return state}
 }"""
-LABELS = {'en':['Animal','Male','Female'],'zh-Hans':['小动物','男','女'],'zh-Hant':['小動物','男','女']}
+LABELS = {'en':['Animal','Male','Female','God'],'zh-Hans':['小动物','男','女','神'],'zh-Hant':['小動物','男','女','神']}
 SPECIES = ['panda','red-panda','dog','cat','fox','rabbit','wolf','ox','sheep','lion','tiger','koala']
 NAMES = {
     'en':['Panda','Red panda','Dog','Cat','Fox','Rabbit','Wolf','Ox','Sheep','Lion','Tiger','Koala'],
@@ -191,7 +191,7 @@ def exercise(browser, url, screenshots):
           page.locator('#wordmark b').all_text_contents()==['P','U','B','g'],'Brand casing and highlights')
     check(page.locator('#client').get_attribute('type')=='module','Browser entry')
     check(page.evaluate("Array.from(document.querySelectorAll('link[rel=stylesheet]'),n=>new URL(n.href).pathname.split('/').pop())")==
-          ['style.css','cartography.css','locker.css','party.css'], 'Desktop styles')
+          ['style.css','cartography.css','locker.css','party.css','divine.css'], 'Desktop styles')
     check(page.locator('[aria-pressed=true][data-mode]').get_attribute('data-mode') == 'squad', 'Deep link')
     page.wait_for_function('names=>names.includes(document.body.dataset.cover)',arg=SPECIES)
     page.evaluate(PROBE)
@@ -282,7 +282,7 @@ def exercise(browser, url, screenshots):
     interval=result['covers'][2][1]-result['covers'][1][1]
     check(3300<=interval<=8000,'Unexpected loading cover interval '+str(interval))
     check(page.locator('#avatar').get_attribute('role')=='combobox','Missing character picker')
-    check(page.locator('#avatar option').evaluate_all('os=>os.map(o=>o.value)')==['animal','male','female'],'Character order')
+    check(page.locator('#avatar option').evaluate_all('os=>os.map(o=>o.value)')==['animal','male','female','god'],'Character order')
     check(page.locator('#species option').evaluate_all('os=>os.map(o=>o.value)')==[str(i) for i in range(12)],'Animal order')
     portrait(page,'animal','zh-Hant')
     page.locator('#species').focus()
@@ -312,7 +312,7 @@ def exercise(browser, url, screenshots):
     first=portrait(page,'male','zh-Hant')
     page.locator('#avatar').focus()
     page.keyboard.press('Enter')
-    page.keyboard.press('End')
+    page.keyboard.press('ArrowDown')
     page.keyboard.press('Enter')
     check(portrait(page,'female','zh-Hant')==first+4,'Keyboard portrait did not preserve the face variant')
     if screenshots:page.screenshot(path=screenshots/'lobby-ready-female.png')

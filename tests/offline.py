@@ -37,7 +37,7 @@ def validate(folder,site):
     manifest=json.loads(re.search(r'const files=(\{[^\n]+\})',runtime)[1])
     assert len(manifest)==len(list((folder/'data').glob('[0-9]*.js')))
     assert {'city.bin','bounce.bin','reflections/0.cube','campaign.webp','royale.webp','style.css','icon.svg',
-            'cartography.css','locker.css','party.css','atlas.webp'}<=manifest.keys()
+            'cartography.css','locker.css','party.css','divine.css','atlas.webp'}<=manifest.keys()
     assert set(range(len(manifest)))=={v[0] for v in manifest.values()}
     if site:
         embedded=(folder/'data/style.css').read_text()
@@ -48,10 +48,10 @@ def validate(folder,site):
     assert (folder/'data/app.js').read_text(encoding='utf-8').startswith('if(globalThis.POLYU_RELEASE===true)')
     lobby=(folder/'data/lobby.js').read_bytes()
     assert lobby and (not site or lobby==(site/'lobby.js').read_bytes())
-    animals=set('panda red-panda dog cat fox rabbit wolf ox sheep lion tiger koala'.split())
+    coversExpected=set('panda red-panda dog cat fox rabbit wolf ox sheep lion tiger koala gpt gemini claude'.split())
     covers=folder/'data/covers'
-    assert {p.stem for p in covers.glob('*.webp')}==animals
-    for name in animals:
+    assert {p.stem for p in covers.glob('*.webp')}==coversExpected
+    for name in coversExpected:
         cover=(covers/(name+'.webp')).read_bytes()
         assert cover[:4]==b'RIFF' and cover[8:12]==b'WEBP' and len(cover)>65536,name
         assert not site or cover==(site/'covers'/(name+'.webp')).read_bytes(),name
@@ -70,7 +70,7 @@ def validate(folder,site):
                     tag=re.search(r'<script\b[^>]*\bid="launch"[^>]*>',body)[0]
                     assert 'data-client="app.js"' in tag
                     styles=re.search(r'data-styles="([^"]+)"',tag)[1].split()
-                    assert {'cartography.css','locker.css','party.css'}<=set(styles)
+                    assert {'cartography.css','locker.css','party.css','divine.css'}<=set(styles)
                     assert all((folder/'data'/style).is_file() for style in styles)
                     assert re.findall(r'<button\b[^>]*data-mode="([^"]+)"',body)==['royale','squad','campaign','coop']
                 else:

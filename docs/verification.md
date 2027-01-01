@@ -1,4 +1,4 @@
-# Release checks for 1.5.1
+# Release checks for 1.6.0
 
 [Play](https://ottonicolo.github.io/PolyU-Battleground/) · [Build](development.md) · [Compatibility workflow](https://github.com/ottonicolo/PolyU-Battleground/actions/workflows/compatibility.yml)
 
@@ -9,13 +9,14 @@
 | Rules | Four game modes, AI at five difficulty levels, timed campaign rounds, 100–200 players, partial squads, shrinking circles, indoor exposure, parachutes, weather, fall damage and final results |
 | Campus | 97 model files, 422 texture references, 45 playable sites, 303 indoor floors, 90 two-way ground and rooftop entrances, 508 interior doorways and 59 recessed displays and counters |
 | Characters | Twelve animal heads at three resolutions, seven optional hats, eye clearance, blinking, gaze, ear and tail response at different frame rates, body animation, camera bounds and crowd geometry |
-| Browser | Localized menus, first session training, keyboard and mouse input, map pins, delayed loading and mobile share page |
+| God characters | Independent skeletons, first-person and third-person casting, beam duration, splash and area damage, cooldowns, flight, safe landings, lighting, player slots, saves and reconnection |
+| Browser | Localized menus, first session training, four replayable tutorials, keyboard and mouse input, map pins, delayed loading and mobile share page |
 | Rooms | Host invitation, guest approval, synchronization, reconnection and bot completion |
 | Offline | Both HTML launchers, local profile, portable ZIP integrity and restore checks on Windows and macOS |
 
 Run `npm test`, `npm run verify`, `python3 tools/audit.py` and `python3 tools/qa.py --pack-only` from the checkout. The last command compares both editions and checks two independent builds of the archive. Run the compatibility workflow for desktop browser coverage.
 
-The 1.5.1 build passed 557 Node tests. The web and portable packages have 92 corresponding runtime files. The ZIP contains 68 embedded resources. For a downloaded copy, run `shasum -a 256 -c SHA256SUMS` in the directory containing both files.
+The 1.6.0 build passed 605 Node tests. The web and portable packages have 106 corresponding runtime files. The ZIP contains 79 embedded resources. For a downloaded copy, run `shasum -a 256 -c SHA256SUMS` in the directory containing both files.
 
 ## Map loading
 

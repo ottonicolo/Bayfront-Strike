@@ -7,7 +7,8 @@ const profiles={
 const levels={
   empty:.14,reload:.27,draw:.21,hit:.32,hurt:.41,kill:.42,
   step:.13,jump:.17,land:.25,link:.26,break:.32,pulse:.21,
-  start:.36,buy:.24,win:.41,lose:.36,click:.11
+  start:.36,buy:.24,win:.41,lose:.36,click:.11,
+  prism:.21,comet:.32,starburst:.47,solar:.52
 }
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,Number(v)||0))
 const tau=Math.PI*2,rate=32000
@@ -57,6 +58,32 @@ function synth(context,type,profile,head,variant){
   }
   const {core,flare,snap,spring,delay,tail}=profile
   switch(type){
+    case 'prism':
+      pulse(0,.158,.58,1160,521,.17,.003,2.25)
+      pulse(0,.197,.38,763,219,.6,.008,3.53)
+      air(.004,.145,.78,1910,9370,.024,2.8)
+      pulse(.033,.146,.19,3067,2054,.27,.006,3.21)
+      break
+    case 'comet':
+      pulse(0,.265,.59,105,1320,.36,.002,3.24)
+      pulse(.004,.21,.47,1240,203,.27,.012)
+      air(.007,.325,1.2,292,5110,.031,3.8)
+      pulse(.042,.32,.34,2988,1160,.44,.004,4.2)
+      break
+    case 'starburst':
+      air(0,.142,2.16,719,11290,.0014)
+      pulse(.004,.44,1.2,350,53,.46,.0021)
+      air(.015,.519,.91,105,3974,.024,3.24)
+      for(let i=0;i<6;i++)pulse(.053+i*.021,.384,.17,5154-random()*840,1191+890*random(),.48,.005)
+      break
+    case 'solar':
+      air(0,.313,1.26,550,6821,.054,2.7)
+      pulse(.017,.67,.75,485,93,.12,.057,3.49)
+      pulse(0,.78,.37,1190,1053,.19,.016,4.62)
+      pulse(.011,.8,.25,2113,2076,.11,.008,4.76)
+      air(.116,.567,1.41,96,2979,.017,4.12)
+      pulse(.122,.48,1.25,238,46,.28,.014,3.94)
+      break
     case 'shot':
       pulse(0,tail*.43,.94,core*3.64,core*.61,.19,.001)
       pulse(.001,tail*.218,.47,flare,core*1.45,.54,.0007)
@@ -219,6 +246,16 @@ export function createSound(){
       try{cue(source,...args)}catch{return}
     }
   }
+  async function preparePower(id){
+    if(disposed||!volume||typeof globalThis.AudioBuffer!=='function')return
+    const source={createBuffer:(numberOfChannels,length,sampleRate)=>new AudioBuffer({numberOfChannels,length,sampleRate})}
+    const cues=id==='GPT'?['prism']:id==='Claude'?['solar']:['comet','starburst']
+    for(const type of cues){
+      await new Promise(resolve=>setTimeout(resolve,4))
+      if(disposed||!volume)return
+      try{cue(source,type,profiles.rifle,false,0)}catch{return}
+    }
+  }
   function level(value){
     if(!bus)return
     const now=context.currentTime
@@ -358,5 +395,5 @@ export function createSound(){
     context?.close().catch(()=>{})
     context=bus=limiter=ceiling=null
   }
-  return {prepare,unlock,setVolume,play,pause,resume,dispose}
+  return {prepare,preparePower,unlock,setVolume,play,pause,resume,dispose}
 }

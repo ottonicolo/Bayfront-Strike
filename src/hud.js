@@ -5,6 +5,8 @@ import {eye,gear,deviation,chamber,near} from './ordnance.js'
 import {clamp} from './arena.js'
 import {dropRules} from './drop.js'
 import {zoneLabel} from './cartography.js'
+import {powers,maxHealth} from './divinity.js'
+import {spellCue} from './spell-cue.js'
 import {survey} from './survey.js'
 
 const $=id=>document.getElementById(id)
@@ -65,6 +67,7 @@ export function hud(input,sound){
     const watch=game.view,player=game.hero,now=game.time
     for(const e of events){
       const a=game.actors[e.id],b=game.actors[e.target],kind=e.kind
+      if(kind==='divine'){spellCue(sound,e,game);continue}
       if(kind==='loot'){if(!e.id){overview.loot();sound.play('buy')}continue}
       if(kind==='out')continue
       if(kind==='storm'){
@@ -107,7 +110,7 @@ export function hud(input,sound){
           }
         }
         if(kind==='kill'&&(game.mode!=='royale'||a===player||b===player||near(b.position,player.position)<60)){
-          const info=who(a)+'<i>'+gear[e.weapon].code+(e.head?' ◆':'')+'</i>'+who(b)
+          const info=who(a)+'<i>'+(a.divinity?t('power'+a.divinity):gear[e.weapon].code)+(e.head?' ◆':'')+'</i>'+who(b)
           feed.unshift({end:now+4.33,html:'<div class="'+(a===player||b===player?'key':'')+'">'+info+'</div>'})
           if(feed.length>4)feed.pop()
         }
@@ -146,12 +149,14 @@ export function hud(input,sound){
     if(flight==='plane')words=b('Space')+'  '+t('jumpOut')+'     ·     '+b('KeyM')+'  '+t('chooseDrop')
     else if(flight==='fall')words=b('Space')+'  '+t('deployChute')+'     ·     '+b('ShiftLeft')+'  '+t('dive')
     else if(flight==='chute')words=['KeyW','KeyA','KeyS','KeyD'].map(b).join(' ')+'   '+t('steer')
+    else if(prep&&hero.divinity&&!input.touch)words=b('Space')+'  '+t('ready')
     else if(prep&&!input.touch)words=b('KeyB')+'  '+t('armory')+'     ·     '+b('Space')+'  '+t('ready')
     else if(live&&hero.alive){
       if(hold){
         words=t('hold')+'  '+(input.touch?t('interact'):b('KeyE'))+'   '+t(game.linked<0?'link':'break')
         progress=a.progress||.001
       }else if(door)words=t('door_'+door.action)+'   ·   '+door.h.names[languageIndex()]
+      else if(a.divinity)words=''
       else if(a.reload){words=t('reload');progress=a.reload}
       else if(n===0){words=(input.touch?'':b('KeyQ')+'  ')+t('empty')}
       else if(!input.touch&&n<=Math.ceil(gear[a.weapon].mag*.18)&&chamber(a)[1])words=b('KeyR')+'  '+t('KeyR')
@@ -164,7 +169,7 @@ export function hud(input,sound){
     }
     if(input.touch){
       show($('useTouch'),hold)
-      show($('buyTouch'),hero.alive&&(prep||!relay))
+      show($('buyTouch'),!hero.divinity&&hero.alive&&(prep||!relay))
       text('jumpTouch',t(prep?'ready':'jump'))
     }
     const showGoals=relay&&(live||prep)
@@ -204,10 +209,33 @@ export function hud(input,sound){
     bar.classList.toggle('urgent',outside)
     bar.classList.toggle('moving',zone.closing||zone.seconds<=10)
   }
+  function skill(a,flight){
+    const id=a.divinity||'',hud=$('hud')
+    if(hud.dataset.deity!==id){
+      hud.dataset.deity=id
+      $('magic').hidden=!id
+      $('armor').parentElement.hidden=$('ammo').parentElement.hidden=!!id
+      $('swapTouch').hidden=$('reloadTouch').hidden=!!id
+    }
+    if(!id||flight)return
+    const power=powers[id],active=a.channel>0,waiting=a.cooldown>0
+    const progress=active?a.channel/power.duration:waiting?1-a.cooldown/power.cooldown:1
+    const badge=$('magic')
+    badge.classList.toggle('spent',waiting&&!active)
+    badge.classList.toggle('casting',active)
+    const value=Math.min(1,Math.max(0,progress)).toFixed(3)
+    if(badge.style.getPropertyValue('--charge')!==value)badge.style.setProperty('--charge',value)
+    text('skillName',t('power'+id))
+    text('skillState',t(active?'casting':waiting?'recharging':id==='GPT'?'leftHold':'leftClick'))
+    text('coolTime',!active&&waiting?(Math.ceil(a.cooldown*10)/10).toFixed(1):'')
+    show($('altitude'),a.flying)
+    if(a.flying)text('altitude',t('flightOn')+'    '+Math.round(a.position.y)+' m')
+  }
   function paint(game,stage,events){
     const a=game.view,hero=game.hero,now=game.time,phase=game.phase
     const solo=game.mode==='royale'
     const flight=a.drop&&a.drop.stage!=='landed'?a.drop.stage:''
+    skill(a,flight)
     if(flight!==lastFlight||lastGame!==game){
       document.body.dataset.flight=lastFlight=flight
       show($('altimeter'),!!flight)
@@ -237,6 +265,7 @@ export function hud(input,sound){
       wasRelative=false
       if(input.touch)note(t('mapMarkTouch'),now,3.8)
       else if(input.drag)note(t('drag'),now,5)
+      else if(hero.divinity&&!flight)note(t('flyKey',input.label('Space')),now,3.5)
       else if(solo&&!flight)note(input.label('KeyM')+'   '+t('overview')+'    ·    '+t('guideSupplies'),now,5.4)
       else if(!flight){
         const keys=['KeyW','KeyA','KeyS','KeyD'].map(input.label).join(' ')
@@ -268,12 +297,12 @@ export function hud(input,sound){
           if(row.firstChild.textContent!==f.name)row.firstChild.textContent=f.name
           row.classList.toggle('down',!f.alive)
           const health=f.alive?String(f.hp):'×'
-          if(row.lastChild.textContent!==health){row.lastChild.textContent=health;row.style.setProperty('--hp',f.hp+'%')}
+          if(row.lastChild.textContent!==health){row.lastChild.textContent=health;row.style.setProperty('--hp',(f.hp*100/maxHealth(f))+'%')}
         }
       }
       text('hp',a.hp);text('armor',a.shield)
-      $('bar').style.setProperty('--value',a.hp+'%')
-      $('hp').parentElement.classList.toggle('low',a.hp<=28)
+      $('bar').style.setProperty('--value',(a.hp*100/maxHealth(a))+'%')
+      $('hp').parentElement.classList.toggle('low',a.hp<=maxHealth(a)*.28)
       $('armor').parentElement.classList.toggle('spent',!a.shield)
       const [n,total]=chamber(a)
       text('ammo',n);text('supply','/ '+total)
@@ -313,9 +342,9 @@ export function hud(input,sound){
     }
     show($('hit'),untilHit>now)
     show($('confirm'),untilKill>now)
-    const dot=!flight&&a.alive&&a.ads<.81&&!a.progress&&!a.reload&&(phase==='live'||phase==='prepare')
+    const dot=!flight&&a.alive&&(a.divinity||a.ads<.81)&&!a.progress&&!a.reload&&(phase==='live'||phase==='prepare')
     show($('reticle'),dot)
-    if(dot)$('reticle').style.setProperty('--spread',Math.round(4+deviation(a)*innerHeight*.39)+'px')
+    if(dot)$('reticle').style.setProperty('--spread',(a.divinity?a.channel?5:7:Math.round(4+deviation(a)*innerHeight*.39))+'px')
     if(hero.ads>.05||hero.speed>.5||hero.progress>0||hero.fire<.25||hero.hit<.25)tipUntil=0
     show($('tips'),tipUntil>now&&hero.alive&&phase!=='between')
     guidance(game,stage,a)

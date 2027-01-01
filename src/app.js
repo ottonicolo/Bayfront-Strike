@@ -13,7 +13,10 @@ import {previewLook,forFace} from './wardrobe.js'
 import {avatarKind,characterArt,humans,isAnimal,portraitCell,species} from './species.js'
 import {partyRoom} from './party-room.js'
 import {createSession} from './session.js'
-import {firstVisit,remember,practice,lesson} from './intro.js'
+import {firstVisit,remember,rearm,practice,lesson} from './intro.js'
+import {divinePractice,divineLesson} from './divine-lesson.js'
+import {openSanctum,drift} from './divine-menu.js'
+import {validDivinity} from './divinity.js'
 
 import {progressTrack} from './loading.js'
 
@@ -24,13 +27,14 @@ const overrides={...lobbyLink(external),...$('front').pendingLobby}
 for(const key of ['weapon','quality']){
   if(external.has(key))overrides[key]=external.get(key)
 }
+if(profile.offline)delete overrides.divinity
 if(Object.keys(overrides).length)profile.configure(overrides)
 const featuredAnimal=species.indexOf(external.get('animal'))
 if(!profile.offline&&featuredAnimal>=0)profile.dress(forFace(profile.locker,humans+featuredAnimal))
 if(['first','third'].includes(external.get('view')))profile.viewpoint(external.get('view')==='third')
 
 let stage,game,state='menu',frame=0,previous=0,accumulator=0,savedAt=0,lineup=0
-let preload=-1
+let preload=-1,preparedGod=''
 let accept=null,returnTo='',lastAction='',selection=0,translated=''
 const input=controls(profile,{
   state:()=>state,game:()=>game,release:pause,
@@ -94,9 +98,14 @@ function returnRoom(){
   if(!session)return
   if(!room.link.end())toRoom()
 }
-let follow=null,guide=null,practising=false
-function choose(next){
-  if(!firstVisit()){next();return}
+let follow=null,guide=null,practising=false,subject='',parked=null,sanctum=null
+function choose(next,divinity=profile.options.divinity||''){
+  if(!firstVisit(divinity)){next();return}
+  if(divinity){
+    follow=next
+    learn(divinity)
+    return
+  }
   follow=next
   setState('welcome')
 }
@@ -105,16 +114,21 @@ function cancelWelcome(){
   setState('menu')
   showMenu()
 }
-function learn(){
+function learn(divinity=''){
+  subject=divinity
   practising=true
+  $('introAmmo').hidden=!!subject
+  $('introPower').hidden=!subject
+  $('lesson').dataset.deity=subject
   $('introSkip').hidden=false
   $('introSkip').classList.add('available')
-  begin(practice)
+  begin(subject?()=>divinePractice(subject):practice)
 }
 function next(){
   const action=follow
   follow=null
-  remember()
+  remember(subject)
+  subject=''
   if(practising){
     selection++
     guide?.close();guide=null
@@ -128,18 +142,46 @@ function next(){
 }
 $('online').onclick=()=>{if(!$('online').disabled)choose(openRoom)}
 $('welcomeClose').onclick=cancelWelcome
-$('beginner').onclick=learn
+$('beginner').onclick=()=>learn()
 $('veteran').onclick=next
 $('introSkip').onclick=next
-$('replayIntro').onclick=()=>{
-  if(returnTo!=='menu')return
+function replay(divinity=''){
   input.quit()
-  follow=openSettings
-  learn()
+  if(returnTo==='paused'&&session){
+    if(firstVisit(divinity))remember(divinity)
+    else rearm(divinity)
+    refreshGuides()
+    return
+  }
+  if(returnTo==='paused'&&game){
+    parked={game,savedAt,lineup}
+    follow=()=>{
+      game=parked.game
+      savedAt=parked.savedAt
+      lineup=parked.lineup
+      parked=null
+      body.dataset.gameMode=game.options.mode
+      stage.configure(profile.options,profile.locker)
+      stage.select(game,lineup)
+      stage.render(game,0,[])
+      setState('paused')
+      openSettings()
+    }
+  }else follow=openSettings
+  learn(divinity)
 }
+function refreshGuides(){
+  $('trainingHint').hidden=!session
+  for(const b of $('lessons').querySelectorAll('button')){
+    if(session)b.setAttribute('aria-pressed',firstVisit(b.dataset.deity||''))
+    else b.removeAttribute('aria-pressed')
+  }
+}
+for(const b of $('lessons').querySelectorAll('button'))b.onclick=()=>replay(b.dataset.deity)
 function setState(next){
   if(state==='tactical'&&next!=='tactical')display.unmap()
   if(state==='outfitter'&&next!=='outfitter')shop.close()
+  if(state==='sanctum'&&next!=='sanctum'){sanctum?.close();sanctum=null}
   state=next;body.dataset.state=state
   const front=!game||state==='starting'
   const sheet=!['menu','starting','playing','tutorial'].includes(state)
@@ -160,10 +202,24 @@ function storageStatus(){
   return t(status==='memory'||status==='invalid'?status:'savedLocal')
 }
 function showAvatar(){
-  const face=profile.locker.worn.face,avatar=avatarKind(face),pet=isAnimal(face)
+  const face=profile.locker.worn.face,god=profile.options.divinity
+  const avatar=god?'god':avatarKind(face),pet=!god&&isAnimal(face)
   const ready=body.dataset.loaded==='true'
   $('avatarChoice').hidden=!ready
   $('speciesChoice').hidden=!ready||!pet
+  $('divineChoice').hidden=$('powerPeek').hidden=$('drift').hidden=!ready||!god
+  body.dataset.deity=god||''
+  if(god){
+    $('divinity').value=god
+    $('powerName').textContent=$('divineName').textContent=god
+    $('powerTag').textContent=t('power'+god)+'  ·  '+t('type'+god)
+    if(ready&&!$('drift').children.length)drift($('drift'))
+    if(ready&&stage&&preparedGod!==god){
+      stage.prefetchDivinity?.(god)
+      audio.preparePower?.(god)
+      preparedGod=god
+    }
+  }
   $('avatar').value=avatar
   $('avatar').dataset.face=face
   $('avatarName').dataset.t=avatar
@@ -175,24 +231,32 @@ function showAvatar(){
     $('speciesName').textContent=t(characterArt(face))
     portraitCell($('speciesArt'),face)
   }
-  const key=pet?'wardrobe':'store',button=$('store'),label=button.querySelector('span')
+  const key=god?'inspectGod':pet?'wardrobe':'store',button=$('store'),label=button.querySelector('span')
   label.dataset.t=key
   label.textContent=t(key)
   button.dataset.label=key
   button.title=t(key)
   button.setAttribute('aria-label',t(key))
-  if(ready)$('portraits').slides?.select(characterArt(face))
+  if(ready)$('portraits').slides?.select(god?god.toLowerCase():characterArt(face))
 }
 function changeAvatar(){
   if(state!=='menu'||body.dataset.loaded!=='true')return
   const {worn,other}=profile.locker,category=$('avatar').value,pet=isAnimal(worn.face)
+  if(category==='god'){
+    const divinity=$('divinity').value
+    if(validDivinity(divinity)&&profile.options.divinity!==divinity)profile.configure({divinity})
+    showAvatar()
+    return
+  }
+  const leaving=!!profile.options.divinity
+  if(leaving)profile.configure({divinity:''})
   const person=pet?other:worn
-  const next=category==='animal'?(pet?humans+Number($('species').value):other.face):
+  const next=category==='animal'?(pet?(leaving?worn.face:humans+Number($('species').value)):other.face):
     person.face%4+(category==='female'?4:0)
   if(worn.face!==next&&profile.dress(forFace(profile.locker,next)))stage?.configure(profile.options,profile.locker)
   showAvatar()
 }
-for(const id of ['avatar','species'])$(id).oninput=$(id).onchange=changeAvatar
+for(const id of ['avatar','species','divinity'])$(id).oninput=$(id).onchange=changeAvatar
 function showMenu(){
   const p=profile.options
   if(translated!==p.lang){
@@ -212,7 +276,7 @@ function showMenu(){
   $('play').querySelector('svg').style.display=saved?'none':''
   if(saved){
     const opts=profile.savedOptions
-    $('continue').title=t(opts.mode)+' · '+t(isRoyale(opts.mode)?'campus':opts.arena)
+    $('continue').title=(opts.divinity?opts.divinity+' · ':'')+t(opts.mode)+' · '+t(isRoyale(opts.mode)?'campus':opts.arena)
   }
   $('storageNote').hidden=!profile.offline||profile.status==='saved'
   $('storageNote').textContent=storageStatus()
@@ -279,14 +343,26 @@ function toggleView(){
   if(state==='playing')display.note(t(profile.locker.third?'thirdPerson':'firstPerson'),game.time,1.35)
 }
 $('perspective').onchange=e=>setView(e.target.value==='third')
-function openStore(outfit){
+function openStore(outfit,selected){
   if(state!=='menu')return
+  if(profile.options.divinity){
+    setState('sanctum')
+    sanctum=openSanctum(selected||profile.options.divinity,input,{
+      pick(id){profile.configure({divinity:id});dismiss()},
+      learn(id){
+        follow=()=>{if(profile.options.divinity)openStore(null,id)}
+        learn(id)
+      }
+    })
+    return
+  }
   selection++
   stage?.suspendCity()
   setState('outfitter')
   shop.open(outfit)
 }
-$('store').onclick=()=>openStore()
+$('store').onclick=$('powerPeek').onclick=()=>openStore()
+$('divineBack').onclick=dismiss
 $('exitStore').onclick=dismiss
 function pause(){
   if(practising){
@@ -315,7 +391,7 @@ function openSettings(){
   if(state==='playing')pause()
   if(!['paused','menu'].includes(state))return
   returnTo=state
-  $('replayIntro').hidden=returnTo!=='menu'
+  refreshGuides()
   refreshOptions()
   input.keys()
   setState('options')
@@ -353,7 +429,7 @@ function escape(){
   else if(practising)pause()
   else if(state==='room')room.cancel()
   else if(state==='playing'||state==='starting')pause()
-  else if(['options','shop','record','ask','tactical','outfitter'].includes(state))dismiss()
+  else if(['options','shop','record','ask','tactical','outfitter','sanctum'].includes(state))dismiss()
 }
 for(const button of document.querySelectorAll('.close:not(#welcomeClose)'))button.onclick=dismiss
 $('overlay').onclick=e=>{
@@ -365,7 +441,7 @@ $('settings').onclick=$('adjust').onclick=openSettings
 $('resume').onclick=resume
 $('leave').onclick=$('home').onclick=leave
 function openKit(){
-  if(!game?.hero.alive||game.hero.drop&&game.hero.drop.stage!=='landed'||game.mode==='relay'&&game.phase!=='prepare')return
+  if(!game?.hero.alive||game.hero.divinity||game.hero.drop&&game.hero.drop.stage!=='landed'||game.mode==='relay'&&game.phase!=='prepare')return
   freeze('shop')
   fillKit()
 }
@@ -517,13 +593,18 @@ async function enter(){
     if(!stage.prepared(target.mode)){
       body.dataset.loaded='false'
       $('play').disabled=$('continue').disabled=true
-      $('avatarChoice').hidden=$('speciesChoice').hidden=true
+      $('avatarChoice').hidden=$('speciesChoice').hidden=$('divineChoice').hidden=$('powerPeek').hidden=true
       progress(1)
       await stage.prepareCity()
       if(cancelled())return
     }
     progress(91)
     const atlas=display.prime?.(target,pending?.arena?.id)
+    if(pending){
+      if(pending.hero?.divinity&&preparedGod!==pending.hero.divinity)audio.preparePower?.(pending.hero.divinity)
+      await stage.prepareDivinities?.(pending)
+      if(cancelled())return
+    }
     stage.configure(profile.options,profile.locker)
     if(pending){
       stage.select(pending,lineup)
@@ -547,7 +628,7 @@ async function enter(){
   if(!pending)return
   if(practising){
     setState('tutorial')
-    guide=lesson(game,stage,input,profile,audio,next)
+    guide=(subject?divineLesson:lesson)(game,stage,input,profile,audio,next)
     return
   }
   setState('playing')
@@ -590,7 +671,7 @@ $('play').onclick=()=>{
   if(profile.hasMatch())ask('startOver','newGame',t('continueText'),start)
   else start()
 }
-$('continue').onclick=()=>{if(body.dataset.loaded==='true')choose(()=>begin(()=>profile.resume(),true))}
+$('continue').onclick=()=>{if(body.dataset.loaded==='true')choose(()=>begin(()=>profile.resume(),true),profile.savedOptions?.divinity||'')}
 $('again').onclick=()=>session?returnRoom():begin(()=>createGame(game.options))
 function fail(key){
   stop()

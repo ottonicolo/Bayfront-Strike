@@ -2,6 +2,7 @@ import {Vector3} from 'three'
 import {clamp} from './arena.js'
 import {angular,eye,look,trace} from './ordnance.js'
 import {spaceRay} from './storeys.js'
+import {powers} from './divinity.js'
 import {building,buildings} from './places.js'
 
 const up=new Vector3(0,1,0)
@@ -28,6 +29,7 @@ function doorwaySpace(arena,a){
 
 function sight(game,origin,forward){
   const {arena,actors,view}=game
+  if(view.divinity)return trace(arena,actors,view,origin,forward,powers[view.divinity].range).point
   const hit=trace(arena,actors,view,origin,forward)
   if(hit.target||view.inside)return hit.point
   const stop=Math.min(edge(forward.x,origin.x,arena.width),edge(forward.z,origin.z,arena.depth))
@@ -61,7 +63,7 @@ export function followCamera(){
   const eyePos=new Vector3(),forward=new Vector3(),offset=new Vector3(),side=new Vector3()
   const sample=new Vector3(),line=new Vector3(),last=new Vector3()
   const pose={position:new Vector3(),yaw:0,pitch:0,roll:0,third:false}
-  let subject,level,space,travel=1,show=false,lateral=1
+  let subject,level,space,travel=1,show=false,lateral=1,sky=0
   function reset(){
     subject=level=null
     travel=1;show=false;lateral=1
@@ -97,7 +99,9 @@ export function followCamera(){
     const spaceId=a.inside?a.place:0
     const changed=subject!==a||level!==arena||space!==spaceId||last.distanceToSquared(eyePos)>9
     subject=a;level=arena;space=spaceId;last.copy(eyePos)
-    if(changed){travel=1;show=true;lateral=1}
+    const airborne=a.divinity&&a.flying?1:0
+    if(changed){travel=1;show=true;lateral=1;sky=airborne}
+    else sky+=(airborne-sky)*(1-Math.exp(-8*clamp(dt,0,.1)))
     const down=clamp((-pitch-.28)/.54,0,1)
     const rise=clamp((pitch-.92)/.32,0,1)
     const tilt=down*down*(3-2*down)
@@ -108,7 +112,7 @@ export function followCamera(){
     if(!hip)return pose
     const tangent=Math.tan(fov*Math.PI/360)
     const span=Math.max(1.041,.819/Math.max(.385,aspect))
-    let rear=clamp(span/tangent,1.14,3.31)*(1-.065*a.crouch)
+    let rear=clamp(span/tangent,1.14,3.31)*(1-.065*a.crouch)+sky*clamp(1.235/tangent,1.1,2.06)
     const shoulder=clamp(.512*aspect,.491,.73)
     const pad=clamp(.065/(arena.scale||1)*Math.sqrt(1+tangent*tangent*(1+aspect*aspect))+.032,.174,.308)
     look(yaw,pitch,forward)
@@ -123,7 +127,7 @@ export function followCamera(){
       room=clearance(arena,a,eyePos,offset,pad,sample)
     }
     function probe(amount){
-      const x=(shoulder+.285*tilt)*amount,y=.058+.474*(1-amount)+.37*tilt
+      const x=(shoulder+.285*tilt+sky*.38)*amount,y=.058+.474*(1-amount)+.37*tilt+sky*.186
       seat(x,y)
       if(room*rear>.615&&range>1.15){
         const gap=.385*(range+room*rear)/Math.sqrt(range*range-.385**2)

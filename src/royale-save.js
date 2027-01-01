@@ -8,6 +8,8 @@ import {checkChoice,createGame,partySize} from './battle.js'
 import {getArena,radius} from './arena.js'
 import {gear,loadout,mains} from './ordnance.js'
 import {phases,refreshZone,royaleRules} from './royale.js'
+import {validDivinity} from './divinity.js'
+import {validDivineActor,validDivineEvent,restoreDivineActor} from './divinity-save.js'
 
 const {players,supplies,grace}=royaleRules
 const between=(lo,hi)=>n=>Number.isFinite(n)&&n>=lo&&n<=hi
@@ -42,7 +44,8 @@ event('loot',{hp:integer(0,36),shield:integer(0,30),ammo:integer(0,82)})
 event('fall storm',{amount:integer(1,100)})
 event('shot',{start:point,point,weapon,solid:bool,target:other})
 event('kill',{target:id,weapon,head:bool,streak:integer(1,players-1)})
-event('hit',{target:id,head:bool,amount:integer(1,145)})
+event('hit',{target:id,head:bool,amount:integer(1,198)})
+eventTypes.set('divine',e=>validDivineEvent(e,players,Number.MAX_SAFE_INTEGER/120))
 const bot=record({
   post:integer(0,254),focus:other,goal:integer(-1,100000),route:q=>Array.isArray(q)&&q.length<=256,
   active:between(-1,5),scan:unit,fireDelay:between(0,2),strafe:between(-1,2),side:integer(-1,1),
@@ -64,12 +67,13 @@ const buildingLoot=record({x:coordinate,y:coordinate,z:coordinate,drop:bool,plac
 const pinCheck=record({x:between(-128,128),z:between(-194,194)})
 const matchShape={
   waypoint:v=>v===null||pinCheck(v),
-  options:o=>plain(o)&&Object.keys(o).length===(Object.hasOwn(o,'players')?5:4)&&checkChoice(o)&&isRoyale(o.mode),
+  options:o=>plain(o)&&Object.keys(o).length===4+Number(Object.hasOwn(o,'players'))+Number(validDivinity(o.divinity))&&checkChoice(o)&&isRoyale(o.mode),
   mode:same('royale'),level:v=>typeof v==='string',phase:same('live'),
   seed:integer(0,4294967295),startingSeed:integer(1,4294967295),ticks:counter,time:timer,
   remaining:zero,auto:bool,round:same(1),score:empty,winner:idle,held:bool,attack:zero,watching:integer(0,3),
   roundLoss:empty,route:zero,linked:idle,linker:idle,reason:same(''),overtime:flag,
-  drop:v=>v===null||plain(v),teams:integer(2,players),alive:integer(2,players),placement:integer(0,players),actors:v=>Array.isArray(v)&&validPlayers(v.length)&&v.every(model),
+  drop:v=>v===null||plain(v),teams:integer(2,players),alive:integer(2,players),placement:integer(0,players),
+  actors:v=>Array.isArray(v)&&validPlayers(v.length)&&v.every((a,i)=>i===0&&plain(a)&&validDivinity(a.divinity)||model(a)),
   loot:v=>Array.isArray(v)&&v.length<=supplies+players&&v.every(q=>loot(q)||buildingLoot(q)),
   events:v=>Array.isArray(v)&&v.length<=150&&v.every(e=>plain(e)&&eventTypes.get(e.kind)?.(e))
 }
@@ -90,11 +94,13 @@ const validRoute=(b,map)=>{
   return true
 }
 function validActor(a,i,map,m){
+  if(a.divinity&&!validDivineActor(a,i,m,map,model))return false
   if(a.id!==i||a.team!==Math.floor(i/partySize(m.options.mode))||a.alive!==(a.hp>0)||a.deaths===Number(a.alive))return false
   if(a.weapon!=='pistol'&&a.weapon!==a.primary||a.heads>a.kills||a.kills!==a.best||a.best!==a.streak)return false
   if(a.hits>a.fired||a.grounded&&a.vy!==0||Math.max(a.fire,a.hit,a.death)>m.time+10.1)return false
   if(a.bot.focus>=m.actors.length||m.actors[a.bot.focus]?.team===a.team||!validRoute(a.bot,map)||a.grace>Math.max(0,grace+dropRules.duration-m.time)+1e-6)return false
   if(a.drop&&a.drop.stage!=='landed')return !a.place&&!a.inside&&a.alive&&a.grace===grace&&!a.kills&&!a.fired
+  if(a.divinity)return true
   if(Math.abs(a.moveX)>7.12||Math.abs(a.moveZ)>7.12)return false
   if(a.place)return validPlace(map,a)
   if(a.inside)return false
@@ -112,7 +118,8 @@ export function validRoyale(m){
   if(count!==(m.options.players??players))return false
   if(m.level!==m.options.level||m.time!==m.ticks/120)return false
   if(m.drop?!validDrop(m)||Math.abs(m.drop.time-m.time)>1e-6:m.actors.some(a=>a.drop))return false
-  if(m.events.some(e=>e.t>m.time+1e-8||e.id>=count||e.target>=count))return false
+  if(m.options.divinity!==m.actors[0].divinity||m.events.some(e=>e.t>m.time+1e-8||e.id>=count||e.target>=count||
+     e.kind==='divine'&&m.actors[e.id].divinity!==e.divinity||e.kind==='hit'&&e.amount>145&&!m.actors[e.target].divinity))return false
   const liveTeams=new Set(m.actors.filter(a=>a.alive).map(a=>a.team))
   if(liveTeams.size!==m.teams||m.actors[m.watching].team!==0||m.watching&&m.actors[0].alive)return false
   if(liveTeams.has(0)?m.placement!==0:!m.auto||m.placement<=m.teams||m.placement>Math.ceil(count/partySize(m.options.mode)))return false
@@ -156,8 +163,9 @@ export function restoreRoyale(snapshot){
     item.position=a.position.copy(item.position)
     if(!item.drop)delete item.drop
     Object.assign(a,item)
+    if(a.divinity)restoreDivineActor(a)
   }
-  for(const e of game.events)if(e.kind==='shot'){
+  for(const e of game.events)if(e.kind==='shot'||e.kind==='divine'){
     e.start=new Vector3().copy(e.start)
     e.point=new Vector3().copy(e.point)
   }

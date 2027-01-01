@@ -121,7 +121,7 @@ export class Podium{
     p.y=Math.max(this.elevation(p.x,p.z),upper*.01-height)
     return true
   }
-  wallDistance(p,dir,limit=138){
+  wallDistance(p,dir,limit=138,sky=false){
     const {x,y,z}=p,dx=dir.x,dy=dir.y,dz=dir.z
     let i=Math.floor(x*2),j=Math.floor(z*2)
     const sx=dx>0?1:-1,sz=dz>0?1:-1
@@ -134,6 +134,7 @@ export class Podium{
       const k=this.base+i+stride*j
       const floor=this.floor[k],end=Math.min(tx,tz,limit)
       let low=(floor||this.wall[k])*.01,high=floor&&this.ceiling[k]*.01
+      if(sky&&!floor)low=Math.max(low,(this.roof?.[k]||0)*.01)
       const startY=y+dy*t
       if(high&&startY>high+eps){
         const top=this.roof?.[k]

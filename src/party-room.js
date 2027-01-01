@@ -23,9 +23,15 @@ function action(id,key,run,cls='partyButton'){
   b.onclick=run
   return b
 }
-function portrait(look){
+function portrait(look,divinity){
   const frame=el('span','partyPortrait')
   frame.setAttribute('aria-hidden','true')
+  if(divinity){
+    frame.dataset.deity=divinity
+    frame.title=divinity
+    frame.append(el('i','celestialFace'))
+    return frame
+  }
   if(!look)return frame
   const img=el('i','tileArt thumbnail-face')
   portraitCell(img,look.face)
@@ -135,7 +141,7 @@ export function partyRoom(profile,{start,data,leave,back,changed,end,peerFactory
     }
     const name=textBox('partyName',nickname,16)
     name.oninput=()=>{nickname=name.value;clearError(name)}
-    const identity=block('partyIdentity',portrait(profile.locker.worn),field('partyName',name))
+    const identity=block('partyIdentity',portrait(profile.locker.worn,profile.options.divinity),field('partyName',name))
     form.append(tabs,identity)
     const input=textBox('partyCode',code,2048)
     if(host){
@@ -191,6 +197,7 @@ export function partyRoom(profile,{start,data,leave,back,changed,end,peerFactory
       if(!alias)return invalid(name,'invalidName')
       nickname=alias
       const player={name:nickname,look:profile.locker.worn}
+      if(profile.options.divinity)player.divinity=profile.options.divinity
       if(host)link.host(player,isRoyale(settings.mode)?{...settings,players:profile.options.players??200}:settings)
       else{
         const value=roomCode(input.value)
@@ -221,7 +228,7 @@ export function partyRoom(profile,{start,data,leave,back,changed,end,peerFactory
   function requestRow(request){
     const name=el('b','partyNick',request.name)
     name.title=request.name
-    const row=block('partyRequest',portrait(request.look),name)
+    const row=block('partyRequest',portrait(request.look,request.divinity),name)
     for(const key of ['reject','approve']){
       const label=key==='approve'?'partyApprove':'partyReject'
       const b=action('',label,()=>link[key](request.id))
@@ -234,7 +241,7 @@ export function partyRoom(profile,{start,data,leave,back,changed,end,peerFactory
   function seat(state,id){
     const p=state.members.find(m=>m.id===id)
     const self=state.self===id
-    const row=block('partySeat',el('span','partyNumber','0'+(id+1)),portrait(p?.look))
+    const row=block('partySeat',el('span','partyNumber','0'+(id+1)),portrait(p?.look,p?.divinity))
     row.dataset.seat=id
     row.setAttribute('aria-label',t('partySlot',id+1))
     const name=el('b','partyNick',p?p.name:t('partyBot'))
@@ -244,6 +251,7 @@ export function partyRoom(profile,{start,data,leave,back,changed,end,peerFactory
       return row
     }
     const info=[]
+    if(p.divinity)info.push(p.divinity)
     if(!id)info.push(t('partyHost'))
     if(self)info.push(t('partyMe'))
     if(!p.online)info.push(t('partyStatus_reconnecting'))

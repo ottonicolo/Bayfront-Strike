@@ -62,7 +62,7 @@ function install(t,fx=createSound()){
 
 test('Every cue has a bounded finite envelope with a silent release',t=>{
   const {ctx,fx}=install(t)
-  const effects=['shot','empty','reload','draw','hit','hurt','kill','step','jump','land','link','break','pulse','start','buy','win','lose','click']
+  const effects=['shot','empty','reload','draw','hit','hurt','kill','step','jump','land','link','break','pulse','start','buy','win','lose','click','prism','comet','starburst','solar']
   const profiles=new Set()
   for(const type of effects){
     const list=effects.indexOf(type)<4?['rifle','smg','marksman','pistol']:['rifle']

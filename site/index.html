@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://ottonicolo.github.io/PolyU-Battleground/cover.jpg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSIjMTAxYzI5Ii8+CjxwYXRoIGQ9Ik0xNiA3aDIybDcgNy01IDE2LTcgNkgyMmwtNCAxNkg4eiIgZmlsbD0iI2ZmNjk0MiIvPgo8cGF0aCBkPSJNMjUgMTZoOWwtMiAxMGgtOXoiIGZpbGw9IiMxMDFjMjkiLz4KPHBhdGggZD0iTTMwIDIxaDIxbDUgNS0yIDktNSA0IDMgNC0yIDktNiA1SDIyeiIgZmlsbD0iI2EwMjMzNyIgc3Ryb2tlPSIjZmZmOGVjIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8cGF0aCBkPSJNMzcgMjloOWwtMSA2aC05em0tMyAxM2g5bC0yIDdoLTl6IiBmaWxsPSIjZmY2OTQyIi8+Cjwvc3ZnPgo=">
-<script id="launch" defer src="lobby.js" fetchpriority="high" data-client="app.js" data-styles="cartography.css locker.css party.css"></script>
+<script id="launch" defer src="lobby.js" fetchpriority="high" data-client="app.js" data-styles="cartography.css locker.css party.css divine.css"></script>
 <link rel="preload" as="font" type="font/woff2" href="display.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="badge.woff2" crossorigin>
 <link rel="preload" as="image" href="wordmark.svg">
@@ -41,6 +41,7 @@
 <canvas id="world" tabindex="-1" aria-label="PolyU Battleground"></canvas>
 <main id="front">
 <div id="portraits" aria-hidden="true"><i></i><b></b></div>
+<div id="drift" aria-hidden="true" hidden></div>
 <header>
 <div class="badge solo"><img src="icon.svg" alt="" width="40" height="40"><i></i><span data-t="solo">Single player</span><span data-t="bots">vs bots</span></div>
 <nav>
@@ -64,7 +65,9 @@
 <button id="online" type="button" aria-haspopup="dialog" aria-controls="room" disabled><svg><use href="#person"/></svg><span data-t="online">Play online</span><svg><use href="#next"/></svg></button>
 <div class="characterChoices">
 <label class="choice" id="avatarChoice" hidden><strong id="avatarName" data-t="animal">Animal</strong><svg class="down"><use href="#next"/></svg>
-<game-choice id="avatar" data-label="avatar"><option value="animal" data-t="animal" selected>Animal</option><option value="male" data-t="male">Male</option><option value="female" data-t="female">Female</option></game-choice></label>
+<game-choice id="avatar" data-label="avatar"><option value="animal" data-t="animal" selected>Animal</option><option value="male" data-t="male">Male</option><option value="female" data-t="female">Female</option><option value="god" data-t="god">God</option></game-choice></label>
+<label class="choice" id="divineChoice" hidden><i class="celestialFace" aria-hidden="true"></i><strong id="divineName" lang="en">GPT</strong><svg class="down"><use href="#next"/></svg>
+<game-choice id="divinity" data-label="god"><option value="GPT">GPT</option><option value="Gemini">Gemini</option><option value="Claude">Claude</option></game-choice></label>
 <label class="choice" id="speciesChoice" hidden><i id="speciesArt" aria-hidden="true"></i><strong id="speciesName"></strong><svg class="down"><use href="#next"/></svg>
 <game-choice id="species" data-label="species">
 <option value="0" data-t="panda">Panda</option>
@@ -112,6 +115,7 @@
 <div id="progress" role="status"><span data-t="loading">Loading</span><i><b></b></i><span id="percent">0%</span></div>
 <p id="storageNote" hidden></p>
 </div>
+<button type="button" id="powerPeek" hidden aria-haspopup="dialog" aria-controls="sanctum"><i class="crest" aria-hidden="true"></i><span><b id="powerName" lang="en"></b><small id="powerTag"></small></span><svg><use href="#next"/></svg></button>
 </section>
 <footer>
 <div id="web">
@@ -119,7 +123,7 @@
 <span class="linkNote">Windows / macOS · <span data-t="saves">Local saves</span></span>
 </div>
 <div id="portable" hidden><svg><use href="#medal"/></svg><span data-t="saves"></span></div>
-<div id="build" class="badge"><span id="nosave" data-t="noSave">Web · No saves</span><i></i>V1.5.0</div>
+<div id="build" class="badge"><span id="nosave" data-t="noSave">Web · No saves</span><i></i>V1.6.0</div>
 </footer>
 </main>
 <div id="hud" hidden>
@@ -140,6 +144,7 @@
 <div class="hp"><i>+</i><b id="hp"></b><span id="bar"></span></div>
 <div class="armor"><svg><use href="#shield"/></svg><b id="armor"></b></div>
 </div>
+<div id="magic" hidden><div class="skillReadout"><span id="skillName"></span><strong id="skillState"></strong></div><div id="dial"><i class="crest"></i><b id="coolTime"></b></div><span id="altitude" hidden></span></div>
 <div class="rounds"><span id="gun"></span><b id="ammo"></b><small id="supply"></small></div>
 <div id="spectating" hidden></div>
 <div id="tips"></div>
@@ -164,7 +169,7 @@
 <div class="lessonTop"><span class="badge" data-t="guideTitle"></span><button id="introSkip" class="alt" data-t="skipIntro"></button></div>
 <div id="introAim"><i></i></div><canvas id="introMap" data-label="overview" hidden></canvas>
 <div class="instruction" aria-live="polite"><span id="introCount"></span><kbd id="introKey"></kbd><strong id="introText"></strong><button id="introDone" class="primary" data-t="introDone" hidden></button><i id="introProgress"></i></div>
-<span id="introAmmo"></span></section>
+<span id="introAmmo"></span><div id="introPower" hidden><i class="crest" aria-hidden="true"></i><span><b id="lessonPower"></b><span id="lessonState"></span></span><i id="lessonCharge"></i></div></section>
 <section id="board" hidden></section>
 <section id="overlay" hidden>
 <section id="welcome" class="panel compact" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" hidden>
@@ -175,6 +180,25 @@
 </section>
 <section id="room" role="dialog" aria-modal="true" aria-labelledby="partyTitle" hidden></section>
 <div id="tactical" role="dialog" aria-modal="true" data-label="overview" hidden></div>
+<section id="sanctum" role="dialog" aria-modal="true" aria-labelledby="divineTitle" hidden>
+<button id="divineBack" class="tool" data-label="back"><svg><use href="#prev"/></svg><span data-t="back"></span></button>
+<div id="figure">
+<canvas id="divineView" data-label="rotate" tabindex="0"></canvas>
+<div id="figureWait" class="badge" data-t="loading"></div>
+<div id="viewTools"><button id="divineSpin" class="tool" data-label="spin" aria-pressed="false"><svg><use href="#turn"/></svg></button><span data-t="rotate"></span><button id="divineZoom" class="tool" data-label="closeUp" aria-pressed="false"><svg><use href="#frame"/></svg></button></div>
+</div>
+<div id="powerDetails">
+<div id="divineRoster" role="group" data-label="god">
+<button data-deity="GPT"><i class="celestialFace"></i><span>GPT</span></button>
+<button data-deity="Gemini"><i class="celestialFace"></i><span>Gemini</span></button>
+<button data-deity="Claude"><i class="celestialFace"></i><span>Claude</span></button>
+</div>
+<div class="divineIdentity"><i class="crest" aria-hidden="true"></i><div><h2 lang="en" id="divineTitle"></h2><div id="powerVitals"></div></div></div>
+<div class="powerSummary"><h3 id="powerTitle"></h3><p id="powerDesc"></p></div>
+<div class="powerFlight"><span id="flyKeys"></span><span id="flyMode"></span></div>
+<div class="foot"><button class="primary" id="divineEquip" data-t="pickHero"></button><button class="alt" id="divineLearn" data-t="guideTitle"></button></div>
+</div>
+</section>
 <div id="outfitter" role="dialog" aria-modal="true" data-label="store" hidden>
 <div class="closetHeader">
 <button id="exitStore" class="tool" data-label="back"><svg><use href="#prev"/></svg><span data-t="back"></span></button>
@@ -223,7 +247,14 @@
 <div class="panelhead"><h3 data-t="controls"></h3><button id="reset" class="small" data-t="reset"></button></div>
 <div id="keys"></div>
 <div id="keyStatus" role="status"></div>
-<button class="alt" id="replayIntro" data-t="replayIntro"></button>
+<section id="training" aria-labelledby="trainingTitle">
+<div class="panelhead"><h3 id="trainingTitle" data-t="replayIntro"></h3><span id="trainingHint" hidden data-t="onNext"></span></div>
+<div id="lessons">
+<button class="alt" id="replayIntro" data-t="basicLesson"></button>
+<button class="alt" id="replayGPT" data-deity="GPT"><i class="celestialFace"></i>GPT</button>
+<button class="alt" id="replayGemini" data-deity="Gemini"><i class="celestialFace"></i>Gemini</button>
+<button class="alt" id="replayClaude" data-deity="Claude"><i class="celestialFace"></i>Claude</button>
+</div></section>
 </div>
 <div id="shop" class="panel" hidden>
 <div class="panelhead"><h2 data-t="armory"></h2><button class="close" data-label="close"><svg><use href="#closeX"/></svg></button></div>

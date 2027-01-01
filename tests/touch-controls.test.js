@@ -385,3 +385,34 @@ test('A touch long press followed by cancellation keeps the marker, while a mous
   assert.ok(canvas.emit('contextmenu',{pointerType:'mouse',button:2}).prevented)
   assert.equal(pin,null)
 })
+
+test('Two flight taps in one frame survive sampling, bindings, focus loss and key repeats',context=>{
+  const {hero,key,up,input,freeze,resume}=instrument(context,false,{Space:'KeyJ'})
+  hero.divinity='Gemini'
+  function tap(){
+    key('KeyJ')
+    up('KeyJ')
+  }
+  tap();tap()
+  assert.equal(input.read().jump,true)
+  assert.equal(input.read().jump,true)
+  assert.equal(input.read().jump,false)
+  key('KeyJ')
+  key('KeyJ',true)
+  assert.equal(input.read().jump,true)
+  assert.equal(input.read().jump,false)
+  assert.equal(input.read().ascend,true)
+  up('KeyJ')
+  assert.equal(input.read().ascend,false)
+  tap();tap();freeze('paused');resume()
+  assert.equal(input.read().jump,false)
+  hero.drop={stage:'plane'}
+  tap();tap()
+  assert.equal(input.read().jump,true)
+  assert.equal(input.read().jump,false)
+  delete hero.divinity
+  delete hero.drop
+  tap();tap()
+  assert.equal(input.read().jump,true)
+  assert.equal(input.read().jump,false)
+})
