@@ -625,8 +625,10 @@ async function load(){
   initializing=true
   try{
     audio.prepare()
+    const firstMap=display.prime?.(profile.options)
+    if(profile.offline)await firstMap
     const [,ready]=await Promise.all([
-      display.prime?.(profile.options),
+      firstMap,
       Promise.resolve().then(()=>initStage($('world'),profile.options,progress,profile.locker))
     ])
     stage=ready

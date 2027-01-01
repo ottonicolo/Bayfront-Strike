@@ -1,4 +1,4 @@
-# Release checks for 1.5.0
+# Release checks for 1.5.1
 
 [Play](https://ottonicolo.github.io/PolyU-Battleground/) · [Build](development.md) · [Compatibility workflow](https://github.com/ottonicolo/PolyU-Battleground/actions/workflows/compatibility.yml)
 
@@ -15,7 +15,11 @@
 
 Run `npm test`, `npm run verify`, `python3 tools/audit.py` and `python3 tools/qa.py --pack-only` from the checkout. The last command compares both editions and checks two independent builds of the archive. Run the compatibility workflow for desktop browser coverage.
 
-The 1.5.0 build passed 554 Node tests. The web and portable packages have 92 corresponding runtime files. The ZIP contains 68 embedded resources. For a downloaded copy, run `shasum -a 256 -c SHA256SUMS` in the directory containing both files.
+The 1.5.1 build passed 557 Node tests. The web and portable packages have 92 corresponding runtime files. The ZIP contains 68 embedded resources. For a downloaded copy, run `shasum -a 256 -c SHA256SUMS` in the directory containing both files.
+
+## Map loading
+
+The offline edition prepares the first map before the 3D renderer starts. One worker serves the page across arena changes. A queued map can be superseded, and the renderer closes stale bitmaps. Running `node --test tests/map-cache.test.js` covers these cases and recovery after a worker error. The Windows and macOS tests log local script and image requests and fail on any request error.
 
 ## Frame pacing
 

@@ -402,7 +402,20 @@ def offline_session(playwright, args, profile):
         })()""")
         page.on('request', lambda r: failures.append('Unexpected request ' + urlsplit(r.url).scheme)
                 if not r.url.startswith(('file:', 'blob:', 'data:')) else None)
-        page.on('requestfailed', lambda r: failures.append('Failed request ' + r.url.split('/')[-1][:60]))
+        started = time.monotonic()
+        local_requests = {}
+        def resource(request, event):
+            parsed = urlsplit(request.url)
+            if parsed.scheme == 'blob':
+                index = local_requests.setdefault(request.url, len(local_requests) + 1)
+                print('Local resource', index, request.resource_type, event, round(time.monotonic()-started, 2), flush=True)
+            if event == 'failed':
+                name = 'blob' if parsed.scheme == 'blob' else parsed.path.split('/')[-1][:60]
+                failures.append(f'Failed request {request.resource_type} {name} {request.failure}')
+        page.on('request', lambda r: resource(r, 'start'))
+        page.on('requestfinished', lambda r: resource(r, 'finished'))
+        page.on('requestfailed', lambda r: resource(r, 'failed'))
+        page.on('worker', lambda w: print('Worker started', round(time.monotonic()-started, 2), flush=True))
         page.on('dialog', lambda d: (failures.append('Unexpected dialog ' + d.type), d.dismiss()))
         page.on('pageerror', lambda e: failures.append(str(e)[:280]))
         page.on('console', lambda m: failures.append(m.text[:280]) if m.type == 'error' else None)

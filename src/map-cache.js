@@ -2,35 +2,63 @@ import {getArena} from './arena.js'
 import {isRoyale} from './lobby-menu.js'
 import {walkways,levelEdges,paintAtlas} from './map-art.js'
 
-async function workerImage(arena,paper,signal){
-  const local=location.protocol==='file:'
-  const url=local?URL.createObjectURL(await (await fetch('map-worker.js')).blob()):'map-worker.js'
-  let worker,texture,timer,closed=false
-  try{
-    if(signal.aborted)return
-    worker=new Worker(url)
-    const {id,width,depth,campusCenter}=arena
-    return await new Promise((resolve,reject)=>{
-      signal.addEventListener('abort',reject,{once:true})
-      worker.onmessage=e=>resolve(e.data)
-      worker.onerror=e=>{e.preventDefault();reject()}
-      worker.onmessageerror=reject
-      async function send(){
-        const image=await paper
-        if(closed)return
-        texture=image?await createImageBitmap(image):null
-        if(closed){texture?.close();return}
-        timer=setTimeout(reject,4000)
-        worker.postMessage({arena:{id,width,depth,campusCenter},texture,paths:walkways(arena),edges:levelEdges(arena)},texture?[texture]:[])
-      }
-      send().catch(reject)
-    })
-  }finally{
-    closed=true
-    clearTimeout(timer)
+function mapPainter(paper){
+  let worker,address,tail
+  function stop(){
     worker?.terminate()
-    texture?.close()
-    if(local)URL.revokeObjectURL(url)
+    worker=null
+    if(address)URL.revokeObjectURL(address)
+    address=null
+  }
+  async function draw(arena,signal){
+    if(signal.aborted)return
+    let texture,timer,closed=false,cancel
+    try{
+      if(!worker){
+        if(location.protocol==='file:'){
+          const script=await (await fetch('map-worker.js')).blob()
+          if(signal.aborted)return
+          address=URL.createObjectURL(script)
+        }
+        worker=new Worker(address||'map-worker.js')
+      }
+      const {id,width,depth,campusCenter}=arena
+      return await new Promise((resolve,reject)=>{
+        cancel=()=>{if(timer===undefined)resolve()}
+        signal.addEventListener('abort',cancel,{once:true})
+        worker.onmessage=e=>resolve(e.data)
+        worker.onerror=e=>{e.preventDefault();reject()}
+        worker.onmessageerror=reject
+        async function send(){
+          const image=await paper
+          if(closed||signal.aborted)return
+          texture=image?await createImageBitmap(image):null
+          if(closed||signal.aborted){texture?.close();return}
+          timer=setTimeout(reject,4000)
+          worker.postMessage({arena:{id,width,depth,campusCenter},texture,paths:walkways(arena),edges:levelEdges(arena)},texture?[texture]:[])
+        }
+        send().catch(reject)
+      })
+    }catch{
+      stop()
+    }finally{
+      closed=true
+      clearTimeout(timer)
+      if(cancel)signal.removeEventListener('abort',cancel)
+      texture?.close()
+      if(worker){
+        worker.onmessage=worker.onmessageerror=null
+        worker.onerror=e=>{e.preventDefault();stop()}
+      }
+    }
+  }
+  return (arena,signal)=>{
+    const run=()=>draw(arena,signal)
+    const task=tail?tail.then(run,run):run()
+    tail=task
+    const done=()=>{if(tail===task)tail=null}
+    task.then(done,done)
+    return task
   }
 }
 
@@ -51,6 +79,7 @@ export function mapCache(){
     image.onerror=()=>resolve()
     image.src='atlas.webp'
   })
+  const draw=mapPainter(paper)
   function paint(arena){
     return paintAtlas(document.createElement('canvas'),arena,detail.texture)
   }
@@ -69,7 +98,7 @@ export function mapCache(){
       const arena=getArena(id)
       let image
       if(globalThis.OffscreenCanvas&&globalThis.Worker&&globalThis.createImageBitmap){
-        try{image=await workerImage(arena,paper,ticket.stop.signal)}catch{}
+        image=await draw(arena,ticket.stop.signal)
       }
       if(ticket!==pending){release(image);return}
       if(!image){
