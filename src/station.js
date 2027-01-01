@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {environment} from './maps.js'
+import {coachHardware} from './transit-finish.js'
 
 const angle=Math.PI*.03
 const point=(x,y,z)=>new T.Vector3(x,y,z)
@@ -398,6 +399,7 @@ function stops(campus,scene,cluster){
   trim.mount(scene,'Hung Hom / stop details')
 }
 
+
 function coachFinish(material,maps){
   material.customProgramCacheKey=()=> 'vehicle-finish'
   material.onBeforeCompile=shader=>{
@@ -407,6 +409,7 @@ function coachFinish(material,maps){
       vec3 V=normalize(vViewPosition);
       vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix);
       vec3 q=carriage;
+      ${coachHardware}
       float fresnel=pow(1.-clamp(dot(normal,V),0.,1.),3.);
       float fall=smoothstep(-.41,.29,R.y);
       vec3 gleam=mix(vec3(.034,.043,.042),cloudLight(R),fall);
@@ -474,6 +477,8 @@ function vehicle(cluster,color){
         box(x,.506,s*z,r,r,1,tint,circle)
     }
     trim(-4.01,1.086,2.94,.09,.016,plain)
+    trim(-.42,2.256,10.6,.028,.015,plain)
+    for(let j=0;j<6;j++)trim(-5.36,.559+j*.089,.756,.039,.017,charcoal)
     if(s===-1)for(const x of [.98,4.97]){
       trim(x,.343,1.409,1.911,.038,dark)
       for(const d of [-1,1]){

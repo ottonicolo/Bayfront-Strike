@@ -58,7 +58,8 @@ export function newCast(){
     const model=byId.get(id)
     return model&&model.group.visible?model.mount(hand,out):false
   }
-  return {group,mount,assign,pose,show,hide,equip}
+  const castingHand=id=>byId.get(id)?.castingHand
+  return {group,mount,assign,pose,show,hide,equip,castingHand}
 }
 
 function prepareCharacter(id){

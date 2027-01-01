@@ -21,7 +21,7 @@ function materialSet(keys){
   return ()=>task??=Promise.all(keys.map(async key=>{
     const image=await decodedImage('materials/'+key+'.webp')
     image.name=key
-    image.colorSpace=key==='fur'?T.NoColorSpace:T.SRGBColorSpace
+    image.colorSpace=(key==='fur'||key==='couture-weave')?T.NoColorSpace:T.SRGBColorSpace
     image.anisotropy=key==='fur'||key==='ridge'?4:8
     if(key==='fabric'||key==='fur')image.wrapS=image.wrapT=T.RepeatWrapping
     if(key==='acoustic'||key==='textiles'||key==='rainbeads')image.wrapS=image.wrapT=T.MirroredRepeatWrapping
@@ -31,9 +31,9 @@ function materialSet(keys){
 }
 export const outfitMaps=materialSet(['faces','fabric','muzzles','manes','eyelids','fur'])
 const divineBodies=new Map()
-const divineFx=materialSet(['celestial-fx-relay','celestial-fx-folio','celestial-fx-atelier'])
+const divineFx=materialSet(['couture-weave','celestial-fx-relay','celestial-fx-folio','celestial-fx-atelier'])
 export function celestialMaps(id){
-  if(!divineBodies.has(id))divineBodies.set(id,materialSet(['celestial-body-'+id.toLowerCase()]))
+  if(!divineBodies.has(id))divineBodies.set(id,materialSet(['couture-'+id.toLowerCase(),'celestial-body-'+id.toLowerCase()]))
   return Promise.all([divineBodies.get(id)(),divineFx()])
 }
 export const hallMaps=materialSet(['exhibits','acoustic','spines','studies','ridge','textiles','rainbeads','courttree','folio','panels','reliefs'])

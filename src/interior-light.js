@@ -1,6 +1,18 @@
 import * as T from 'three'
 import {maps} from './maps.js'
 
+const joinery=`
+  varying vec4 cutEdge;
+  vec2 edgePolish(vec4 corners){
+    vec2 gap=min(corners.xy,corners.zw);
+    float dist=min(gap.x,gap.y);
+    float px=max(.00011,fwidth(dist));
+    float resolved=1.-smoothstep(.003,.024,px);
+    float trim=(1.-smoothstep(.0018,.0038+px,dist))*resolved;
+    float recess=(1.-smoothstep(.002,.014+px,dist))*resolved;
+    return vec2(trim,recess);
+  }
+`
 const surfaceDetail=`
   #ifdef USE_MAP
     vec2 sheetUv=vMapUv*weave.x;
@@ -26,20 +38,61 @@ const surfaceDetail=`
       float shift=fract(52.982*fract(dot(tile,vec2(.06711,.005838))));
       tone*=(1.-.336*max(seam.x,seam.y))*(1.+(shift-.5)*(weave.z==1.?.181:.054));
     }
-    diffuseColor.rgb*=clamp(tone,.41,1.52);
+    vec2 detail=edgePolish(cutEdge);
+    if(weave.z==3.){
+      float endGrain=.5+.5*cos(sheetUv.y*108.+.5*tone);
+      float visible=1.-smoothstep(.003,.024,length(fwidth(sheetUv)));
+      tone*=1.+visible*(.031*endGrain-.019);
+      float side=1.-abs(hallNormal.y);
+      float chamfer=min(cutEdge.y,cutEdge.w);
+      float returnLip=1.-smoothstep(.0015,.003+fwidth(chamfer),abs(chamfer-.008));
+      tone*=1.+side*visible*(-.146*returnLip);
+    }
+    if(weave.z==4.){
+      vec2 texel=sheetUv*57.;
+      float aperture=1.-smoothstep(.113,.188+length(fwidth(texel))*.42,length(fract(texel)-.5));
+      float strength=1.-smoothstep(.16,.83,length(fwidth(texel)));
+      tone*=1.-aperture*.457*strength;
+    }
+    diffuseColor.rgb*=clamp(tone,.36,1.62)*(1.-.091*detail.y);
+    diffuseColor.rgb+=vec3(.09,.082,.069)*detail.x;
   #endif`
+
+export function lacquer(){
+  const mat=new T.MeshLambertMaterial()
+  mat.customProgramCacheKey=()=>'Enamel and upholstery'
+  mat.onBeforeCompile=s=>{
+    s.vertexShader='varying vec4 cutEdge; varying vec3 fibreCoord;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+      vec3 dim=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+      vec2 measure=vec2(abs(normal.x)>.5?dim.z:dim.x,abs(normal.y)>.5?dim.z:dim.y);
+      cutEdge=vec4(uv,1.-uv)*measure.xyxy;
+      fibreCoord=dim*position;
+    `)
+    s.fragmentShader=joinery+'varying vec3 fibreCoord;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 edgeTrim=edgePolish(cutEdge);
+      float closeUp=1.-smoothstep(.001,.007,length(fwidth(fibreCoord)));
+      vec2 mm=fibreCoord.xy+vec2(.76,-.49)*fibreCoord.z;
+      float yarn=cos(dot(mm,vec2(764.,421.)))*sin(dot(mm,vec2(-543.,820.)));
+      diffuseColor.rgb*=1.+yarn*closeUp*.054-.133*edgeTrim.y;
+      diffuseColor.rgb+=vec3(.048,.057,.062)*edgeTrim.x;
+    `)
+  }
+  return mat
+}
 
 export function grained(name,scale,grid=0,mode=0,relief=1){
   const material=new T.MeshLambertMaterial({map:maps[name]??null})
   material.customProgramCacheKey=()=>'Hall finish'
   material.onBeforeCompile=shader=>{
     shader.uniforms.weave={value:new T.Vector4(scale,grid,mode,relief)}
-    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+    shader.vertexShader='varying vec4 cutEdge;\n'+shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
       #if defined(USE_MAP) && defined(USE_INSTANCING)
         vec3 dim=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-        vMapUv*=vec2(abs(normal.x)>.5?dim.z:dim.x,abs(normal.y)>.5?dim.z:dim.y);
+        vec2 measure=vec2(abs(normal.x)>.5?dim.z:dim.x,abs(normal.y)>.5?dim.z:dim.y);
+        vMapUv*=measure;
+        cutEdge=vec4(uv,1.-uv)*measure.xyxy;
       #endif`)
-    shader.fragmentShader='uniform vec4 weave;\n'+shader.fragmentShader.replace('#include <map_fragment>',surfaceDetail)
+    shader.fragmentShader=joinery+'uniform vec4 weave;\n'+shader.fragmentShader.replace('#include <map_fragment>',surfaceDetail)
   }
   return material
 }
@@ -79,7 +132,9 @@ const shading=`
   float daylight=smoothstep(.2,8.68,hp.z)*behind;
   float bounceLight=.58+.42*hn.z;
   float gloss=1.-clamp(dot(viewDir,hn),0.,1.);
-  float underside=mix(1.,.785,max(-hn.y,0.));
+  float underside=mix(1.,.707,max(-hn.y,0.));
+  float occludedFoot=1.-smoothstep(.0,.146,hp.y);
+  shade*=1.-.29*occludedFoot*(1.-max(0.,hn.y));
   float sunny=(1.-.854*skyTone.x)*(1.-skyTone.w);
   float clear=(1.-skyTone.x)*(1.-skyTone.w);
   vec3 hue=mix(vec3(1.034,1.,.962),vec3(.938,1.04,1.158),daylight*sunny);

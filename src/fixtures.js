@@ -38,7 +38,22 @@ function parts(){
   function flush(parent,solid){
     for(const [key,gs] of Object.entries(bins)){
       const m=new T.MeshStandardMaterial({vertexColors:true,roughness:key==='timber'?.68:.46,metalness:key==='timber'?0:.29})
-      if(key==='timber'){m.map=maps.wood;m.bumpMap=maps.wood;m.bumpScale=.003}
+      if(key==='timber'){
+        m.map=maps.wood;m.bumpMap=maps.wood;m.bumpScale=.003
+        m.customProgramCacheKey=()=> 'Pavilion slats'
+        m.onBeforeCompile=s=>{
+          s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+            #include <map_fragment>
+            float visibleGrain=1.-smoothstep(.002,.023,length(fwidth(vMapUv)));
+            float ray=texture2D(map,vMapUv*vec2(2.83,7.06)).g;
+            float fibre=clamp((ray-.24)*.89,-.207,.326);
+            diffuseColor.rgb*=1.+visibleGrain*fibre;
+          `).replace('#include <roughnessmap_fragment>',`
+            #include <roughnessmap_fragment>
+            roughnessFactor-=visibleGrain*(.102+.32*fibre);
+          `)
+        }
+      }
       m.name=key==='timber'?'Slatted hardwood':key==='clock'?'Painted steel':'Stainless steel'
       const mesh=new T.Mesh(mergeGeometries(gs),m)
       mesh.receiveShadow=mesh.castShadow=true

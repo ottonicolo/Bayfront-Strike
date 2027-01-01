@@ -1,4 +1,4 @@
-import {Vector3,CatmullRomCurve3,Uint8BufferAttribute} from 'three'
+import {Vector3,CatmullRomCurve3} from 'three'
 import {SuitPart,tau,tone,hair,carbon,rubber,nickel} from './suit-geometry.js'
 
 const satin=tone(0xf4f0ff,8,.022,.43)
@@ -16,6 +16,15 @@ function capRing(q,first,count,reverse=false){
   for(let j=1;j<count-1;j++)q.ids.push(first,first+j+Number(reverse),first+j+Number(!reverse))
 }
 
+function comb(q){
+  const g=q.finish()
+  for(const [begin,sides,axis] of q.fibreAxes||[]){
+    const ink=axis.toArray().map(c=>Math.round(128+c*122))
+    for(let j=0;j<sides;j++)g.attributes.margins.setXYZW(begin+j,...ink,255)
+  }
+  return g
+}
+
 function lock(q,path,facing=front,depth=.64,color=satin,twists=0){
   const curve=new CatmullRomCurve3(path.map(([x,y,z])=>new Vector3(x,y,z)))
   const n=path.length-1,rows=q.high?Math.max(n*2+2,Math.abs(twists)*4):q.far?Math.max(3,n-2):n
@@ -27,6 +36,10 @@ function lock(q,path,facing=front,depth=.64,color=satin,twists=0){
     return a*b<=0?0:2*a*b/(a+b)
   })
   const radial=new Vector3(...facing),across=new Vector3()
+  const accent=q.high&&path.at(-1)[3]<4&&path[0][1]>12&&(path[0][2]<-27||path[0][2]>125||color===ridge)
+  const fibres=[]
+  const seed=.48*path[0][0]+.71*path[0][1]
+  const offset=Math.cos(seed)>0?1:-1
   const origin=new Vector3(),axis=new Vector3()
   for(let i=0;i<=rows;i++){
     const u=i/rows,k=Math.min(n-1,Math.floor(u*n)),w=u*n-k
@@ -38,6 +51,14 @@ function lock(q,path,facing=front,depth=.64,color=satin,twists=0){
     if(radial.lengthSq()<1e-5)radial.crossVectors(axis,Math.abs(axis.y)<.8?new Vector3(0,1,0):new Vector3(1,0,0))
     radial.normalize()
     across.crossVectors(radial,axis)
+    if(accent&&i%2===0){
+      const azimuth=offset*(.54+.61*u+.19*Math.cos(seed+4*u))+.36*u
+      const wing=Math.sin(u*Math.PI),tip=u**5
+      const radius=width*(.83+.13*u)+3.2*wing+4.5*tip
+      const point=origin.clone().addScaledVector(radial,radius*Math.cos(azimuth)*depth+1.4)
+        .addScaledVector(across,radius*Math.sin(azimuth)).addScaledVector(axis,tip*(6+4*Math.sin(seed)))
+      fibres.push([...point.toArray(),.31+(1-u)*.77+1.94*wing])
+    }
     const pts=[]
     for(let j=0;j<sides;j++){
       const a=tau*j/sides,b=a+.45*u-.14
@@ -52,6 +73,10 @@ function lock(q,path,facing=front,depth=.64,color=satin,twists=0){
     }
     const begin=q.p.length/3
     q.grid(color,pts,1,i>0)
+    if(q.high){
+      q.fibreAxes??=[]
+      q.fibreAxes.push([begin,sides,axis.clone()])
+    }
     for(let j=0;j<sides;j++){
       const offset=4*(begin+j),a=tau*j/sides
       q.tex[offset]=Math.cos(a)
@@ -60,6 +85,7 @@ function lock(q,path,facing=front,depth=.64,color=satin,twists=0){
     }
     if(!i||i===rows)capRing(q,begin,sides,i===rows)
   }
+  if(accent)q.pipe(color===ridge?satin:ridge,fibres,2,4)
 }
 
 export function scalp(q){
@@ -174,6 +200,11 @@ function swept(q){
       }
     }
   }
+  if(q.high){
+    lock(q,[[-90,113,-42,2],[-84,145,-46,4],[-64,164,-50,4],[-45,175,-54,2],[-17,178,-66,.38]],front,.7,ridge)
+    lock(q,[[55,84,-103,6],[87,77,-108,5],[113,49,-99,3.4],[117,29,-93,1.5],[112,14,-88,.35]],front,.86)
+    lock(q,[[16,91,-106,4],[32,71,-112,4.2],[36,56,-110,2.5],[32,44,-104,.52]],front,.65)
+  }
   visor(q)
 }
 
@@ -214,7 +245,7 @@ export function makeBun(){
     lock(q,[[s*66,-12,50,14],[s*65,-37,79,20],[s*41,-43,112,23],[s*17,-17,128,21],[s*8,22,126,14],[3,48,111,.7]],front,.55)
     lock(q,[[s*19,-23,93,18],[s*34,-48,107,16],[s*58,-56,101,9],[s*76,-69,86,.55]],front,.65,ridge)
   }
-  return q.finish()
+  return comb(q)
 }
 
 function gathered(q){
@@ -237,6 +268,10 @@ function gathered(q){
         lock(q,[[s*64,102,-67,6],[s*85,94,-61,8],[s*109,81,-44,8],[s*123,80,-25,.45]],front,.74)
       }
     }
+  }
+  if(q.high){
+    lock(q,[[79,70,-66,5],[77,49,-70,3.5],[72,24,-69,2.4],[72,-2,-64,1.7],[80,-19,-53,.54]],front,.72,ridge)
+    lock(q,[[-16,85,-99,4],[-40,114,-103,5],[-76,110,-85,4],[-99,92,-71,2],[-107,71,-64,.42]],front,.76,ridge)
   }
   ponytail(q)
   if(q.detail)headset(q)
@@ -403,8 +438,5 @@ export function makeHaircut(quality,style=0){
   else if(style===7)bob(q)
   else if(style&1)gathered(q)
   else swept(q)
-  const g=q.finish()
-  g.setAttribute('travel',new Uint8BufferAttribute(g.attributes.travel.array,3))
-  if(!q.rectangles.length)g.setAttribute('margins',new Uint8BufferAttribute(g.attributes.margins.array,4))
-  return g
+  return comb(q)
 }

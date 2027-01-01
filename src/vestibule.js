@@ -67,6 +67,11 @@ export function vestibule(arena,h,rails,trim,panes,lit){
     trim.label(x,base-.015,-.059,width-.01,.014,silver,false)
     for(const y of [.803,1.402])rails.box(pull,y,-.076,.034,.037,.093,0x919795)
     trim.box(pull,1.103,-.13,.031,.754,.03,chrome)
+    for(const y of [.803,1.402]){
+      trim.label(pull,y,-.047,.067,.083,black,false)
+      trim.label(pull,y,-.051,.049,.066,silver,false)
+    }
+    trim.label(pull,1.098,-.147,.012,.454,lining,false)
     const u=sign*(radius-.056),run=depth+rake*(u-offset)
     rails.box(u,2.456,run*.5-front,.085,.097,run,frame)
     if(indoor&&(h.code!=='W'||sign<0)){
@@ -93,6 +98,9 @@ export function vestibule(arena,h,rails,trim,panes,lit){
   }
   if(open)for(let i=1;i<5;i++)trim.box(offset,2.486,-front*(.113+i*.068),span-.17,.048,.026,frame)
   rails.box(0,2.298,jambDepth*.5,2.542,.394,jambDepth,frame)
+  trim.box(0,2.464,-.027,.32,.084,.072,black)
+  trim.label(0,2.458,-.065,.244,.035,frame,false)
+  lit.label(.101,2.458,-.068,.018,.009,0x8ffdda,false)
   trim.box(0,-.125,-.14,2.207,.293,.3,0x555f62)
   rails.label(0,.023,-.153,2.18,.178,silver)
   for(let i=0;i<3;i++)trim.label(0,.025,-.1-i*.052,2.17,.019,black)

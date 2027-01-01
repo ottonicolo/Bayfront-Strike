@@ -48,8 +48,8 @@ vec3 granite(vec2 p,bool red){
   float stain=valueNoise(p*.31);
   vec3 col=(red?vec3(.74,.33,.245):vec3(.84,.88,.91))*rock;
   col*=.68+dust*.48+.19*stain;
-  float course=.5*rim-gap*.92;
-  col*=1.+var*(red?.4:.154)+rim*amount+layer*.36;
+  float course=.84*rim-gap*.92;
+  col*=1.+var*(red?.4:.191)+rim*amount+layer*.41;
   patinaDepth=amount*(.00266*course+.00048*layer+.0003*rock.g);
   patinaGloss=.756-.08*var-layer*.267+.123*gap;
   return mix(col,vec3(.085,.078,.064),gap*.84);
@@ -60,6 +60,8 @@ vec3 plaza(vec2 p,float y) {
     vec2 w=max(fwidth(xy)*.64,vec2(.0001));
     float seam=edgeWeight(xy,vec2(.007,.0035),w);
     float amount=1.-smoothstep(.05,.39,max(w.x,w.y));
+    vec2 toe=joint(xy,vec2(.014,.007),w)-joint(xy,vec2(.007,.0035),w);
+    float roll=dot(toe*sign(fract(xy)-.5),vec2(.12,.2))*amount;
     float l=hash2(floor(xy));
     vec2 tri=fract(xy);
     float cut=mod(floor(xy.x)+floor(xy.y),2.)<1.?tri.x:1.-tri.x;
@@ -70,9 +72,9 @@ vec3 plaza(vec2 p,float y) {
     }
     vec3 finish=texture2D(quartz,p*1.6).rgb;
     float grain=texture2D(chips,p*4.11).g-.23;
-    patinaDepth=amount*(.00071*grain+.00037*finish.g-.00265*seam);
+    patinaDepth=amount*(.00084*grain+.00038*finish.g-.00318*seam+.00152*roll);
     patinaGloss=.714-.09*l+.177*seam-.283*grain;
-    return finish*vec3(.98,1.0,1.035)*(.862+l*.149+grain*.39)*(1.-seam*.71)*stone;
+    return finish*vec3(.98,1.0,1.035)*(.83+l*.182+grain*.43+roll)*(1.-seam*.71)*stone;
   }
   vec2 q=p;
   bool diagonal=(p.x< -42.&&p.x> -85.&&p.y>119.&&p.y<163.)||
@@ -93,12 +95,17 @@ vec3 plaza(vec2 p,float y) {
 vec3 road(vec2 p,vec3 base,float d){
   float asphalt=texture2D(blacktop,p*1.43).g;
   float variation=texture2D(cement,p*.22).g;
+  float aggregateFade=1.-smoothstep(.004,.049,length(fwidth(p)));
   vec3 tarmac=vec3(.93,.95,.99)*(.029+asphalt*.72+variation*.094);
   float greenery=surfacePoint.x>61.&&surfacePoint.x<181.?0.:.48*smoothstep(.013,.09,min(base.g-base.r*1.04,base.g-base.b*1.15));
   float paint=.38*smoothstep(.21,.62,min(base.r,base.g));
   vec3 grass=texture2D(turf,p*.78).rgb*(.73+valueNoise(p*.54)*.3);
+  float grit=texture2D(chips,p*6.04).r-.267;
+  tarmac*=1.+aggregateFade*.49*grit;
   vec3 stone=mix(tarmac,granite(p,false),.69*paint);
   stone=mix(stone,grass,greenery);
+  patinaDepth=mix(aggregateFade*(.00152*asphalt+.00063*grit),patinaDepth,.69*paint);
+  patinaGloss=.865-aggregateFade*.173*asphalt;
   return stone;
 }
 vec3 ceramic(vec2 v,bool core){
@@ -120,13 +127,19 @@ vec3 ceiling(vec2 p){
 }
 vec3 roof(vec2 p,vec3 base,float d){
   vec2 tile=p/1.2;
-  float seam=edgeWeight(tile,vec2(.004),max(fwidth(tile),vec2(.0001)));
+  vec2 footprint=max(fwidth(tile),vec2(.0001));
+  float seam=edgeWeight(tile,vec2(.004),footprint);
+  float closeCut=1.-smoothstep(.009,.054,max(footprint.x,footprint.y));
+  vec2 margins=.5-abs(fract(tile)-.5);
+  vec2 cladding=abs(fract(tile/vec2(4.,3.)+.5)-.5);
+  float jointLine=1.-smoothstep(.0009,.0027+footprint.x*.29,min(cladding.x,cladding.y));
+  float edgeRoll=(1.-smoothstep(.004,.011,min(margins.x,margins.y)))*(1.-seam);
   vec3 concrete=texture2D(membrane,p*.73).rgb*vec3(.57,.647,.641);
-  patinaDepth=.00091*concrete.g-.00165*seam;
+  patinaDepth=.00131*concrete.g-.0026*seam-.002*jointLine*closeCut;
   patinaGloss=.847-.129*concrete.g;
   vec3 dampArea=texture2D(cement,p*.087).rgb;
   concrete*=.67+.45*dampArea+.183*valueNoise(p*.187);
-  concrete*=.95+.24*(hash2(floor(tile))-.5)-.38*seam;
+  concrete*=.96+.23*(hash2(floor(tile))-.5)-.43*seam+closeCut*(.091*edgeRoll-.29*jointLine);
   return concrete;
 }
 vec2 planeUV(vec2 p,vec2 n,float y){
@@ -207,7 +220,7 @@ export function detail(material,id,maps){
       #include <color_fragment>
       diffuseColor.rgb=finishCampus(diffuseColor.rgb);
     `)
-    if(type!=='terrain'&&type!=='infrastructure')shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',chiselled).replace('#include <roughnessmap_fragment>',aged)
+    if(type!=='infrastructure')shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',chiselled).replace('#include <roughnessmap_fragment>',aged)
   }
   material.customProgramCacheKey=()=> 'campus-finish-'+type
 }

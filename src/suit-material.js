@@ -86,6 +86,13 @@ export function suitMaterial(){
       .replace('#include <begin_vertex>',`
       #include <begin_vertex>
       transformed+=garmentOffset;
+      if(textile.z>7.5&&textile.z<8.5){
+        float tail=smoothstep(.129,.208,position.z);
+        float fall=smoothstep(.076,.173,abs(position.x));
+        float reach=tail*(.47+.53*fall)+.21*fall*smoothstep(.068,.164,position.y);
+        float sway=1.93*suitTime+outfit.w*6.28-6.44*position.z-5.31*abs(position.x);
+        transformed.xy+=reach*vec2(.0061*sin(sway),.0092*cos(sway+.72));
+      }
       if(textile.z>6.5&&textile.z<7.5){
         float jaw=1.-smoothstep(-.124,-.021,position.y);
         float female=step(3.5,outfit.z);
@@ -138,6 +145,12 @@ export function suitMaterial(){
       thread=vec4(role,textile.w,outfit.y,outfit.w);
       finish=coating;
       panel=margins;
+      #ifdef USE_INSTANCING
+      if(role>7.5&&role<8.5&&margins.w>254.){
+        vec3 axis=normalMatrix*mat3(instanceMatrix)*(margins.xyz-128.);
+        panel.xyz=vec3(10.)+normalize(axis);
+      }
+      #endif
       localMm=position*1000.;
       effect=pulse.yz;`)
     shader.fragmentShader=common+radiance+napShader+`
@@ -200,21 +213,34 @@ export function suitMaterial(){
             float reflectors=max(hi,1.-smoothstep(10.,12.,abs(localMm.y-4.)));
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.716,.728,.693),reflectors*.89);
           }
-          diffuseColor.rgb*=1.+weave*.69+relief*.72+.047*fine*(twill.x+twill.y-ripstop);
+          float border=exp(-abs(gap-4.01)/(.7+pixel*.35));
+          float yarn=sin(.917*(min(panel.x,panel.z)>min(panel.y,panel.w)?panel.x:panel.y));
+          float lockstitch=border*(.19+.46*yarn)*fine;
+          diffuseColor.rgb*=1.+weave*.71+relief*.72+.047*fine*(twill.x+twill.y-ripstop)+lockstitch;
+          diffuseColor.rgb+=vec3(.018,.014,.011)*max(lockstitch,0.);
         }else if(role>6.5&&role<7.5&&outfitMapsReady){
           vec2 gaze=vec2(abs(localMm.x)-34.,localMm.y);
           vec2 eyelid=gaze/vec2(24.,16.);
-          float eye=1.-smoothstep(.64,1.21,length(eyelid));
+          float eye=1.-smoothstep(1.01,1.44,length((gaze-vec2(2.,1.))/vec2(27.,18.)));
           float blink=(fract(suitTime*.243+thread.w)-.51)*46.;
-          float closed=eye*exp(-blink*blink);
-          vec2 skinUV=idPortrait.xy+vec2(0.,(-.049-.00159*gaze.y)*closed);
+          float blinkPhase=1.-smoothstep(.28,1.48,abs(blink));
+          float apertureHeight=20.5*(1.-blinkPhase);
+          float seam=gaze.y+2.8-3.66*eyelid.x*eyelid.x;
+          float inside=max(seam-apertureHeight,-seam-.92*apertureHeight);
+          float closed=eye*smoothstep(.04,.28,blinkPhase)*smoothstep(-2.75,-.14,inside);
+          vec2 skinUV=idPortrait.xy;
           vec3 face=texture2D(facesMap,skinUV).rgb;
+          if(blinkPhase>.04){
+            vec2 lidUV=vec2(-sign(localMm.x)*.002,-.046-.00158*gaze.y);
+            vec3 lid=texture2D(facesMap,skinUV+lidUV).rgb;
+            face=mix(face,lid*vec3(.93,.81,.78),closed);
+          }
           if(idPortrait.x>.5&&idPortrait.x<.75&&idPortrait.y>.5){
             float brow=smoothstep(18.,25.,localMm.y)*smoothstep(2.,16.,localMm.x);
             vec2 clean=vec2(2226./1774.-skinUV.x,skinUV.y);
             face=mix(face,texture2D(facesMap,clean).rgb,brow);
           }
-          float lash=1.-smoothstep(.55,1.9,abs(gaze.y+1.6-1.32*eyelid.x*eyelid.x));
+          float lash=1.-smoothstep(.83,2.43,abs(seam-apertureHeight));
           painted=clamp(thread.y,0.,1.);
           eyePaint=1.-smoothstep(.79,1.33,length((gaze-vec2(4.,0.))/vec2(31.,24.)));
           float brim=.091*smoothstep(18.,68.,localMm.y);
@@ -224,6 +250,21 @@ export function suitMaterial(){
           float tint=(1.-eyePaint)*fine;
           vec3 bounce=vec3(1.,.957,.948)*(1.+grain*.048);
           if(idPortrait.x>.25&&idPortrait.x<.5)bounce*=vec3(1.,1.16,1.13);
+          vec2 iris=(gaze+vec2(1.,.46))/vec2(13.35,15.);
+          float radius=length(iris);
+          float aperture=(1.-closed)*(1.-smoothstep(.78,1.13,radius));
+          float pigment=1.-smoothstep(.088,.33,face.r);
+          float glint=1.-smoothstep(.036,.127,length(iris-vec2(.39*sign(localMm.x),-.35)));
+          float ripple=.78+.22*cos(33.*atan(iris.y,iris.x+.0001))*fine;
+          float corona=smoothstep(.35,.74,radius)*(1.-smoothstep(.72,.98,radius));
+          vec3 lightArc=mix(vec3(.158,.061,.015),vec3(.024,.098,.166),step(face.r,face.b));
+          face+=aperture*pigment*(vec3(.76,.68,.56)*glint+lightArc*corona*ripple*clamp(-iris.y+.11,0.,1.));
+          face+=vec3(.029,.039,.063)*aperture*pigment*smoothstep(.07,.6,iris.y);
+          vec2 blush=(gaze-vec2(16.,-29.))/vec2(24.,12.);
+          float bloom=exp(-dot(blush,blush));
+          face*=mix(vec3(1.),vec3(1.066,.74,.86),bloom);
+          vec2 highlight=vec2(localMm.x*.19,(localMm.y+41.)*.37);
+          face+=vec3(.1,.064,.042)*exp(-dot(highlight,highlight));
           portraitPaint=face*mix(vec3(1.),bounce,tint)*(1.-closed*lash*.86);
           face=portraitPaint*shaper*temple;
           diffuseColor.rgb=mix(diffuseColor.rgb,face,painted);
@@ -238,9 +279,11 @@ export function suitMaterial(){
             float path=angle+.044*sin(4.*angle+4.2*u)+.038*cos(6.*u-angle);
             float band=sin(9.*path+.54*cos(3.*angle));
             float silk=sin(39.*path+.97*band)+.594*sin(71.*path-.73*band);
-            filament=.127*band*(1.-smoothstep(.099,.29,width));
-            filament+=.091*silk*(1.-smoothstep(.014,.062,width));
-            diffuseColor.rgb*=(1.+filament)*(.81+.34*sin(u*2.93));
+            float locks=sin(15.*path+.85*cos(4.*path+3.*u));
+            filament=.23*band*(1.-smoothstep(.099,.29,width));
+            filament+=.21*locks*(1.-smoothstep(.053,.19,width));
+            filament+=.158*silk*(1.-smoothstep(.02,.084,width));
+            diffuseColor.rgb*=(1.+filament)*(.76+.48*sin(u*2.93));
           }
           diffuseColor.rgb*=1.+.095*grain;
           roughBase=.63-.087*filament;
@@ -279,7 +322,8 @@ export function suitMaterial(){
         totalEmissiveRadiance+=signal*effect.x*(.042+.209*edge+.51*rim);
         if(role>7.5&&role<8.5){
           vec3 axis=normalize(vec3(-.21,.97,.17));
-          if(thread.y<.5){
+          if(panel.w>254.)axis=panel.xyz-vec3(10.);
+          else if(thread.y<.5){
             vec2 meridian=vec2(-idPortrait.y,idPortrait.x);
             float dx=dot(meridian,dFdx(idPortrait.xy)),dy=dot(meridian,dFdy(idPortrait.xy));
             vec3 direction=dFdx(vViewPosition)*dy-dFdy(vViewPosition)*dx;
@@ -293,15 +337,20 @@ export function suitMaterial(){
           float ribbon=pow(max(0.,1.-strand*strand),12.)*smoothstep(.05,.94,dot(normal,halfWay));
           float edgeLight=smoothstep(.11,.81,dot(normal,normalize(vec3(.88,.58,-.14))));
           vec3 fringe=mix(vec3(.052,.03,.089),vec3(.916,.265,.09),edgeLight);
-          totalEmissiveRadiance+=ribbon*(vec3(.029,.018,.037)+.111*diffuseColor.rgb)*(1.+1.97*filament);
-          totalEmissiveRadiance+=fringe*rim*(.18+.82*studioLight)*(1.+filament);
+          float satin=max(0.,1.+1.84*filament);
+          float narrow=ribbon*ribbon*(1.-smoothstep(.048,.175,abs(strand+.081*filament)));
+          totalEmissiveRadiance+=ribbon*(vec3(.038,.021,.048)+.18*diffuseColor.rgb)*satin;
+          totalEmissiveRadiance+=narrow*(vec3(.034,.024,.045)+.145*diffuseColor.rgb)*satin*satin;
+          totalEmissiveRadiance+=fringe*rim*(.23+.77*studioLight)*(1.+filament);
         }
         if(role>8.5&&role<9.5){
           vec3 reflected=reflect(-viewer,normal);
           float skyline=reflected.y-.042+.044*reflected.x;
           float stripe=smoothstep(-.09,.12,skyline);
           vec3 canopy=mix(vec3(.086,.044,.17),vec3(.131,.308,.52),smoothstep(.04,.79,skyline));
-          totalEmissiveRadiance+=mix(vec3(.006,.008,.024),canopy,stripe);
+          float sweep=abs(fract((reflected.x-.36*skyline)*.85+.47)-.5);
+          float gleam=(1.-smoothstep(.036,.052,sweep))+.64*(1.-smoothstep(.003,.013,abs(sweep-.077)));
+          totalEmissiveRadiance+=mix(vec3(.006,.008,.024),canopy,stripe)+vec3(.093,.161,.206)*gleam*stripe;
           totalEmissiveRadiance+=vec3(.39,.103,.024)*exp(-15.*abs(skyline+.071))*(.5-.46*reflected.x);
           totalEmissiveRadiance+=vec3(.36,.48,.59)*pow(max(0.,dot(reflected,normalize(vec3(.57,.47,.54)))),61.);
         }

@@ -64,6 +64,59 @@ function radial(row,a,radius){
   p.blend=Math.sin(a)
   return p
 }
+function brush(q,id,rows,colors,texture,tiny){
+  const long=texture>.67,tuft=id===7||id===9
+  const amount=tiny?49:tuft?48:long?122:73
+  const steps=rows.length-1
+  for(let i=0;i<amount;i++){
+    const phase=i*.618033989%1
+    const rise=tuft?.745:.121
+    const t=rise+phase*(.963-rise)
+    const root=Math.min(steps-2,Math.floor(t*steps))
+    const tip=Math.min(steps,root+(tiny?2:i%3+(long?4:3)))
+    const theta=1.83143*i+.269*Math.sin(i*8.55)
+    const radius=rows[root].r
+    const broad=tuft?.239:long?.156:.105
+    const pitch=(.22+.15*Math.sin(4.1*i))*(i%2?1:-1)
+    const reach=(long?.107:tuft?.173:.068)*(.77+.32*Math.sin(7.13*i))
+    const n=tiny?3:4
+    const base=q.p.length/3
+    for(let j=0;j<n;j++){
+      const u=j/(n-1)
+      const row=rows[Math.round(root+(tip-root)*u)]
+      const w=broad*(1-.93*u*u)
+      const first=base+j*3
+      for(let k=-1;k<=1;k++){
+        const a=theta+k*w+pitch*u*u
+        const arc=.024*texture*(Math.sin(a*3+3.7*row.t)+.73*Math.cos(5*a-row.t*2.7))
+        const h=reach*(u+.19*Math.sin(Math.PI*u))-.037-(1-u)*k*k*.076
+        const pos=radial(row,a,Math.max(1,row.r*(1+arc)+radius*h))
+        const c=shadeAt(colors,row.t+.01*Math.sin(a*7.36)-u*.013)
+        q.vertex(pos,c,.788+.137*Math.cos(a)+.068*u+.079*(1-k*k))
+        if(j&&k<1){
+          const v=first+k+1
+          q.ids.push(v-3,v,v+1,v-3,v+1,v-2)
+        }
+      }
+    }
+  }
+  for(let i=0;i<amount*3;i++){
+    const t=(i*.38196601)%1
+    const k=Math.min(steps-1,Math.floor((tuft?.73+t*.258:.174+t*.786)*steps))
+    const row=rows[k],a=i*2.4235
+    const arc=.024*texture*(Math.sin(a*3+3.7*row.t)+.73*Math.cos(5*a-row.t*2.7))
+    const w=1.58/Math.max(7,row.r),r=row.r*(1+arc)
+    const first=q.p.length/3
+    const c=shadeAt(colors,row.t+arc*.75)
+    const tip=radial(row,a+.022,r+(long?6.97:3.72))
+    tip.addScaledVector(row.tangent,(long?16.3:9.1)*(.82+.269*Math.sin(a)))
+    q.vertex(radial(row,a-w,r-1.21),c,.774)
+    q.vertex(tip,c,.988)
+    q.vertex(radial(row,a+w,r-1.21),c,.846)
+    q.ids.push(first,first+1,first+2,first+2,first+1,first)
+  }
+}
+
 export function makeTail(quality,id){
   const [rows,bands,texture]=tails[id],q=new Tailor(quality)
   const tiny=rows.length===4
@@ -90,36 +143,24 @@ export function makeTail(quality,id){
     if(!j)for(let i=2;i<n;i++)q.ids.push(0,i-1,i)
     if(j===steps)q.face(colors.at(-1),pts.reverse(),.927)
   }
-  if(q.high&&texture>.7){
-    const count=tiny?6:12
-    for(let j=1;j<steps-1;j+=tiny?2:4)for(let i=0;i<count;i++){
-      const a=tau*(i/count+.47*j)+.079*Math.sin(i*21.7)
-      const length=tiny?3:5+((j+i)%3),end=Math.min(steps,j+length),start=spineRows[j]
-      for(let k=j;k<=end;k++){
-        const row=spineRows[k],u=(k-j)/(end-j)
-        const extent=(tiny?.75:.41)*(.65+.35*Math.sin(u*Math.PI)-.61*u*u)
-        const first=q.p.length/3
-        for(let h=-1;h<=1;h++){
-          const t=a+extent*h-.09*u
-          const c=shadeAt(colors,row.t+.008*Math.cos(t*6))
-          const step=(.084*texture+.033*Math.cos(i*5.23))*(1-.851*h*h)
-          const p=radial(row,t,row.r*(.95+.072*u)+start.r*(step*u-.01))
-          q.vertex(p,c,.838+.143*Math.cos(t)+.097*(1-h*h))
-          if(k>j&&h<1){
-            const a=first+h+1
-            q.ids.push(a-3,a,a+1,a-3,a+1,a-2)
-          }
-        }
-      }
-    }
-  }
+  const baseVertices=q.p.length/3
+  if(q.high)brush(q,id,spineRows,colors,texture,tiny)
   const geometry=q.finish()
   const {travel,textile}=geometry.attributes
   const tangent=new T.BufferAttribute(new Int8Array(travel.array.buffer),3,true)
+  const surface=geometry.attributes.normal,strand=new T.Vector3(),base=new T.Vector3()
   for(let i=0;i<travel.count;i++){
     const row=spineRows[Math.round(textile.getX(i)*steps)]
     const d=row.tangent
     tangent.setXYZ(i,d.x,d.y,d.z)
+    if(i>=baseVertices){
+      const x=textile.getY(i),z=textile.getW(i)
+      strand.copy(row.side).multiplyScalar(x).addScaledVector(row.n,z)
+      base.fromBufferAttribute(surface,i)
+      if(base.dot(strand)<0)base.negate()
+      strand.lerp(base,.229).normalize()
+      surface.setXYZ(i,strand.x,strand.y,strand.z)
+    }
   }
   geometry.setAttribute('travel',tangent)
   return geometry

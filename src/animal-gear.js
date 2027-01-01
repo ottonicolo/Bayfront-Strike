@@ -113,6 +113,16 @@ export function makeAnimalHat(quality,style){
   q.rings(cover,rows.map(([y,r,b,z])=>[y,r,b,0,z]),q.count(25,15,9),(p,u,f,j)=>{
     p.y+=11*f*Math.max(0,1-j*.31)
   })
+  if(q.high){
+    const border=style===1||style===4||style===6?weave:steel
+    for(const j of [1,3,5,7]){
+      const a=j*tau/8,x=Math.sin(a),f=Math.cos(a)
+      const seam=rows.slice(1,-1).map(([y,r,b,z],k)=>[x*(r+1.14),y+11*f*Math.max(0,1-(k+1)*.31),z-f*(b+1.14)])
+      q.pipe(border,seam,1.677,5)
+      q.stitch(white,seam.map(([u,y,v])=>[u+3.1*f,y,v+3.1*x]),.932,6.19)
+    }
+    if(style===1||style===4||style===6||style===7)q.sphere(border,0,168,12,10,5,10,10,4)
+  }
   if(style===1)cap(q)
   else if(style===2)rescue(q)
   else if(style===4)wool(q)

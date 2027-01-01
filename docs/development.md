@@ -43,6 +43,10 @@ The checkout includes the runtime meshes, lighting and textures. The local autho
 
 The [three God characters](../src/celestial-model.js) share their skinned meshes across the character viewer and the match. [Casting effects](../src/celestial-fx.js) attach to the animated hands. Use `node tools/celestial-art.cjs --check` with the local artwork in `sources/artwork/PolyU-Battleground-1.6/` to verify the covers, body textures and spell textures. Omit `--check` to rebuild them. The website and ZIP include the ready-to-use textures.
 
+The [runtime character loader](../src/couture.js) reads one compressed mesh per selected character. Each mesh carries skin weights, tapered hair ribbons, material ramps and expression coordinates. The viewer and the match share geometry while keeping joint transforms and facial animation independent. [The export tool](../tools/couture.py) is optional. Rebuilding from the original private Blender files uses Python with bpy, NumPy, SciPy and fast-simplification, plus the project’s installed Node dependencies. Run `python3 tools/couture.py GPT.blend Gemini.blend Claude.blend` with the three original project paths. The web and offline builds use the checked-in runtime assets directly.
+
+The [animal coat](../src/animal-coat.js) follows the animated head surface. Human hair and clothing use the [suit geometry](../src/suit-geometry.js) and [materials](../src/suit-material.js). The [window](../src/glazing.js), [brickwork](../src/microfacet.js) and [interior](../src/interior-light.js) details run on top of the original campus survey geometry.
+
 With those sources present, `node tools/cover.mjs` packs the cover illustrations and wardrobe icons. Character depth sampling uses Python, PyTorch and Transformers with [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf). Use the local checkpoint with its configuration and the weight checksum verified by the script.
 
 ```sh

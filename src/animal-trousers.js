@@ -19,11 +19,12 @@ export function makeBelt(quality,id){
   for(const s of sides){
     q.pad(loop,s*(gold?149:99),0,gold?-167:-191,gold?54:27,83,32,7,0,-s*(gold?28:16))
     q.pad(loop,s*154,0,167,44,84,33,8,0,180+s*28)
-    if(!gold&&!sport)q.pocket(id===3?contrast:hide,s*217,-54,-92,146,157,87,-s*59,0,id===3?2:0)
+    if(!gold&&!sport)q.pocket(id===3?contrast:hide,s*219,-42,-97,142,133,87,-s*59,0,id===3?2:0)
     else q.pad(loop,s*236,-2,-48,54,81,37,8,0,-s*79)
   }
   if(q.high){
-    q.arc(tint(hide,.641),22,489,392,0,0,2.1,-.5,.5,.808)
+    q.collarStitch(tint(thread,.63),21,489,394,0,96,.808,2.82)
+    q.collarStitch(tint(metal,.67),-21,490,394,0,96,.808,2.35)
     q.arc(tint(hide,.51),-24,489,392,0,0,2.1,-.5,.5,.808)
     q.pipe(tint(trouser,.608),[[0,-31,-186],[0,-93,-181],[0,-149,-151],[0,-166,-135]],3.16)
     q.stitch(thread,[[6,-34,-187],[6,-93,-182],[6,-149,-152]],1.27,8.4)
@@ -45,7 +46,7 @@ export function makeTrouser(quality,id){
   if(!q.detail)return q.finish()
   if([0,1,3,6].includes(id)){
     const w=id===1?107:139
-    q.pocket(id===3?contrast:id===6?trim:hide,0,-189,-124,w,id===3?113:137,54,0,0,id===6?2:id===1?1:0)
+    q.pocket(id===3?contrast:id===6?trim:hide,0,-204,-123,w,id===3?107:127,51,0,0,id===6?2:id===1?1:0)
     if(id===1||id===3)q.band(hide,-93,252,279,31)
     if(id===6)q.pad(hide,1,-102,-148,96,31,15,8)
   }else if(id===2||id===5||id===7){
@@ -59,9 +60,9 @@ export function makeTrouser(quality,id){
     q.pad(stripe,0,-195,-158,56,18,12,4)
   }
   if(q.high)for(const s of sides){
-    const path=[[s*71,-319,-84],[s*86,-213,-98],[s*87,-113,-107],[s*75,-43,-115]]
-    q.pipe(tint(trouser,.562),path,2.44,5)
-    q.stitch(tint(trouser,.67),path.map(([x,y,z])=>[x-s*5,y,z-5]),1.41,8.8)
+    q.cord(tint(trouser,.593),q.panelLine(s*2.137,2,10,.72),2.18)
+    q.cord(tint(trouser,.662),q.panelLine(s*6.12,2,10,.91),2.271)
+    q.stitch(tint(trouser,1.27),q.panelLine(s*2.271,2,10,1.36),1.83,9.8)
   }
   return q.finish()
 }
@@ -83,10 +84,19 @@ export function makeCuff(quality,id){
         q.pad(id===6?contrast:trim,0,-39,-140,w*.647,id===7?41:15,10,7,-9)
         if(id!==6)q.pad(contrast,0,-67,-137,w*.497,8,9,5,-9)
       }
+      if(q.high){
+        const panel=id===1||id===3?trim:id===7?badge:hide
+        for(const sign of sides){
+          const x=sign*w*.363
+          q.cord(tint(panel,.537),[[x,-46+h*.288,-144],[x,-46-h*.295,-137]],2.12,4)
+          q.stitch(tint(thread,.62),[[x-sign*4,-46+h*.28,-144],[x-sign*4,-46-h*.26,-137]],1.36,7.19)
+        }
+        for(const k of [-1,0,1])q.cord(tint(panel,.71),[[-w*.262,-45+k*9,-142+k],[0,-49+k*9,-142+k],[w*.262,-45+k*9,-142+k]],1.847,4)
+      }
       q.stitch(tint(trouser,.771),[[-43,-86,-137],[43,-86,-137]],1.55,7.3)
     }
   }else if(q.high){
-    for(const s of sides)q.pipe(tint(trouser,.719),[[s*67,-142,-91],[s*73,-102,-79],[s*69,-35,-93],[s*61,14,-98]],2.64,5)
+    for(const s of sides)q.cord(tint(trouser,.718),q.panelLine(s*1.927,5,11,.89),2.38,5)
     if(id===2)q.band(contrast,-143,208,216,19)
   }
   return q.finish()
@@ -100,7 +110,14 @@ function bare(q){
       q.loft(paw,[[-121,41,68,z,x],[-113,71,103,z,x],[-99,82,126,z,x],[-79,86,129,z,x],[-65,84,126,z+2,x],[-42,76,107,z+17,x],[-25,61,93,z+42,x],[-14,31,38,z+55,x]],q.steps(14,7),.931)
     }
     q.loft(rib,[[106,161,167],[114,187,196],[125,199,206],[160,197,204],[177,173,182]],q.steps(18,10),.884)
-    if(q.high)q.band(tint(rib,.71),127,201,208,9)
+    if(q.high){
+      q.band(tint(rib,.71),127,201,208,9)
+      q.collarStitch(thread,147,201,208,0,42,.887)
+      for(const s of sides){
+        const path=[[s*31,-109,-193],[s*33,-91,-199],[s*33,-72,-202],[s*37,-49,-185],[s*42,-28,-169]]
+        q.cord(tint(paw,.613),path,1.461)
+      }
+    }
   }
 }
 
@@ -195,9 +212,32 @@ function lacing(q,rows,high){
     for(const y of [-11,1,17,35,52,71,95])edge.push(instep(rows,s*64,y,3))
     q.pipe(hide,edge,12,q.steps(8,5))
     for(const y of [3,32,63]){
-      const [x,,z]=instep(rows,s*61,y,11)
-      q.oval(metal,x,y,z,28,25,22,7)
+      const [,cy,z]=instep(rows,s*61,y,17)
+      const center=new Vector3(s*61,cy,z)
+      const x=new Vector3(.941,0,s*.343),up=new Vector3(-s*.18,.814,.518)
+      const path=[]
+      for(let k=0;k<=8;k++){
+        const a=k*Math.PI/4
+        path.push(center.clone().addScaledVector(x,10.83*Math.cos(a)).addScaledVector(up,9.76*Math.sin(a)).toArray())
+      }
+      q.cord(metal,path,3.52,4)
     }
+  }
+  if(q.high){
+    for(let i=0;i<2;i++)for(const sign of sides){
+      const path=[]
+      for(let j=0;j<=8;j++){
+        const t=j/8,u=(2*t-1)*sign
+        path.push(instep(rows,61*u,3+i*29+29*t,18+Math.sin(Math.PI*t)*(sign>0?6.4:-2.29)))
+      }
+      q.pipe(trim,path,5.25,6)
+    }
+    q.pipe(trim,[instep(rows,-61,3,19),instep(rows,-37,1,14),instep(rows,0,0,12),instep(rows,37,1,14),instep(rows,61,3,19)],5.28,6)
+    for(const s of sides){
+      q.cord(hide,[[s*62,66,-98],[s*43,77,-112],[s*29,87,-111]],6.32,5)
+      q.stitch(tint(thread,.73),[[s*51,68,-121],[s*51,97,-119]],1.87,6.43)
+    }
+    return
   }
   for(let i=0;i<3;i++){
     const y=3+29*i
@@ -231,6 +271,20 @@ export function makeShoe(quality,id){
   q.pad(trim,0,33,99,61,91,19,14,0,180)
   toe(q,rows,id)
   lacing(q,rows,high)
+  if(q.high){
+    q.collarStitch(tint(thread,.85),shaft+7,222,229,0,41,.88,2.91)
+    q.belt(hide,[[0,66,91],[0,99,118],[0,shaft+14,120],[0,shaft+38,112],[0,shaft+41,90],[0,shaft+2,77]],42,12)
+    q.cord(trim,[[-15,shaft+21,121],[0,shaft+21,121],[15,shaft+21,121]],2.781)
+    for(const s of sides){
+      q.stitch(thread,[[s*11,shaft-12,126],[s*11,shaft+14,126]],1.81,6)
+      const path=[]
+      for(let k=0;k<=9;k++){
+        const u=.209+.759*k/9
+        path.push(onShoe(rows,s*(.81+u*1.625),-58+88*u+5.37*Math.sin(7*u)+3,5.54).toArray())
+      }
+      q.cord(tint(hide,.582),path,2.7,4)
+    }
+  }
   if(high&&q.high)for(const s of sides){
     q.pad(hide,s*92,110,-1,124,47,24,11,0,-s*90)
     q.pad(metal,s*104,110,-6,66,29,14,8,0,-s*90)

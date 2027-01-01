@@ -60,7 +60,8 @@ function surface(hands){
       float twill=dot(weft,vec2(.132,.113));
       vec2 nudge=mix(vec2(g,grainAt(floor(p*3.17))-.5)*.042,weft*.091,inlay.w);
       normal=normalize(normal+vec3(nudge,0.));
-      float brush=sin(p.y*11.+p.x*2.1+p.z*.42)*.043;
+      float toolLine=p.y*11.+p.x*2.1+p.z*.42;
+      float brush=sin(toolLine)*.07*(1.-smoothstep(.6,3.,fwidth(toolLine)));
       float patina=grainAt(floor(vec3(p.x*5.,p.y*5.,p.z*.43)))-.5;
       float fine=1.-smoothstep(.62,2.,length(fwidth(p)));
       diffuseColor.rgb*=1.+fine*(g*.176+patina*.127*inlay.y)+mix(brush*fine,twill,inlay.w);
@@ -69,7 +70,13 @@ function surface(hands){
       diffuseColor.rgb*=lower;
       float border=min(min(edges.x,edges.y),min(edges.z,edges.w));
       float wear=(1.-smoothstep(.0,.52+min(1.,.57*fwidth(border)),border))*(.71+.33*g)*(1.-inlay.w);
-      diffuseColor.rgb+=vec3(.053,.066,.068)*wear;
+      float broad=1.-smoothstep(.25,2.2,border);
+      float stria=dir.y*4.9+dir.x*.058;
+      float streak=sin(stria)*(.68+.32*sin(dir.x*.24))*(1.-smoothstep(.65,3.,fwidth(stria)));
+      float scratch=(.6+.4*cos(dot(dir,vec2(.37,.21))))*(.5+.5*streak);
+      diffuseColor.rgb*=1.+.081*streak*inlay.y;
+      diffuseColor.rgb+=vec3(.071,.083,.089)*wear*(.78+scratch);
+      roughnessFactor=clamp(roughnessFactor-.13*broad*inlay.y+.043*streak,.175,.96);
       roughnessFactor-=min(.102,wear*.23);
       totalEmissiveRadiance+=inlay.z*diffuseColor.rgb;
       }`)
@@ -339,6 +346,9 @@ function optic(group,body,key,spec){
     for(const d of [-1,1]){
       body.box(d*12,40,55,13,15,17,dark,2)
       body.box(d*10.4,44,63.8,5,4,1,mint)
+      body.box(d*12,37,63.65,9,2,1,edge)
+      body.tube([d*13,36.9,63.8],[d*13,36.9,64.6],1.86,alloy,8)
+      body.tube([d*13,36.9,64.5],[d*13,36.9,64.8],.94,black,6)
     }
     body.box(0,38.5,-158,6,15,8,dark,1)
     body.box(0,43.8,-153.4,3.3,4.1,1,mint)
@@ -395,6 +405,17 @@ function optic(group,body,key,spec){
       body.box(d*w*.435,y-h*.36,centre,12,21,depth-3,graphite,3)
       body.screw(d*(w*.435+6),y-h*.34,centre,4.1)
       body.box(d*(w*.5-3.7),y+h*.16,z+3,2.1,8.9,1,mint)
+      for(const side of [-1,1]){
+        const edgeFrom=mini?5.7:8.2,x=d*(w*.5-edgeFrom),v=y+side*(h*.5-edgeFrom)
+        body.tube([x,v,z+2.1],[x,v,z+3.4],2.72,black,10)
+        body.tube([x,v,z+3.3],[x,v,z+3.92],1.97,alloy,10)
+        body.tube([x,v,z+3.87],[x,v,z+4.02],1.13,dark,6)
+      }
+      for(let i=0;i<3;i++)body.box(d*(13.5+i*3.7),y+h*.5-2.5,z+3.24,1.52,3,1.05,i===0?gold:edge)
+      body.box(d*(w*.5-1),y-h*.065,z+3,1.8,h*.286,.83,teal)
+      body.box(d*(w*.5-1),y-h*.171,z+3.42,1.86,h*.046,.48,alloy)
+      body.box(d*(w*.5-3.1),y+1,centre,10,h*.42,depth*.7,graphite,2)
+      for(let i=0;i<4;i++)body.box(d*(w*.5+2),y+3.7,centre+depth*(i-1.5)*.129,1.47,h*.163,depth*.053,edge)
     }
     if(mini){
       for(const d of [-1,1]){
@@ -410,6 +431,12 @@ function optic(group,body,key,spec){
       body.tube([-w*.5-14,y-7,centre],[-w*.5-12,y-7,centre],6,dark,14)
       body.box(-w*.5-14,y-4,centre,1,4,2,mint)
     }
+  }
+  if(!long){
+    body.box(0,y+h*.5-1.94,z+3.34,21,2.76,1.12,teal)
+    body.box(0,y+h*.5-1.94,z+3.89,5.5,2.86,.5,mint)
+    body.box(0,y-h*.5+1.42,z+3.01,w*.55,2.3,1.3,edge)
+    body.box(0,y-h*.5+1.48,z+3.6,17,2.38,.45,dark)
   }
   ring(.3,5,2,-8,black)
   ring(2.2,2,-5,-10,slate)
@@ -448,7 +475,9 @@ function optic(group,body,key,spec){
         float clip=smoothstep(.56,1.,halo);
         float glare=.17*pow(max(0.,1.-abs(p.x+p.y*.52+.47)),7.);
         vec3 ink=mix(vec3(.024,.081,.109),vec3(.069,.203,.187),.5+.5*p.y);
-        ink+=vec3(.23,.5,.53)*glare;
+        float spectrum=clip*pow(max(0.,1.-abs(dot(p,vec2(.71,.69))-.58)),12.);
+        float crescent=clip*pow(max(0.,1.-abs(length(p+vec2(.13,-.19))-1.09)),21.);
+        ink+=vec3(.23,.5,.53)*glare+vec3(.15,.052,.084)*spectrum+vec3(.06,.18,.17)*crescent;
         float optical=mix(.16+.51*scope,.018,focus)+clip*.39+glare*.67+vignette*.62;
         float alignment=mix(.28,1.,smoothstep(.33,.95,focus));
         hair*=alignment;
@@ -514,6 +543,18 @@ function receiver(b,bolt,key,spec){
   b.box(0,35,-56,38,8,rear+139,dark,3)
   for(let i=0;i<20;i++)b.box(0,39,rear-22-i*11.6,32,8,7.2,i%4===0?blue:graphite,1.6)
   b.box(0,37,rear-11,43,11,20,graphite,3)
+  b.box(0,37.2,rear-.91,32,7.6,1.1,black)
+  b.box(0,37.1,rear-.29,19,1.9,.79,teal)
+  for(const d of [-1,1]){
+    b.tube([d*13,37,rear-1],[d*13,37,rear+.42],2.4,edge,9)
+    b.tube([d*13,37,rear+.27],[d*13,37,rear+.69],1.4,black,6)
+    b.box(d*28.5,11,rear-9,3,11,17,graphite,1)
+    for(let i=0;i<3;i++)b.box(d*30,11,rear-4.6-i*4.1,1.2,8,1.8,i===2?gold:alloy)
+    for(let i=0;i<7;i++){
+      const z=rear-22-i*11.6
+      b.box(d*9.1,43.04,z,7.1,.48,2.54,i%4===0?edge:dark)
+    }
+  }
   if(fast){
     b.shell(blue,[0,37,28,7],[8,42,39,11,3],[rear-21,42,42,11,3],[rear-8,34,44,11,3])
     b.box(0,47.5,34,23,3.5,45,dark,1.4)
@@ -617,6 +658,17 @@ function sidearm(b,slide,spec){
   slide.box(0,31,-115,14,3,44,alloy,1)
   slide.box(0,5,rear-1,34,17,3.5,dark,2)
   slide.box(0,17,rear+.3,16,2.5,1,teal)
+  for(const d of [-1,1]){
+    slide.box(d*14,17,rear+.26,6.2,2.3,1.1,edge)
+    slide.tube([d*13,5,rear+.3],[d*13,5,rear+1.1],2.7,alloy,10)
+    slide.tube([d*13,5,rear+1],[d*13,5,rear+1.24],1.6,dark,6)
+    slide.box(d*13,28.17,-11,3,1.35,91,dark)
+    slide.box(d*13,28.95,-13,1.6,.45,61,edge)
+    slide.box(d*13,29,25,1.6,.43,8,gold)
+    slide.box(d*22.5,8,-40,1.84,4,23,teal)
+  }
+  for(let i=0;i<7;i++)slide.box(0,31.86,-73+i*11,11.78,.74,4.6,black)
+  for(let i=0;i<3;i++)slide.box((i-1)*5,21,rear+.24,3,2,1,i===1?mint:dark)
 }
 
 function cassette(b,key){

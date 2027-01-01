@@ -57,6 +57,8 @@ Start as a random animal, or pick one below. All 128 outfits are free for animal
 
 **God** unlocks three characters with fixed outfits and effects. Each has 2,000 HP, a 3-second cooldown and a separate tutorial. Hold the left mouse button for GPT’s beam. Click to launch Gemini’s exploding star or cast Claude’s area strike.
 
+<p align="center"><img width="100%" src="docs/readme/couture.webp" alt="GPT, Gemini and Claude in the game engine"></p>
+
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;god=GPT"><img width="32%" src="site/covers/gpt.webp" alt="GPT"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;god=Gemini"><img width="32%" src="site/covers/gemini.webp" alt="Gemini"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=en&amp;god=Claude"><img width="32%" src="site/covers/claude.webp" alt="Claude"></a></p>
 
 After landing, double-tap `Space` to start or stop flying. Hold `Space` to climb and `Ctrl` to descend. Gods take no fall damage. Replay any tutorial in **Settings**.

@@ -3,7 +3,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {furnishings,roomName,roomType,storeyHeight} from './floorplan.js'
 import {languageIndex} from './language.js'
 import {maps} from './maps.js'
-import {grained,bounce,partitionGlass,displayAtlas} from './interior-light.js'
+import {grained,bounce,partitionGlass,displayAtlas,lacquer} from './interior-light.js'
 import {campusWindows} from './campus-windows.js'
 import {signAtlas,signFont} from './wayfinding.js'
 import {bayType,deskLabels,displayBay} from './display-bays.js'
@@ -172,7 +172,7 @@ const walnut=0xb98152,oak=0xdfb884,ash=0xdee4df,moss=0x536f5d,teal=0x1c767a,hone
 const bookTones=[red,0xcebea6,0x566472,0x7c9a94,0x344858,honey,0xd47647,0x897564,0xe4dece,0x2f6b63,0x566672,0xc39984]
 
 function workshop(){
-  const flat=new T.MeshLambertMaterial(),light=new T.MeshBasicMaterial({toneMapped:false})
+  const flat=lacquer(),light=new T.MeshBasicMaterial({toneMapped:false})
   const glass=partitionGlass()
   const shade=new T.PlaneGeometry(1,1,6,6).rotateX(-quarter)
   const pos=shade.attributes.position,rgba=[]
@@ -1478,6 +1478,8 @@ function furniture(art,a,finish){
       }
       box(0,.43,0,padded?.497:.441,.091,.445,color,'cushion')
       box(0,.634,.175,padded?.489:.449,.371,.108,color,'cushion',0,.119)
+      box(0,.393,-.214,padded?.427:.381,.013,.015,padded?walnut:steel)
+      for(const s of sides)box(s*.164,.585,.223,.026,.021,.016,alloy,'enamel',0,.119)
       if(padded){
         box(0,.637,.227,.424,.27,.017,style===2?0x503c3c:0x383e40,'enamel',0,.119)
         box(0,.72,.245,.111,.04,.011,0xcfbf99,'enamel',0,.119)
@@ -1520,6 +1522,9 @@ function furniture(art,a,finish){
       }else{
         if(kind!=='desk')legs(box,w,d,top-.063,kind==='worktable'?.079:.047)
         box(0,top-.078,0,w-.104,.066,d-.118,steel)
+        if(kind!=='desk'||!finish.individual){
+          for(const s of sides)box(0,top-.048,s*d*.5,w-.008,.007,.004,kind==='desk'?alloy:walnut)
+        }
         const surface=kind==='desk'||kind==='computer'&&!style||kind==='worktable'&&finish.design?white:finish.wood
         if(kind==='desk'&&finish.individual){
           for(const s of sides){
@@ -1536,6 +1541,8 @@ function furniture(art,a,finish){
             box(u,.37,0,.075,.621,.064,alloy)
             box(u,top+.004,-d*.307,.133,.009,.079,ink)
             box(u,top+.009,-d*.308,.098,.004,.006,alloy)
+            box(u+.045,top+.01,-d*.307+.023,.019,.004,.009,finish.band)
+            box(u,.133,-d*.038,.051,.041,.048,steel)
           }
           if(!style&&shade%4===1)plot(box,.351,top,0,.436,1,-.082)
           if(!style&&finish.wheeled){
@@ -1576,6 +1583,10 @@ function furniture(art,a,finish){
             box(u,top+.029,.019,.305,.058,.23,bookTones[shade],'enamel',.075)
             box(u,top+.034,.019,.302,.036,.234,ivory,'enamel',.075)
             box(u,top+.061,.019,.308,.008,.24,bookTones[shade],'enamel',.075)
+            box(u-.128,top+.065,.029,.007,.003,.23,0xc59343,'enamel',.075)
+            box(u+.014,top+.065,-.022,.184,.003,.038,0xfbf2d8,'enamel',.075)
+            box(u+.024,top+.065,.015,.117,.003,.008,0xc59343,'enamel',.075)
+            box(u+.072,top+.031,.136,.018,.004,.043,finish.band,'enamel',.075)
           }
         }
         if(kind==='worktable')workbench(box,finish,shade,style,top)
@@ -1615,11 +1626,13 @@ function furniture(art,a,finish){
         if(loose===2){
           box(u+sign*.039,bottom+height*.47,0,.06,height*.94,depth+.006,bookTones[q%12])
           box(u+sign*.039,bottom+.055,0,.054,.033,depth+.011,ivory)
+          box(u+sign*.039,bottom+height*.771,0,.058,.01,depth+.012,honey)
           box(u+sign*.113,bottom+height*.437,0,.037,height*.87,depth-.018,bookTones[(q+5)%12],'enamel',0,0,sign*.199)
         }else if(loose===3){
           for(let t=0;t<2+(q%3);t++){
             const c=bookTones[(t+shade+q)%12]
             box(u+sign*(.13+.007*(t%2)),bottom+.027+.054*t,0,.208,.054,depth-.015,c,'enamel',t*.023)
+            box(u+sign*(.13+.007*(t%2)),bottom+.027+.054*t,0,.195,.036,depth-.009,0xf2e7ca,'enamel',t*.023)
           }
         }
       }

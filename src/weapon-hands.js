@@ -91,8 +91,12 @@ export const handFragment=`
       float seam=1.-smoothstep(.32,.52+.38*texel,abs(boundary));
       float pitch=.5+.5*cos((mm.x+mm.y)*1.83);
       float badge=1.-smoothstep(-.1,.16+.72*texel,embroideredMark(mm,handGrip.w));
-      pigment=mix(pigment,handThread*.58+vec3(.121),badge*.75+seam*(.23+.21*pitch));
-      height+=.19*fine*sin(mm.x*2.95)*badge;
+      float thread=(1.-smoothstep(.32,.59+.38*texel,abs(boundary+1.84)))*smoothstep(-.43,.21,pitch*2.-1.);
+      float bevel=1.-smoothstep(.15,.91+texel,abs(boundary-.78));
+      float ribs=sin(dot(mm,vec2(2.63,.58)))*fine;
+      pigment*=1.-.39*bevel;
+      pigment=mix(pigment,handThread*.82+vec3(.137),clamp(badge*(.81+.107*ribs)+seam*(.38+.32*pitch)+thread*.36,0.,1.));
+      height+=.19*ribs*badge+thread*.22+.15*seam;
     }else if(style>2.5){
       float stitch=smoothstep(-.53,.13,cos((style<3.5?mm.x:mm.y)*1.46));
       height+=mix(-.53,.58,stitch)*fine;
@@ -198,6 +202,16 @@ function forearm(b,a,m,w){
   cuff(accent,[[.889,44.5],[.898,44.35]],-.54,.36,10)
   cuff(thread,[[.919,44.05],[.922,43.95]],-.69,.48,10)
   cuff(trim,[[.889,44.6],[.898,44.5]],.42,.49,3)
+  if(support){
+    for(const x of [-.96,.675]){
+      cuff(tape,[[.863,40,.74],[.875,45],[.931,44],[.944,38,.83]],x,x+.155,5)
+      cuff(thread,[[.881,45.21],[.885,45.14]],x+.024,x+.132,3)
+      cuff(thread,[[.922,44.6],[.926,44.5]],x+.024,x+.132,3)
+    }
+    for(const x of [-.68,-.54,-.40]){
+      cuff(trim,[[.816,47.33],[.834,46.77]],x,x+.076,3)
+    }
+  }
 }
 
 function shell(b,axis,rows,mat,segments=18){

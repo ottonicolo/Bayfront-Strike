@@ -90,7 +90,8 @@ export class AnimalMotion{
     const flickTime=idle*.184
     const left=listen(flickTime+seed,id*.407+seed)
     const right=listen(flickTime*.893+phase*.097+.52,id*.271+seed+.39)
-    const swing=.48*this.sag+.47*this.fall
+    const twitch=sniff*profile.flex*.074*Math.sin(idle*8.23+phase)
+    const swing=.48*this.sag+.47*this.fall+twitch
     const balance=.34*this.turn+.16*walk*wave
     const previousLeft=this.left,previousRight=this.right
     this.left=weight*clamp(swing+balance+.13*Math.sin(idle+phase)+.88*left)
@@ -107,8 +108,9 @@ export class AnimalMotion{
       this.softLeft+=h*this.vLeft
       this.softRight+=h*this.vRight
     }
-    this.wag-=.081*this.turn*standing
-    this.lift+=.102*this.fall+.023*rest*breath
+    const perk=.44*left+.32*right+.21*sniff
+    this.wag+=standing*(-.081*this.turn+profile.wag*perk*Math.sin(beat*2.71-.29))
+    this.lift+=.102*this.fall+.023*rest*breath+standing*profile.wag*(perk-.33*this.sag)
     this.nose=standing*(.27*breath+.61*sniff*Math.sin(idle*6+phase)+.12*bounce*walk)
     const rateEye=actor.preview?.233:.191+.021*profile.alert+.024*seed
     const cycle=time*rateEye+seed,k=Math.floor(cycle)

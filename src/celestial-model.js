@@ -1,3 +1,4 @@
+import {loadCouture,coutureModel} from './couture.js'
 import * as T from 'three'
 import {airPosture} from './airlift.js'
 import {atelier,mix,tau,ease,sat} from './celestial-body-mesh.js'
@@ -37,6 +38,7 @@ function* assembleTemplate(id){
 
 export function prepareCelestialModel(id){
   if(!types.includes(id))return Promise.reject(new RangeError('Unknown celestial character'))
+  if(typeof document!=='undefined')return loadCouture(id)
   if(templates.has(id))return Promise.resolve()
   if(!pending.has(id)){
     const build=async()=>{
@@ -274,6 +276,8 @@ function animator(id,b,pose,palms){
 export function createCelestialModel(id,textures={}){
   const index=types.indexOf(id)
   if(index<0)throw new RangeError('Unknown celestial character')
+  const fitted=coutureModel(id,textures,shadowDisk)
+  if(fitted)return fitted
   const group=new T.Group(),source=template(id)
   const {material,pose,ambient}=finish(id,textures,celestialBodyMaps[index])
   const figure=new T.SkinnedMesh(source.geometry,material)

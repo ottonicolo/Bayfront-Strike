@@ -262,7 +262,8 @@ export function createCelestialFx(textures={}){
     if(roster?.mount)for(const actor of game.actors){
       const k=divinities.indexOf(actor?.divinity)
       if(k<0||!live(actor)||actor===viewer&&!third||!sameSpace(actor,viewer))continue
-      const place=roster.mount(actor.id,k===0?'left':'right',mount)
+      const hand=roster.castingHand?.(actor.id)??(k===0?'left':'right')
+      const place=roster.mount(actor.id,hand,mount)
       if(!valid(place))continue
       const view=equip(actor)
       origins.set(actor.id,view.third(actor,t,place,light,daylight))

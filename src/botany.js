@@ -10,7 +10,14 @@ export function understorey(maps){
       vec3 a=texture2D(map,xy).rgb;
       vec3 b=texture2D(map,mat2(.839,-.544,.544,.839)*xy*.73).rgb;
       float uneven=texture2D(map,xy*.348).r;
-      diffuseColor.rgb*=mix(a,b,clamp(.15+2.36*uneven,.15,.83))*(1.115+uneven);
+      float focus=1.-smoothstep(.002,.019,length(fwidth(xy)));
+      float split=texture2D(map,xy*4.36).g;
+      float relief=clamp(.56*a.r+.44*b.g+.26*split-.094,-.109,.227);
+      diffuseColor.rgb*=mix(a,b,clamp(.15+2.36*uneven,.15,.83))*(1.115+uneven+focus*relief);
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      vec2 rift=vec2(dFdx(relief),dFdy(relief));
+      normal=normalize(normal+vec3(clamp(.004*rift/max(length(fwidth(xy)),.0007),vec2(-.33),vec2(.33))*focus,0.));
     `)
   }
   return m
@@ -23,11 +30,21 @@ export function leafLight(m,strength=.68){
       #include <normal_fragment_maps>
       vec3 overhead=mat3(viewMatrix)*vec3(0.,1.,0.);
       vec3 oblique=mat3(viewMatrix)*normalize(vec3(110.,199.,70.));
-      float translucent=.175*pow(max(dot(normalize(vViewPosition),-oblique),0.),3.);
+      vec3 seeing=normalize(vViewPosition);
+      float translucent=.195*pow(max(dot(seeing,-oblique),0.),3.);
+      float closeCanopy=1.-smoothstep(1.8,12.,length(vViewPosition));
+      float beeswax=pow(max(dot(reflect(-seeing,normal),oblique),0.),13.);
+      float gleam=beeswax*(.15+.85*closeCanopy);
+      #ifdef USE_MAP
+        vec2 rib=vec2(dFdx(diffuseColor.g),dFdy(diffuseColor.g));
+        vec2 furrow=clamp(.023*rib/max(length(fwidth(vMapUv)),.001),vec2(-.32),vec2(.32));
+        normal=normalize(normal+vec3(closeCanopy*furrow,0.));
+        diffuseColor.rgb*=1.+closeCanopy*clamp((diffuseColor.g-.147)*.72,-.1,.17);
+      #endif
       float sideLight=.17+.25*abs(dot(normal,oblique))+.36*max(0.,dot(normal,overhead));
       normal=normalize(normal*.55+overhead*${strength.toFixed(3)});
     `).replace('#include <opaque_fragment>',`
-      outgoingLight=outgoingLight*(.57+sideLight*.76)+diffuseColor.rgb*(.063+translucent);
+      outgoingLight=outgoingLight*(.57+sideLight*.76+gleam*.46)+diffuseColor.rgb*(.063+translucent*vec3(1.,.97,.58));
       #include <opaque_fragment>
     `)
   }

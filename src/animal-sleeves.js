@@ -1,4 +1,4 @@
-import {Tailor,cloth,contrast,trim,hide,glove,metal,stripe,rib,seam,fur,badge,sides,paw,tint,dark} from './animal-tailor.js'
+import {Tailor,cloth,contrast,trim,hide,glove,metal,stripe,rib,seam,fur,thread,badge,sides,paw,tint,dark} from './animal-tailor.js'
 
 function chevron(q,s,x,y){
   const p=q.p.length
@@ -7,19 +7,19 @@ function chevron(q,s,x,y){
   q.turn(p,x,y,0,0,-90*s,0)
 }
 function crest(q,id,s){
-  const y=-48,x=117*s
+  const y=-48,x=113*s
   if(id===0)chevron(q,s,x,y)
   else if(id===1||id===5||id===7||id===8||id===10){
     q.pad(id===1?trim:id===8?badge:contrast,x,y,0,135,99,21,23,0,-s*90)
-    if(q.high)q.pad(id===1?trim:badge,s*128,y,0,99,19,8,6,0,-s*90)
+    if(q.high)q.pad(id===1?trim:badge,s*124,y,0,99,19,8,6,0,-s*90)
   }else if(id===2||id===6||id===9){
     const c=id===9?trim:id===2?badge:contrast
     q.pad(c,x,y+14,0,166,127,44,32,0,-s*90)
-    q.pad(id===9||id===2?hide:metal,s*137,y+16,0,113,62,20,16,0,-s*90)
-    q.pad(id===9?trim:stripe,s*147,y+14,0,57,19,14,8,0,-s*90)
+    q.pad(id===9||id===2?hide:metal,s*133,y+16,0,113,62,20,16,0,-s*90)
+    q.pad(id===9?trim:stripe,s*143,y+14,0,57,19,14,8,0,-s*90)
   }else{
     q.pad(hide,x,y,0,114,103,27,22,0,-s*90)
-    for(let i=0;i<2;i++)q.pad(i?trim:stripe,s*131,y+5-20*i,0,71-17*i,13,9,6,0,-s*90)
+    for(let i=0;i<2;i++)q.pad(i?trim:stripe,s*127,y+5-20*i,0,71-17*i,13,9,6,0,-s*90)
   }
 }
 export function makeSleeve(quality,id){
@@ -43,7 +43,13 @@ export function makeSleeve(quality,id){
     for(const s of sides)crest(q,id,s)
     if(q.high){
       q.arc(tint(color,.596),-134,233,248,0,0,3)
-      q.arc(tint(color,.716),-187,232,244,0,0,3)
+      q.collarStitch(tint(thread,.786),-152,243,258,0,48,.857,2.08)
+      q.collarStitch(tint(band,.731),-171,241,258,0,48,.857,2.08)
+      for(const s of sides){
+        const path=q.panelLine(s*1.67,7,13,.88)
+        q.cord(tint(color,.564),path,2.27,5)
+        q.stitch(tint(color,1.11),q.panelLine(s*1.494,7,13,1.47),1.99,9.1)
+      }
       q.pipe(tint(color,.522),[[0,72,77],[0,45,112],[0,-25,126],[0,-137,124]],2.82)
       q.stitch(tint(color,.601),[[0,-193,118],[0,-247,116],[0,-312,104]],2,9.4)
     }
@@ -85,10 +91,19 @@ export function makeElbow(quality,id){
     }
     if(!bare&&q.high){
       q.arc(tint(color,.587),-188,w,w,0,0,3.76)
-      q.arc(tint(fabric,.748),-265,178,184,0,0,2.78,-.5,.5,.948)
-      q.arc(tint(fabric,.657),-211,191,196,0,0,2.11,-.5,.5,.948)
+      q.collarStitch(tint(thread,.648),-262,185,191,0,42,.962)
+      q.collarStitch(tint(thread,.711),-216,196,199,0,42,.969)
     }
     if(bare)q.band(hide,-212,193,196,34)
+    if(q.high){
+      q.collarStitch(tint(fabric,.662),-242,191,195,0,35,.949,24)
+      if(bare)q.collarStitch(tint(thread,.79),-214,197,201,0,42)
+      if(!bare)for(const s of sides){
+        const path=q.panelLine(s*1.826,3,rolled?7:10,.96)
+        q.cord(tint(color,.582),path,2.51,5)
+        q.stitch(tint(color,1.04),q.panelLine(s*1.671,3,rolled?7:10,1.61),1.94,9.27)
+      }
+    }
   }
   return q.finish()
 }
@@ -102,15 +117,17 @@ function finger(q,c,s,i,peace,fist){
     return
   }
   if(fist||peace){
-    const y=-113+2*i
-    q.loft(c,[[y-38,11,13,z,-s*17],[y-35,42,31,z,-s*16],[y-27,77,38,z,-s*14],
-      [y-13,103,41,z,-s*9],[y+9,117,45,z,-s*5],[y+32,108,43,z,-s*7],[y+45,78,31,z,-s*9]],12,.858)
+    const y=[-111,-117,-113,-108][i],shift=1.32*(i-1.5)
+    q.loft(c,[[y-39,16,17,z+shift,-s*25],[y-36,51,31,z+shift,-s*19],[y-28,88,39,z+shift,-s*16],
+      [y-15,107,41,z+shift,-s*10],[y,116,41,z,-s*6],[y+8,113,38,z,-s*2,.736],
+      [y+14,111,41,z,-s*2],[y+32,107,43,z,-s*5],[y+45,78,31,z,-s*9]],12,.814)
     return
   }
   const y=[-165,-173,-167,-151][i]
-  const curl=[18,21,26,31][i]
-  q.loft(c,[[y,9,8,z,-s*curl],[y+4,30,28,z,-s*(curl-1)],[y+14,41,39,z,-s*(curl-4)],
-    [y+30,47,42,z,-s*(curl-13)],[-103,58,42,z,s*7],[-85,71,44,z,s*4],[-64,51,38,z]],12,.979)
+  const curl=[22,27,35,41][i],lean=(i-1.3)*4
+  q.loft(c,[[y,12,12,z+lean,-s*curl],[y+4,27,24,z+lean,-s*(curl-1)],[y+13,39,35,z+lean,-s*(curl-6)],
+    [y+22,42,36,z+lean,-s*(curl-16)],[y+29,42,35,z+lean*.71,-s*(curl-22),.794],
+    [y+37,47,39,z+lean*.56,s*(23-curl*.67)],[-103,55,42,z,s*7],[-85,69,43,z,s*4],[-64,51,38,z]],12,.896)
 }
 export function makePaw(side,style){
   const q=new Tailor(1),s=side,peace=style==='peace',fist=style==='fist',bare=style==='bare'
@@ -139,6 +156,13 @@ export function makePaw(side,style){
     q.pad(dark,s*x,-62,-1,112,74,21,22,-5,-s*90)
     q.pad(trim,s*(x+12),-62,0,87,51,15,17,-5,-s*90)
     q.pad(tint(trim,.691),s*(x+18),-66,0,53,8,4,4,-5,-s*90)
+    const start=q.p.length
+    for(const side of sides){
+      q.stitch(tint(thread,.634),[[-37,-62+side*30,-11],[37,-62+side*30,-11]],1.466,7.3)
+      q.oval(metal,side*33,-61,-19,7.66,7.66,3.42,6)
+    }
+    q.turn(start,0,-62,0,-5,-s*90,0)
+    for(let i=start;i<q.p.length;i+=3)q.p[i]+=s*x*.001
   }
   return q.finish()
 }

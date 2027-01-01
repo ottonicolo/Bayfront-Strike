@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {species} from './species.js'
+import {layGuardCoat} from './animal-coat.js'
 import {forms} from './animal-forms.js'
 import {packed} from './animal-mesh.js'
 import {spline,lerp,smooth,clamp,faceSurface,widthAt} from './portrait-form.js'
@@ -266,7 +267,9 @@ export function makeAnimal(quality,id){
     const normal=Array.from(normals.array)
     groom(id,p,normal,uv,angle,blend,coat,tri)
     g.setAttribute('position',new T.Float32BufferAttribute(p,3))
-    g.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
+    const compact=new Int16Array(normal.length)
+    for(let i=0;i<normal.length;i++)compact[i]=Math.round(normal[i]*32767)
+    g.setAttribute('normal',new T.BufferAttribute(compact,3,true))
     g.setIndex(tri)
   }
   g.setAttribute('uv',surfaceUV(uv,2))
@@ -284,7 +287,7 @@ function groom(id,p,n,uv,views,blend,coat,tri){
   const tip=new T.Vector3(),base=new T.Vector3(),normal=new T.Vector3()
   const {ears}=forms[id],ear=ears.at(-1)
   const volume=[.91,1.11,1.08,.92,1.12,.94,1.09,.78,1.12,1.16,.96,1.13][id]
-  const quota=1180+Math.round(175*volume)
+  const quota=1510+Math.round(225*volume)
   let strands=0
   for(let i=0;i<4800&&strands<quota;i++){
     const j=3*Math.floor(rand()*limit)
@@ -307,18 +310,18 @@ function groom(id,p,n,uv,views,blend,coat,tri){
     flow.normalize().addScaledVector(face,-flow.dot(face)).normalize()
     if(!flow.lengthSq())continue
     side.crossVectors(face,flow).normalize()
-    const length=volume*(.0031+rand()*.0034)*(cheek?1.13:1)
-    const width=.00039+rand()*.00037
+    const length=Math.min(.00886,volume*(.00421+rand()*.00315)*(cheek?1.31:1))
+    const width=.000466+rand()*.00049
     const bundle=cheek?3:rand()<.74?2:1
     const fan=(rand()-.5)*.27
     for(let blade=0;blade<bundle&&strands<quota;blade++,strands++){
       const s=blade===0?0:blade===1?-1:1
       const h=length*(s?.58+.34*rand():1)
-      const spread=s*.00098
+      const spread=s*.00116
       const thick=width*(s?.63:1)
-      base.copy(root).addScaledVector(side,spread).addScaledVector(face,-.00112)
+      base.copy(root).addScaledVector(side,spread).addScaledVector(face,-.00064)
       tip.copy(root).addScaledVector(flow,h).addScaledVector(side,spread+h*(fan+.094*s))
-      tip.addScaledVector(face,h*(.34+.21*rand()))
+      tip.addScaledVector(face,h*(.466+.211*rand()))
       normal.copy(face).addScaledVector(flow,.21).addScaledVector(side,.083*s).normalize()
       const index=p.length/3
       for(let k=0;k<3;k++){
@@ -336,7 +339,9 @@ function groom(id,p,n,uv,views,blend,coat,tri){
         }
         coat.push(1,at(coat,4,1),k===2?1:.08,at(coat,4,3))
       }
-      tri.push(index,index+1,index+2,index+2,index+1,index)
+      tri.push(index,index+1,index+2)
+      if(Math.abs(face.z)<.49||part===1)tri.push(index+2,index+1,index)
     }
   }
+  layGuardCoat(id,p,n,uv,views,blend,coat,tri,limit,rand,portraitPoint)
 }

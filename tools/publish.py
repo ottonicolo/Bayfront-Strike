@@ -6,7 +6,7 @@ import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 SITE=ROOT/'site'
-PUBLIC=['lobby.js','map-worker.js','party.css','divine.css','app.js','app.js.LEGAL.txt','index.html','style.css','cjk.woff2','icon.svg','NOTICE.txt','FONT.txt','BARLOW.txt',
+PUBLIC=['couture-gpt.bin','couture-claude.bin','couture-gemini.bin','lobby.js','map-worker.js','party.css','divine.css','app.js','app.js.LEGAL.txt','index.html','style.css','cjk.woff2','icon.svg','NOTICE.txt','FONT.txt','BARLOW.txt',
         'cover.jpg','wordmark.svg','wordmark-zh.svg','animals.webp','campaign.webp','royale.webp','display.woff2','badge.woff2','label.woff2','reflections/0.cube',
         'atlas.webp','cartography.css','atelier.webp','locker.css','gear-body.webp','gear-head.webp','gear-pack.webp','gear-pants.webp','gear-fx.webp',
         'bounce.bin','city.bin','skyline.bin','timber.bin','district.bin','shore.bin']

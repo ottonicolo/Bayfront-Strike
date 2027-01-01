@@ -146,6 +146,9 @@ function weapon(type,{box,shell,pin,slide}){
   for(const s of [-1,1]){
     box(glass,s*(w*.5+7),16,-g-43,4,19,83)
     box(lens,s*(w*.5+10),16,-g-18,3,7,23)
+    box(trim,s*(w*.5+10),16,-g-56,3,6,37)
+    box(brass,s*(w*.5+10),16,-g-78,3,9,5)
+    box(titanium,s*(w*.5+4),45,-g-15,4,6,81)
     pin(titanium,s*(w*.5+2),-25,-g-76,10,8,'x',8)
     pin(rubber,s*(w*.5+7),-25,-g-76,5,3,'x',6)
   }
@@ -189,6 +192,7 @@ function weapon(type,{box,shell,pin,slide}){
       pin(glass,0,104,sightZ+129*s,40,8,'z',12)
       pin(trim,0,104,sightZ+134*s,27,4,'z',12)
       box(graphite,0,85,sightZ+53*s,77,60,18)
+      box(lens,s*14,124,sightZ+136*s,8,4,4)
     }
     pin(joint,0,141,sightZ,22,27,'y')
     pin(titanium,0,104,sightZ,17,94)
@@ -196,6 +200,8 @@ function weapon(type,{box,shell,pin,slide}){
     const top=pistol?104:124
     for(const s of [-1,1])box(joint,s*29,(top+62)/2,sightZ,11,top-62,47)
     box(graphite,0,top,sightZ,67,12,47)
+    for(const s of [-1,1])box(lens,s*29,top-13,sightZ+24,5,13,3)
+    box(trim,0,top+6,sightZ,49,3,21)
     box(lens,0,top-14,sightZ-20,9,10,5)
     box(paint,0,71,sightZ+16,36,8,13)
   }
@@ -308,6 +314,8 @@ function distantWeapon({box}){
   box(rubber,0,3,-679,42,40,292)
   box(steelTip,0,77,-311,65,61,173)
   box(trim,0,19,-482,84,34,126)
+  box(lens,0,16,-317,84,17,97)
+  box(titanium,0,3,-804,57,53,35)
   for(const s of [-1,1])box(rubber,s*56,-94,-376+s*114,76,103,115)
 }
 const steelTip=coat(0x455964,.49,.36)

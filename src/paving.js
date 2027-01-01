@@ -66,10 +66,18 @@ function lawnMaterial(){
       vec3 raw=diffuseColor.rgb;
       float coat=valueNoise(p*.963)*.221+valueNoise(p*.213)*.327+valueNoise(p*.061)*.236;
       float dry=valueNoise(p*.532+74.6);
-      float blades=(valueNoise(p*161.)-.5)*.285*(1.-smoothstep(.3,6.5,length(vViewPosition)));
+      float bladeView=1.-smoothstep(.002,.013,length(fwidth(p)));
+      float blades=(valueNoise(p*161.)-.5)*.32*bladeView;
+      vec3 shoot=texture2D(map,mat2(.913,-.407,.407,.913)*p*4.91).rgb;
+      float thatch=clamp((shoot.g-.185)*1.84,-.22,.356)*bladeView;
       vec3 mixGrass=mix(raw*vec3(.984,.804,.701),tuft*vec3(.81,.664,.881),.085+.32*dry);
       vec3 lived=vec3(.019,.012,.003)*max(.0,dry-.32);
-      diffuseColor.rgb=(mixGrass+lived)*(.544+coat+blades+.36*(valueNoise(p*8.73)-.5)+.45*(valueNoise(p*22.61)-.5));
+      diffuseColor.rgb=(mixGrass+lived)*(.544+coat+blades+thatch+.36*(valueNoise(p*8.73)-.5)+.45*(valueNoise(p*22.61)-.5));
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      float thickness=thatch+blades;
+      vec2 crown=vec2(dFdx(thickness),dFdy(thickness));
+      normal=normalize(normal-vec3(clamp(crown*.63,vec2(-.3),vec2(.3)),0.));
     `)
   }
   return m

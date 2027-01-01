@@ -55,7 +55,19 @@ export class Tailor extends SuitPart{
       this.p[i+2]=point.z+z*.001
     }
   }
+  panelLine(index,lo,hi,relief=1.68){
+    const {start,count}=this.shell
+    const at=(row,col)=>new T.Vector3().fromArray(this.p,(start+row*count+(col+count)%count)*3).multiplyScalar(1000)
+    const path=[],i=Math.floor(index)
+    const angle=tau*index/count
+    for(let row=lo;row<=hi;row++){
+      const p=at(row,i).lerp(at(row,i+1),index-i)
+      path.push([p.x+relief*Math.sin(angle),p.y,p.z-relief*Math.cos(angle)])
+    }
+    return path
+  }
   puff(c,rows,f=1,p=.842,n=this.steps(20,10,6)){
+    if(this.high&&!this.shell)this.shell={start:this.p.length/3+n,count:n}
     this.loft(c,rows,n,p,(pt,t,j,u,v)=>{
       const k=f*(this.high?1:.58)*Math.min(1,j*.73,(rows.length-1-j)*.73)
       const phase=pt.y*.046+Math.cos(t*2.6)
@@ -115,6 +127,27 @@ export class Tailor extends SuitPart{
       [[y-h*.5,w-r,d-r,z,x,.618],[y-h*.5+r,w,d,z,x,.909],[y+h*.5-r,w,d,z,x],[y+h*.5,w-r,d-r,z,x,.834]]:
       [[y-h*.5,w,d,z,x,.773],[y+h*.5,w,d,z,x]],this.steps(18,10,6),p)
   }
+  arc(c,y,w,d,z,x,r,from=-.5,to=.5,p=.87){
+    if(!this.high)return super.arc(c,y,w,d,z,x,r,from,to,p)
+    const points=[],segments=Math.max(5,Math.round(32*(to-from)))
+    for(let i=0;i<=segments;i++){
+      const t=tau*(from+(to-from)*i/segments)
+      points.push([x+unit(Math.sin(t),p)*w*.5,y,z-unit(Math.cos(t),p)*d*.5])
+    }
+    this.pipe(c,points,r,4)
+  }
+  collarStitch(c,y,w,d,z=0,n=48,p=.854,height=2.4){
+    if(!this.high)return
+    for(let i=0;i<n;i++){
+      const t0=tau*(i+.081)/n,t1=tau*(i+.794)/n
+      const point=(t,v)=>new T.Vector3(unit(Math.sin(t),p)*w*.5,y+v*height*.5,z-unit(Math.cos(t),p)*d*.5)
+      this.face(c,[point(t0,-1),point(t0,1),point(t1,1),point(t1,-1)],.93+.07*Math.cos(t0))
+    }
+  }
+  cord(c,path,r=2.1,steps=5){
+    if(!this.high)return
+    this.pipe(c,path,r,steps)
+  }
   buckle(c,x,y,z,w=58,h=41,ry=0,rz=0){
     const n=this.p.length
     if(this.high){
@@ -136,6 +169,10 @@ export class Tailor extends SuitPart{
       this.pad(tint(c,.756),x,y+h*.274,front,w+1,h*.421,18,9,-6)
       this.pad(kind===1?stripe:kind===2?badge:trim,x,y+h*.213,front-11,kind===1?w*.59:tab,kind===1?11:h*.402,8,5)
       if(this.high){
+        for(const side of sides){
+          const u=x+side*w*.408
+          this.stitch(tint(thread,.615),[[u,y-h*.279,front-1.14],[u,y+h*.053,front-1.14]],1.57,8.6)
+        }
         if(kind!==1)this.oval(metal,x,y+h*.121,front-15,10,10,6,6)
         this.pipe(tint(c,.51),[[x-w*.345,y-h*.29,front+1],[x+w*.345,y-h*.29,front+1]],2.16,5)
         this.stitch(thread,[[x-w*.391,y-h*.337,front-.65],[x+w*.391,y-h*.337,front-.65]],1.14,6.8)

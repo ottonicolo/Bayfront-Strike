@@ -57,6 +57,8 @@
 
 選擇**神**，每位角色都有固定服裝、專屬特效和獨立指引，生命值 2,000，技能冷卻 3 秒。GPT 按住左鍵發射光束。Gemini 按左鍵發射帶濺射傷害的星彈。Claude 點擊地面施放範圍攻擊。
 
+<p align="center"><img width="100%" src="docs/readme/couture.webp" alt="GPT、Gemini 和 Claude 的遊戲模型"></p>
+
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;god=GPT"><img width="32%" src="site/covers/gpt.webp" alt="GPT"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;god=Gemini"><img width="32%" src="site/covers/gemini.webp" alt="Gemini"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;god=Claude"><img width="32%" src="site/covers/claude.webp" alt="Claude"></a></p>
 
 著地後連按兩下 `Space` 開關飛行，按住 `Space` 上升，按住 `Ctrl` 下降。神著地免傷。基本操作和三位角色的指引都可在**設定**中重溫。

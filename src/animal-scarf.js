@@ -10,10 +10,10 @@ const weave=[
 
 function coiled(q,id){
   const [low,high,radius,turns,direction]=weave[id]
-  const n=q.steps(36,15)
+  const n=q.steps(38,15),edges=[]
   const compact=id===0||id===2||id===9||id===11
   const rows=q.high?
-    [[0,-24,.41],[.061,-10,.562],[.166,-2,.776],[.394,2,.938],[.69,1,.997],[.879,-2,.913],[.951,-9,.632]]:
+    [[0,-24,.41],[.061,-10,.562],[.166,-2,.776],[.329,2,.938],[.475,.8,.939],[.69,2,.997],[.879,-2,.913],[.951,-9,.632]]:
     [[0,-13,.638],[.207,-1,.846],[.68,1,.99],[.94,-6,.866]]
   for(let k=0;k<turns;k++){
     for(let j=0;j<rows.length;j++){
@@ -33,10 +33,12 @@ function coiled(q,id){
         const r=radius+offset+5.54*relief-4.9*pucker+Math.sin(a+phase)*4.7
         const drop=compact?32:17
         const z=v<0?r-23:r+front*(drop*rolls+4.3*relief)
-        const p=new T.Vector3(u*r,y+3.12*relief+1.51*pucker,-v*z)
-        p.shade=.961+.091*relief-.089*pucker
+        const fluting=q.high?1.941*Math.sin(t*8.74+1.33*relief+2*a)*Math.sin(Math.PI*t):0
+        const p=new T.Vector3(u*(r+fluting),y+3.12*relief+1.51*pucker,-v*(z+fluting))
+        p.shade=.961+.091*relief-.089*pucker+fluting*.039
         pts.push(p)
       }
+      if(q.high&&j===2&&k<2)edges.push(pts)
       if(!k&&!j)q.face(silk,pts,.43)
       q.grid(silk,pts,shade,k>0||j>0)
     }
@@ -48,6 +50,15 @@ function coiled(q,id){
   }
   q.grid(silk,rim,.695)
   q.face(silk,rim.reverse(),.68)
+  for(const ring of edges){
+    const line=[]
+    for(let i=0;i<=n;i++){
+      const a=tau*i/n,point=ring[i%n]
+      line.push([point.x+Math.sin(a)*1.18,point.y,point.z-Math.cos(a)*1.18])
+    }
+    q.cord(tint(silk,.731),line,2.04,4)
+    q.stitch(tint(thread,.644),line.map(([x,y,z])=>[x*1.008,y+1.678,z*1.008]),1.478,16.21)
+  }
 }
 
 function standing(q,c,accent,high){
@@ -84,7 +95,7 @@ function streamer(q,id,short=false){
   const first=q.p.length/3
   const divisions=across*2+2
   const drop=id===8?202:id===6?117:short?99:24
-  const cords=[]
+  const cords=[],edges=[[],[]]
   for(let j=0;j<=count;j++){
     const t=j/count
     const x=sign*(78+len*456*t)
@@ -101,6 +112,7 @@ function streamer(q,id,short=false){
       const p=new T.Vector3(x+sign*t*(10*Math.sin(2.4*u+t*8)-u*13)-sign*5*u,
         y+.5*w*u*Math.cos(twist)+b*Math.sin(twist),z+.5*w*u*Math.sin(twist)-b*Math.cos(twist))
       p.drift=t
+      if(q.high&&(i===0||i===across))edges[Number(i===across)].push(p)
       ring.push(p)
       shade.push((.84+.16*t)*(.933+.063*Math.sin(2.39*u-6.81*t))*(i===1||i===across-1?.913:1))
     }
@@ -121,6 +133,12 @@ function streamer(q,id,short=false){
         else q.ids.push(a,b,d,b,d-1,d)
       }
     }
+  }
+  if(q.high&&!short)for(const line of edges){
+    const offset=q.p.length/3
+    q.cord(tint(flying,.647),line.map(p=>p.toArray()),2.97,4)
+    const end=q.p.length/3
+    for(let j=offset;j<end;j++)q.tex[4*j]=Math.max(0,Math.min(1,(Math.floor((j-offset)/4)-1)/count))
   }
   if(q.high&&id===8&&!short){
     for(let i=0;i<across;i++){
@@ -179,6 +197,7 @@ function hood(q,id){
       p.z+=Math.sin(4*t-j*.54)*11
     })
   if(q.high){
+    q.cord(tint(c,.597),[[0,329,218],[0,369,264],[0,431,264],[0,452,249],[0,507,218]],3.372)
     for(const s of [-1,1]){
       const x=102*s
       q.oval(metal,x,472,-176,24,21,12,8)

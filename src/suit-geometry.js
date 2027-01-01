@@ -210,12 +210,14 @@ export class SuitPart{
     }
   }
   arc(c,y,w,d,z,x,radius,from=-.5,to=.5,p=.87){
-    const path=[],count=Math.max(3,Math.round((to-from)*(this.high?32:14)))
+    const cord=this.constructor===SuitPart&&radius<=5
+    const segments=cord&&Math.max(w,d)<225?24:32
+    const path=[],count=Math.max(3,Math.round((to-from)*(this.high?segments:14)))
     for(let i=0;i<=count;i++){
       const angle=(from+(to-from)*i/count)*tau
       path.push([x+unit(Math.sin(angle),p)*w*.5,y,z-unit(Math.cos(angle),p)*d*.5])
     }
-    this.pipe(c,path,radius,this.high?6:4)
+    this.pipe(c,path,radius,this.high?cord?5:6:4)
   }
   strap(c,nodes,width,bias=0){
     for(let i=1;i<nodes.length;i++){
@@ -226,14 +228,21 @@ export class SuitPart{
   }
   finish(){
     const g=new T.BufferGeometry(),count=this.p.length/3
-    const shell=new Float32Array(count*4).fill(100)
-    for(const [start,w,h] of this.rectangles)shell.set([0,0,w,h,w,0,0,h,w,h,0,0,0,h,w,0],start*4)
+    const human=this.constructor===SuitPart
+    const wide=human&&this.rectangles.some(([,w,h])=>Math.max(w,h)>255)
+    const Edges=human?(wide?Uint16Array:Uint8Array):Float32Array
+    const shell=new Edges(count*4).fill(100)
+    for(const [start,w,h] of this.rectangles){
+      const x=human?Math.round(w):w,y=human?Math.round(h):h
+      shell.set([0,0,x,y,x,0,0,y,x,y,0,0,0,y,x,0],start*4)
+    }
     g.setAttribute('position',new T.Float32BufferAttribute(this.p,3))
     g.setAttribute('color',new T.Float32BufferAttribute(this.col,3))
-    g.setAttribute('coating',new T.Float32BufferAttribute(this.mat,4))
+    const finish=human?new T.BufferAttribute(Uint8Array.from(this.mat,x=>Math.round(255*Math.max(0,Math.min(1,x)))),4,true):new T.Float32BufferAttribute(this.mat,4)
+    g.setAttribute('coating',finish)
     g.setAttribute('textile',new T.Float32BufferAttribute(this.tex,4))
     g.setAttribute('margins',new T.BufferAttribute(shell,4))
-    g.setAttribute('travel',new T.BufferAttribute(new Float32Array(this.p.length),3))
+    g.setAttribute('travel',new T.BufferAttribute(human?new Uint8Array(this.p.length):new Float32Array(this.p.length),3))
     g.setIndex(this.ids)
     g.computeVertexNormals()
     if(this.detail)this.contact(g)

@@ -105,6 +105,12 @@ export function screens(bay,base=11.31,ceiling=16,options={}){
         for(const y of [.74,1.46])bay.box('frame/solid',grip,base+y,b+.077,.025,.024,.119,silver)
         bay.post('frame/solid',grip,base+1.1,b+.134,.014,.815,0xe6e7dc,10)
         bay.box('frame',u,windowTop-.076,b+.03,unit-.014,.123,.071,0x64625b,'FRLTD')
+        for(const alt of [.74,1.46]){
+          bay.box('frame',grip,base+alt,b+.032,.089,.106,.037,dark,'FRLTD')
+          bay.box('frame',grip,base+alt,b+.055,.068,.072,.014,silver,'FRLTD')
+        }
+        bay.box('frame',u,windowTop-.089,b+.093,.447,.077,.067,dark,'FRLTD')
+        bay.box('frame',u,windowTop-.089,b+.13,.319,.052,.014,silver,'FRLTD')
         bay.zone.stats.doors++
       }
       bay.box('frame',u,base+1.224,b+(shallow?.003:.012),unit-.078,.03,.01,0xb7b3a4,'F')
@@ -116,6 +122,8 @@ export function screens(bay,base=11.31,ceiling=16,options={}){
     if(!entry){
       bay.box('stone/solid',x,(base+sill)*.5,depth,step-.15,sill-base,depth+.24,0xc2b6a5,'FTD')
       bay.box('frame',x,sill+.014,depth+.17,step-.13,.041,.203,0x9c9284,'FTD')
+      bay.box('frame',x,sill-.023,depth+.264,step-.137,.034,.023,0x574a41,'FD')
+      for(const s of [-1,1])bay.box('frame',x+s*step*.319,sill+.013,depth+.273,.091,.012,.009,dark,'F')
     }
     bay.box(arcade?'plaster':'brick',x,(top+ceiling)/2,depth,step,ceiling-top,.22,0xf9f0e7,'FTD')
     if(j===0)bay.box('brick/solid',at+.033,base+height/2,depth-.023,.259,height,.46,0xfcece5)
@@ -133,6 +141,8 @@ export function colonnade(bay,base=11.31,ceiling=16,options={}){
     bay.post('frame',x,base+.09,-inset,radius+.011,.18,0x626059,24)
     bay.post('frame',x,base+.178,-inset,radius+.023,.025,0xb3b0a6,24)
     bay.post('frame',x,ceiling-.061,-inset,radius+.043,.122,0x868079,24,radius+.134)
+    bay.post('frame',x,base+.21,-inset,radius+.014,.018,0x3c3936,24)
+    bay.post('frame',x,ceiling-.155,-inset,radius+.017,.019,0x766e69,24)
     bay.zone.stats.columns++
   }
   const spacing=width/(count-1)

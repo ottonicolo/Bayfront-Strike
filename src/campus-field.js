@@ -1,43 +1,20 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {medicalCase} from './medical-case.js'
 import {placement} from './field.js'
 import {royaleRules} from './royale.js'
 import {building} from './places.js'
 import {sameSpace,storey} from './storeys.js'
 
-const ink=0x192e3a,gunmetal=0x354855,bone=0xe3e5df,mint=0x50f4d8
-
-function caseBody(){
-  const parts=[]
-  function part(x,y,z,w,h,d,rgb){
-    const geo=new T.BoxGeometry(w,h,d).translate(x,y,z)
-    const colors=new Float32Array(geo.attributes.position.count*3),c=new T.Color(rgb)
-    for(let i=0;i<colors.length;i+=3)c.toArray(colors,i)
-    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    parts.push(geo)
-  }
-  part(0,.185,0,.742,.29,.486,ink)
-  part(0,.207,0,.767,.21,.503,0x158681)
-  part(0,.323,0,.769,.046,.51,mint)
-  part(0,.396,0,.753,.107,.492,bone)
-  for(const side of [-1,1]){
-    part(side*.286,.254,0,.084,.459,.548,gunmetal)
-    part(side*.286,.316,0,.049,.139,.573,0x80979e)
-    part(0,.464,side*.005,.205,.026,.07,ink)
-    part(0,.188,side*.259,.266,.152,.024,bone)
-    part(0,.188,side*.274,.147,.046,.012,0x04726a)
-    part(0,.188,side*.274,.047,.128,.013,0x04726a)
-    part(side*.395,.236,0,.033,.102,.222,gunmetal)
-  }
-  part(0,.465,0,.064,.025,.207,ink)
-  return mergeGeometries(parts)
-}
-
 export function supplies(group){
   const capacity=royaleRules.supplies+royaleRules.players+64
-  const props=new T.InstancedMesh(caseBody(),new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.143}),capacity)
+  const props=medicalCase(capacity)
   const clock={value:0}
-  const badges=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+  const symbols=new T.BufferGeometry()
+  const positions=[]
+  for(const layer of [1,0])for(const [x,y] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]])positions.push(x,y,layer)
+  symbols.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  symbols.setIndex([0,1,2,0,2,3,4,5,6,4,6,7])
+  const badges=new T.InstancedMesh(symbols,new T.ShaderMaterial({
     uniforms:{clock},transparent:true,depthWrite:false,
     vertexShader:`
       varying vec2 symbol;
@@ -45,6 +22,11 @@ export function supplies(group){
       uniform float clock;
       void main(){
         symbol=position.xy*2.;
+        if(position.z>.5){
+          power=-1.;
+          gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position.x*1.38,.003,-position.y*1.16,1.);
+          return;
+        }
         vec4 base=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
         float pulse=sin(clock*3.+instanceMatrix[3].x*.13);
         power=(1.-smoothstep(38.,86.,-base.z))*(.89+.11*pulse);
@@ -57,6 +39,13 @@ export function supplies(group){
       varying float power;
       void main(){
         vec2 uv=abs(symbol);
+        if(power<0.){
+          vec2 delta=max(uv*vec2(.69,.58)-vec2(.342,.218),vec2(0.));
+          float d=length(delta);
+          float shade=.42*(1.-smoothstep(.015,.122,d))+.22*(1.-smoothstep(.0,.277,d));
+          gl_FragColor=vec4(.035,.039,.048,shade);
+          return;
+        }
         float t=uv.x+uv.y;
         float px=max(.01,fwidth(t));
         float disc=1.-smoothstep(.91-px,.91+px,t);

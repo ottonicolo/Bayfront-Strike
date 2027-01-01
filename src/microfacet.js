@@ -13,7 +13,7 @@ vec3 claySurface(vec2 uv,float height,sampler2D baked,sampler2D grit,sampler2D f
   vec2 du=dFdx(uv),dv=dFdy(uv);
   vec2 w=(abs(du)+abs(dv))*.9;
   float footprint=max(w.x,w.y);
-  float near=1.-smoothstep(.002,.018,footprint);
+  float near=1.-smoothstep(.003,.023,footprint);
   grid.x+=.5*mod(floor(grid.y)+1.,2.);
   vec2 id=floor(grid);
   float seed=hash2(id);
@@ -23,7 +23,10 @@ vec3 claySurface(vec2 uv,float height,sampler2D baked,sampler2D grit,sampler2D f
   vec2 span=vec2(.225,.075)*(.5-abs(fract(grid)-.5));
   float grain=texture2D(grit,uv*4.977).r;
   float tooth=texture2D(grit,uv*vec2(14.12,17.71)).g;
-  float crack=min(span.x,span.y)+.00069*(grain-.36);
+  vec2 mould=max(vec2(.0085)-span,vec2(0.));
+  float crack=min(min(span.x,span.y),.0085-length(mould))+.00128*(grain-.36)+.00052*(tooth-.3);
+  float top=step(span.y,span.x);
+  float lip=mix(sign(.5-fract(grid.x))*.38,sign(fract(grid.y)-.5),top);
   float blur=max(.00016,.46*footprint);
   float edge=smoothstep(.0018-blur,.0046+blur,crack);
   float joint=(1.-edge)*near;
@@ -33,10 +36,15 @@ vec3 claySurface(vec2 uv,float height,sampler2D baked,sampler2D grit,sampler2D f
   float soot=weatherAt(uv*.9,height,damp);
   float variation=1.-smoothstep(.021,.079,footprint);
   color*=vec3(.883,.88,.872)+salt*.36+chip*(.268*near+.084)+tone*vec3(.46,.55,.578)*variation;
-  color=mix(color,vec3(.208,.173,.133)*(.709+grain),joint*.31);
-  patinaDepth=near*(.00248*edge+.00032*chip+.00035*color.r+.00012*tone*edge);
-  patinaGloss=mix(.852,.682,edge)+.087*salt-.176*chip;
-  return color*soot*(1.-.12*joint-.264*rim*near);
+  float sand=clamp(.836+grain*.38+tooth*.154,.79,1.29);
+  color=mix(color,vec3(.201,.171,.143)*sand,joint*.58);
+  float bevel=(1.-smoothstep(.003,.009+blur,crack))*edge;
+  float glaze=(.51+tone)*near*clamp(.63+tooth,0.,1.);
+  color*=1.+near*(.26*lip*bevel-.108*rim)-.066*glaze;
+  color+=glaze*vec3(.012,.005,.002);
+  patinaDepth=near*(.0038*edge+.0005*chip+.00035*color.r+.00023*tone*edge+.00023*bevel);
+  patinaGloss=mix(.897,.671,edge)+.083*salt-.169*chip-.073*glaze;
+  return color*soot*(1.-.214*joint-.137*rim*near);
 }
 vec3 reliefNormal(vec3 pos,vec3 n,float height){
   vec3 dx=dFdx(pos),dy=dFdy(pos);

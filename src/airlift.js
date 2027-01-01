@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {aircraftSkin} from './transit-finish.js'
 import {dropPlane,dropRules} from './drop.js'
 
 const pi=Math.PI,tau=2*pi
@@ -163,7 +164,8 @@ function builder(){
     })
     const a1=row(a),b1=row(b)
     bridge(c,a1,b1)
-    if(cap){face(c,a1);face(c,b1.reverse())}
+    if(cap===true)face(c,a1)
+    if(cap)face(c,b1.reverse())
   }
   function done(){
     const g=new T.BufferGeometry()
@@ -231,6 +233,14 @@ function transport(near){
         const u=(x-1.18)/11.06
         const h=t<=.38?.42+(t-.19)*.06/.19:.48-(t-.38)*.19/.34
         return [s*x,1.571+.65*u+h*(.93-.63*u),-2.95+2.01*u+t*(4.66-2.88*u)]
+      }
+      for(const x of [2.64,3.38,5.17,6.91,7.79,9.58,10.89,11.78]){
+        for(const [a,b] of [[.19,.38],[.38,.72]]){
+          face(0x81949e,[point(x,a),point(x+.034,a),point(x+.034,b),point(x,b)])
+        }
+      }
+      for(const x of [3.36,6.9,8.85,10.77]){
+        rod(steel,point(x,.635),point(x,.716),.041,5,true)
       }
       for(const base of [.2,.416]){
         const tip=point(5.98,base),inner=point(5.98,base+.108)
@@ -305,9 +315,9 @@ function transport(near){
     for(let j=0;j<10;j++)box(brass,s*.972,-1.513,4.15+j*.566,.045,.024,.225)
     for(let j=0;j<5;j++){
       const z=-5.55+j*1.61
-      rod(trim,[s*1.88,.38,z],[s*1.962,.38,z],.31,12,true)
-      rod(steel,[s*1.96,.38,z],[s*1.978,.38,z],.266,12,true)
-      rod(glass,[s*1.977,.38,z],[s*2,.38,z],.22,12,true)
+      rod(trim,[s*1.88,.38,z],[s*1.962,.38,z],.31,12,'outer')
+      rod(steel,[s*1.96,.38,z],[s*1.978,.38,z],.266,12,'outer')
+      rod(glass,[s*1.977,.38,z],[s*2,.38,z],.22,12,'outer')
     }
     for(let j=0;j<4;j++){
       const z=4.28+j*.71
@@ -354,6 +364,16 @@ function transport(near){
         for(let j=0;j<3;j++){
           const u=j*.208,v=(j+1)*.208
           rod(0x9b9c99,[s*u,y-u*u*.306,z],[s*v,y-v*v*.306,z],.018,5)
+        }
+      }
+    }
+    for(const s of [-1,1]){
+      for(const z of [-4.22,-2.33,.17,3.6]){
+        const x=s*.57
+        box(steel,x,2.176,z,.251,.054,.493)
+        for(let i=0;i<4;i++){
+          const u=z-.137+i*.089
+          face(trim,[[x-.082,2.208,u],[x+.082,2.208,u],[x+.082,2.208,u+.046],[x-.082,2.208,u+.046]])
         }
       }
     }
@@ -449,6 +469,7 @@ function wing(level){
       continue
     }
     rod(trim,pilot,riser,.026,5)
+    if(level===2)for(const t of [.21,.36,.74])rod(brass,[s*(.236+.081*t),-.012+.54*t,.034-.138*t],[s*(.27+.081*t),-.012+.54*t,.034-.138*t],.032,4)
     if(level===2){
       rod(white,[s*.196,-.014,-.056],riser,.014,5)
       rod(alert,[s*.295,.39,-.106],[s*.355,.48,-.116],.024,5,true)
@@ -512,8 +533,7 @@ export function createAirlift(){
   const group=new T.Group(),craft=new T.Group()
   group.name='Air deployment';craft.name='Twin boom transport'
   group.add(craft)
-  const metal=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.49,metalness:.26})
-  const cloth=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.81,metalness:.035})
+  const metal=aircraftSkin(),cloth=aircraftSkin(true)
   const glow=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   const trail=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.36,depthWrite:false})
   const components=[],batches=[]

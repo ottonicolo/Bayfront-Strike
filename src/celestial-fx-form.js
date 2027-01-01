@@ -231,7 +231,7 @@ function signed(x,p){
 
 function sleeve(b,kind){
   const dark=kind===1
-  function cuff(rows,color,role,from=0,to=1,segments=40,soft=0){
+  function cuff(rows,color,role,from=0,to=1,segments=56,soft=0){
     b.panel(segments,rows.length-1,(u,w,j)=>{
       const [z,rx,ry,shade=1]=rows[j]
       const a=tau*mix(from,to,u)
@@ -247,8 +247,17 @@ function sleeve(b,kind){
     [edge+24,49,45,.95],[edge+53,46,42],[edge+85,46,41,.87],[edge+91,43,40,.7],
     [edge+101,50,45],[edge+148,54,47],[edge+162,51,45,.89],[edge+177,58,52],
     [edge+270,62,59],[edge+350,64,58]
-  ],cloth,role,0,1,44,1.04)
+  ],cloth,role,0,1,64,1.04)
   cuff([[edge-1,47,42,.51],[edge+1,51,46],[edge+3,51.45,46],[edge+5,50,45,.9]],dark?ink:0xe5c8c2,role)
+  for(let i=0;i<56;i++){
+    const s=i/56
+    cuff([[edge+7,51.8,46.75,.76],[edge+7.7,52.24,47.23],[edge+8.5,51.83,46.73,.86]],dark?0xb6a2df:0xffecdd,3,s,s+.011,3)
+    if(!(i%2)){
+      const start=dark?93:kind===0?18:17
+      const stop=dark?117:kind===0?41:28
+      cuff([[start,dark?36:31,dark?32:25,.64],[start+2,dark?37.6:32.8,dark?33:27],[stop,dark?39.6:34.5,dark?36.9:31.4,.85]],dark?0x47316b:kind===0?0x43394a:0xfbf0e2,kind===2?3:4,s,s+.013,3)
+    }
+  }
   if(dark){
     cuff([[86,29,26,.5],[91,36,32],[102,38,33],[117,39,36,.92],[131,38,35,.68]],0x332352,4)
     for(const side of [.075,.154])cuff([[134,51,46],[161,50,45],[202,48,43],[223,49,45],[239,52,47],[382,63,59]],0xf7eaff,3,side,side+.04,5)
@@ -284,7 +293,7 @@ function palm(b,kind){
     [-65,37,14.8],[-77,36.4,12.5],[-84,33,9],[-89,23,5.5],[-92,13,1.4],[-92.4,.15,.15]
   ]
   function shape(start,end,extra,c,role){
-    b.panel(36,end-start,(s,t,i)=>{
+    b.panel(52,end-start,(s,t,i)=>{
       const [z,r,d,l=1]=rows[start+i],a=tau*s
       const palm=Math.max(0,Math.min(1,-z*.028))
       const x=(r+extra)*signed(cos(a),1-.24*palm)
@@ -351,7 +360,7 @@ function finger(b,kind,index,assist){
     [.962,.643,.99],[.991,.339,.98],[1,.03,.97]
   ]
   const seam=thumb?6:5
-  function shell(first,last,extra,c,role,start=0,end=1,n=14){
+  function shell(first,last,extra,c,role,start=0,end=1,n=20){
     b.panel(n,last-first,(s,w,j)=>{
       const [t,rad,light]=rings[j+first],angle=tau*mix(start,end,s)
       const rr=extra+r*rad*(thumb?1-.27*t:1)
@@ -366,7 +375,26 @@ function finger(b,kind,index,assist){
     shell(0,seam,1.18,leather,5)
     shell(seam-1,seam,1.56,0x211d32,5)
   }
-  shell(13,16,.25,thumb?0xfbbcaf:0xffcfc2,13,.627,.873,7)
+  for(const j of thumb?[11]:[6,11]){
+    shell(j,j+1,.093,0xecab9e,1,.135,.364,9)
+    shell(j+1,j+2,.064,0xffdac3,1,.177,.344,8)
+  }
+  if(kind===2&&index===2){
+    shell(2,4,.51,0xba7433,2)
+    shell(2,3,.72,gold,2)
+  }
+  b.panel(14,12,(s,w)=>{
+    const t=.742+.217*w
+    const cap=Math.sqrt(Math.max(0,1-(2*w-1)**4))
+    const angle=tau*(.75+.124*cap*(2*s-1))
+    const j=Math.min(16,Math.max(12,rings.findIndex(a=>a[0]>t)-1))
+    const f=(t-rings[j][0])/(rings[j+1][0]-rings[j][0])
+    const radius=r*mix(rings[j][1],rings[j+1][1],f)*(thumb?1-.27*t:1)+.22+.19*cap
+    const point=open=>sample(t,open,cos(angle),.95*sin(angle),radius)
+    const p=point(0),q=point(1).sub(p),m=point(.5).sub(p).addScaledVector(q,-.5)
+    const polish=w>.87?0xffeee4:w<.185?0xffdacf:thumb?0xfbbcaf:0xffcfc2
+    b.vertex(p.x,p.y,p.z,polish,13,s,w,.87+.15*cap,q.x,q.y,q.z,m.x,m.y,m.z)
+  })
 }
 
 export function armSculpture(kind,assist=false){

@@ -24,10 +24,14 @@ function shell(q,id){
   q.band(rib,64,457,368,53,-5)
   if(q.high){
     q.arc(shadow,90,462,369,-4,0,3,-.5,.5,.86)
-    for(let i=0;i<44;i++){
-      const t=i*Math.PI/22
-      const x=226*Math.sin(t),z=183*Math.cos(t)
-      q.block(tint(rib,.753),x,62,z-5,2,38,2,0,0,0)
+    q.collarStitch(tint(rib,.699),62,460,371,-5,76,.852,36)
+    q.collarStitch(tint(thread,.559),79,461,373,-5,94,.852,2.21)
+    for(const s of sides){
+      if(id!==11&&id!==16){
+        q.cord(tint(cloth,.601),q.panelLine(14+s*1.64,3,12,.9),2.713,5)
+        q.stitch(tint(thread,.524),q.panelLine(14+s*1.493,3,12,1.77),1.87,10.6)
+        q.cord(tint(cloth,.699),q.panelLine(s*1.592,3,11,.84),2.54,5)
+      }
     }
   }
 }
@@ -50,6 +54,10 @@ function zipper(q,zipping=trim,line=silver){
       }
     }
     q.pad(metal,0,72,-203,19,22,8,3)
+    for(const s of sides){
+      q.stitch(tint(thread,.686),path.map(([x,y,z])=>[x+s*14,y,z-8]),1.712,9)
+      q.cord(tint(zipping,.471),[[s*10,344,-215],[s*13,376,-217]],1.89,4)
+    }
   }
 }
 function straps(q,id,web=hide){
@@ -79,7 +87,13 @@ function straps(q,id,web=hide){
     q.pad(web,0,328,173,266,39,23,12,0,180)
     q.pad(dark,0,328,188,154,56,18,14,0,180)
     q.pad(trim,0,329,201,127,32,13,10,0,180)
-    if(q.high)q.stitch(thread,[[-53,318,208],[53,318,208]],1.31,7)
+    if(q.high){
+      q.stitch(thread,[[-53,318,209],[53,318,209]],1.61,7)
+      for(const s of sides){
+        q.oval(metal,s*49,333,208,9,9,5,6)
+        q.stitch(tint(thread,.777),[[s*153,351,184],[s*167,404,161],[s*178,451,132]],1.712,8.61)
+      }
+    }
   }
 }
 function panda(q){
