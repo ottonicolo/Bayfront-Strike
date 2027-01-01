@@ -1,7 +1,7 @@
 import {createGame} from './battle.js'
 import {eye,service} from './ordnance.js'
 import {advanceMeteors} from './divine-combat.js'
-import {doubleJump,powers,validDivinity} from './divinity.js'
+import {flightTaps,powers,validDivinity} from './divinity.js'
 import {keyMap} from './controls.js'
 import {clamp} from './arena.js'
 import {t} from './language.js'
@@ -62,9 +62,10 @@ export function divineLesson(game,stage,input,profile,sound,finish){
   const actions=divineActions[id],mapper=keyMap(profile.options.bindings)
   const abort=new AbortController()
   const listen=(node,name,fn)=>node.addEventListener(name,fn,{signal:abort.signal})
-  let index=-1,action='',elapsed=0,third=false,released=!input.directing,edge=0,pressed=false
+  const taps=flightTaps()
+  let index=-1,action='',elapsed=0,third=false,released=!input.directing,pressed=false
   let frame=0,last=0,debt=0,amount=0,triggered=false,baseY=0,pitch=a.pitch,aimed=false
-  let target=0,hitUntil=0,retry=false,repeatAt=0,sweep=0,enabled=true,spaceHeld=false
+  let target=0,hitUntil=0,retry=false,heldBeam=false,sweep=0,enabled=true,spaceHeld=false
   const configure=()=>stage.configure(profile.options,{...profile.locker,third})
   const firing=()=>action==='beam'||action==='star'||action==='seal'
   const double=()=>action==='takeoff'||action==='land'
@@ -74,7 +75,7 @@ export function divineLesson(game,stage,input,profile,sound,finish){
     if($('lessonState').textContent!==value)$('lessonState').textContent=value
     const fill=a.channel?a.channel/powers[id].duration:1-a.cooldown/powers[id].cooldown
     $('lessonCharge').style.transform='scaleX('+fill.toFixed(3)+')'
-    root.dataset.busy=String(triggered||pressed||edge>0)
+    root.dataset.busy=String(triggered||pressed||a.jumpWindow>0)
     root.dataset.casting=String(!!a.channel)
   }
   function render(dt=0){
@@ -107,9 +108,10 @@ export function divineLesson(game,stage,input,profile,sound,finish){
   function prompt(){
     action=actions[++index]||'end'
     root.dataset.action=action
-    triggered=retry=false
+    triggered=retry=heldBeam=false
     pressed=action==='rise'&&spaceHeld
-    edge=elapsed=repeatAt=sweep=0
+    taps.reset()
+    debt=elapsed=sweep=0
     baseY=a.position.y
     pitch=aimAt(game)
     target=action==='rise'?baseY+7:action==='descend'?baseY-2.3:0
@@ -126,9 +128,9 @@ export function divineLesson(game,stage,input,profile,sound,finish){
   }
   function advance(){
     const sample={}
-    if(edge){
-      sample.jump=true
-      edge--
+    if(double()){
+      sample.flightTap=taps.take()
+      sample.jump=!!sample.flightTap
     }
     if(action==='rise'&&pressed)sample.ascend=true
     if(action==='descend'&&pressed)sample.crouch=true
@@ -155,8 +157,8 @@ export function divineLesson(game,stage,input,profile,sound,finish){
     if(action==='look')return triggered&&elapsed>.16
     if(action==='focus')return triggered&&elapsed>.37
     if(action==='beam'){
-      if(pressed&&elapsed>.53)repeatAt=1
-      return repeatAt&&(!pressed||elapsed>=powers[id].duration)
+      if(pressed&&elapsed>.53)heldBeam=true
+      return heldBeam&&(!pressed||elapsed>=powers[id].duration)
     }
     if(action==='star'||action==='seal')return triggered&&elapsed>.74&&!a.meteor
     if(action==='takeoff')return a.flying
@@ -188,7 +190,8 @@ export function divineLesson(game,stage,input,profile,sound,finish){
     if(released||action==='end')return
     released=true
     liftFinger()
-    edge=a.jumpWindow=0
+    taps.reset()
+    a.jumpWindow=0
     spaceHeld=false
     cancelAnimationFrame(frame)
     instruction()
@@ -202,7 +205,7 @@ export function divineLesson(game,stage,input,profile,sound,finish){
   }
   function liftFinger(){
     pressed=false
-    if(action==='beam'&&triggered&&elapsed<=.53&&!repeatAt){
+    if(action==='beam'&&triggered&&elapsed<=.53&&!heldBeam){
       retry=!!a.cooldown
       elapsed=0
       triggered=false
@@ -215,10 +218,7 @@ export function divineLesson(game,stage,input,profile,sound,finish){
     if(double()){
       if(triggered)return
       spaceHeld=true
-      const now=performance.now()
-      if(repeatAt&&now-repeatAt>doubleJump*1000){edge=0;a.jumpWindow=0}
-      edge=Math.min(2,edge+1)
-      repeatAt=now
+      taps.press(e.timeStamp)
     }else if(action==='view'&&!triggered){
       third=true
       configure()

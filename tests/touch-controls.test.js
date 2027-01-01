@@ -416,3 +416,20 @@ test('Two flight taps in one frame survive sampling, bindings, focus loss and ke
   assert.equal(input.read().jump,true)
   assert.equal(input.read().jump,false)
 })
+
+test('Slow presses stay separate even when an animation frame was delayed',context=>{
+  const {hero,win,input,freeze,resume}=instrument(context,false)
+  hero.divinity='Claude'
+  const hit=timeStamp=>{
+    win.emit('keydown',{code:'Space',timeStamp})
+    win.emit('keyup',{code:'Space',timeStamp})
+    return input.read().flightTap
+  }
+  assert.equal(hit(10),1)
+  assert.equal(hit(340),1)
+  assert.equal(hit(655),2)
+  assert.equal(hit(695),1)
+  freeze('paused')
+  resume()
+  assert.equal(hit(850),1)
+})

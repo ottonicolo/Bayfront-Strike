@@ -4,8 +4,15 @@ import {sameSpace,spaceRay} from './storeys.js'
 
 function effect(game,a,phase,start,hit,duration){
   const {divinity}=a
-  game.send('divine',a,{divinity,phase,start,point:hit.point,target:hit.target?.id??-1,
+  game.send('divine',a,{divinity,phase,inside:!!a.inside,place:a.place||0,start,point:hit.point,target:hit.target?.id??-1,
     solid:hit.solid,radius:powers[divinity].radius,duration})
+}
+
+export function spellInView(game,e){
+  const actor=game.actors?.[e.id]
+  if(actor&&actor.divinity!==e.divinity)return false
+  const origin=e.inside===undefined?actor:e
+  return !origin||!game.view||sameSpace(origin,game.view)
 }
 
 function burst(game,a,start,dir,hit){

@@ -88,7 +88,7 @@ export function matchFrame(game,list){
     if(e.kind==='divine'){
       u(divinities.indexOf(e.divinity)+1)
       u((effects.indexOf(e.phase)<<3)|Number(!!e.solid)<<1)
-      w(Math.round(e.duration*1000));u(0);u(0)
+      w(Math.round(e.duration*1000));u(+e.inside);u(e.place)
       point(e.start);point(e.point,2)
       continue
     }
@@ -209,12 +209,13 @@ export function readFrame(data,mode,self,players=200){
       const kind=kinds[u()],id=swap(u(),self),target=swap(u()-1,self),slot=u()-1,flags=u()
       if(kind==='divine'){
         const divinity=divinities[slot],phase=effects[flags>>3],duration=w()/1000
-        assert(divine&&divinity&&actors[id]?.divinity===divinity&&target<count&&phase&&!(flags&5)&&!u()&&!u())
+        const inside=u(),place=u()
+        assert(divine&&divinity&&actors[id]?.divinity===divinity&&target<count&&phase&&!(flags&5)&&inside<=1&&place<255&&(!inside||place))
         const start=point(),end=point(2),power=powers[divinity]
         assert(start.distanceTo(end)<=power.range+.03)
         if(phase==='launch')assert(divinity==='Gemini'&&target===-1&&Math.abs(start.distanceTo(end)-duration*power.speed)<.07)
         else assert(divinity==='GPT'?phase==='beam'&&duration===power.interval:phase==='impact'&&duration===power.duration)
-        events.push({kind,t:state.time,id,target,divinity,phase,duration,start,point:end,solid:!!(flags&2),radius:power.radius})
+        events.push({kind,t:state.time,id,target,divinity,phase,inside:!!inside,place,duration,start,point:end,solid:!!(flags&2),radius:power.radius})
         continue
       }
       const weapon=loadout[slot]

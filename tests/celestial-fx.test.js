@@ -6,6 +6,13 @@ import {divinities,powers} from '../src/divinity.js'
 import {body} from '../src/ordnance.js'
 import {followCamera,aimPoint} from '../src/perspective.js'
 import {castDivinity} from '../src/divine-combat.js'
+import {createGame} from '../src/battle.js'
+import {skipDrop} from '../src/drop.js'
+import {buildings} from '../src/places.js'
+import {spellCue} from '../src/spell-cue.js'
+import {matchFrame,readFrame} from '../src/match-wire.js'
+import {captureRoyale,restoreRoyale} from '../src/royale-save.js'
+import {createSession} from '../src/session.js'
 
 const v=(...coordinates)=>new Vector3(...coordinates)
 const camera=(aspect=16/9)=>{
@@ -154,6 +161,75 @@ test('Gemini comet follows physical travel, resumes from a saved trajectory and 
   assert.ok(shapes(field,5)[0].radius>ring.radius)
   fx.update(game,[],1,false,world)
   assert.equal(field.instanceCount,0)
+  fx.dispose()
+})
+
+test('Casts on a doorway crossing stay in the source space after a save or a network frame',()=>{
+  const {fx,field}=fixture()
+  for(const divinity of divinities)for(const inside of [false,true]){
+    const game=createGame({mode:'squad',players:100,divinity},342)
+    skipDrop(game)
+    const a=game.hero,h=buildings(game.arena)[0],{s,c}=h.plan,d=inside?-1:1,place=inside?h.id:0
+    a.position.set(h.door.x+d*s*.01,h.door.y,h.door.z+d*c*.01)
+    Object.assign(a,{inside,place,grounded:true,moveX:-4.89*s*d,moveZ:-4.89*c*d,yaw:h.door.yaw,pitch:.65,vy:0})
+    game.drain()
+    fx.reset()
+    fx.update(game,[])
+    game.step({fire:true,z:d})
+    assert.equal(a.inside,!inside)
+    assert.equal(a.meteor,null)
+    const events=game.events.filter(e=>e.kind==='divine')
+    assert.equal(events.length,1)
+    const restored=restoreRoyale(captureRoyale(game))
+    const bytes=matchFrame(game,events)
+    assert.equal(bytes[0],8)
+    assert.equal(bytes.length-matchFrame(game,[]).length,21)
+    const frame=readFrame(bytes,'squad',1,100)
+    assert.equal(frame.events[0].id,1)
+    const remote={actors:frame.actors,view:frame.actors[1],arena:game.arena,...frame.state}
+    for(const [g,e] of [[game,events[0]],[restored,restored.events.find(e=>e.kind==='divine')],[remote,frame.events[0]]]){
+      assert.equal(e.inside,inside)
+      assert.equal(e.place,place)
+      assert.equal(g.view.inside,!inside)
+      fx.update(g,[e],1/60)
+      assert.equal(field.instanceCount,0)
+      spellCue({play:()=>assert.fail('Cue crossed a doorway')},e,g)
+    }
+    game.watching=1
+    Object.assign(game.view,{inside,place})
+    fx.update(game,events,1/60)
+    assert.equal(field.instanceCount>0,divinity!=='Gemini')
+    const corrupt=bytes.slice()
+    corrupt[corrupt.length-14]=2
+    assert.equal(readFrame(corrupt,'squad',1,100),null)
+    corrupt[corrupt.length-14]=1
+    corrupt[corrupt.length-13]=0
+    assert.equal(readFrame(corrupt,'squad',1,100),null)
+  }
+  fx.dispose()
+})
+
+test('Removing a Gemini party member clears a live comet and rejects delayed casts from that seat',()=>{
+  const members=[{id:0,name:'Host',online:true},{id:1,name:'Guest',divinity:'Gemini',online:true}]
+  const session=createSession({},{self:0,settings:{mode:'coop'},members},57)
+  const {game}=session,a=game.actors[1]
+  const {fx,field}=fixture()
+  game.ready()
+  game.drain()
+  a.position.copy(game.hero.position)
+  a.pitch=1.1
+  assert.ok(game.fire(a))
+  const launch=game.drain()
+  fx.update(game,launch,1/60)
+  assert.equal(shapes(field,6).length,1)
+  session.roster({members:members.slice(0,1)})
+  assert.ok(!a.divinity&&!a.meteor)
+  fx.update(game,[],1/60)
+  assert.equal(field.instanceCount,0)
+  fx.update(game,launch,1/60)
+  assert.equal(field.instanceCount,0)
+  spellCue({play:()=>assert.fail('Departed caster replayed')},launch[0],game)
+  assert.equal(matchFrame(game,[])[0],7)
   fx.dispose()
 })
 

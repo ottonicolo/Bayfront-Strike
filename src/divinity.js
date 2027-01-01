@@ -12,6 +12,30 @@ export const flightSpeed=17
 export const liftSpeed=12
 export const doubleJump=.32
 
+export function flightTaps(){
+  let previous=-Infinity,first=false,second=false
+  function reset(){
+    previous=-Infinity
+    first=second=false
+  }
+  function press(now=performance.now()){
+    if(second)return
+    if(now>=previous&&now-previous<=doubleJump*1000){
+      second=true
+      previous=-Infinity
+    }else{
+      first=true
+      previous=now
+    }
+  }
+  function take(){
+    if(first){first=false;return 1}
+    if(second){second=false;return 2}
+    return 0
+  }
+  return {press,take,reset}
+}
+
 export function grantDivinity(a,name){
   if(!validDivinity(name))return
   a.divinity=name
@@ -35,7 +59,7 @@ export function divineTimers(a,dt){
 
 export function toggleFlight(a,input,using){
   if(!using&&input.jump){
-    if(a.jumpWindow>0){
+    if(input.flightTap?input.flightTap===2:a.jumpWindow>0){
       a.flying=!a.flying
       a.grounded=false
       a.jumpWindow=a.vy=0

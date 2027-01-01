@@ -326,6 +326,10 @@ export class Battle {
     if(queued)remote.input.use=false
     remote.input.pendingUse=false
     remote.input.jump=!!remote.input.nextJump
+    if(a.divinity){
+      remote.input.flightTap=remote.input.nextTap||0
+      remote.input.nextTap=0
+    }
     remote.input.nextJump=remote.input.trigger=false
     return true
   }

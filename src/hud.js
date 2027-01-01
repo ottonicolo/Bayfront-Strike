@@ -53,6 +53,36 @@ function place(item,pos){
   show(item,!!pos)
   if(pos)item.style.transform='translate('+Math.round(pos.x)+'px,'+Math.round(pos.y)+'px) translate(-50%,-50%)'
 }
+export function paintSkill(a,flight){
+  const id=a.divinity||'',hud=$('hud')
+  if(hud.dataset.deity!==id){
+    hud.dataset.deity=id
+    $('armor').parentElement.hidden=$('ammo').parentElement.hidden=!!id
+    $('swapTouch').hidden=$('reloadTouch').hidden=!!id
+  }
+  const badge=$('magic')
+  show(badge,id&&a.alive&&!flight)
+  if(badge.hidden)return
+  const power=powers[id],active=a.channel>0,waiting=a.cooldown>0
+  const progress=active?a.channel/power.duration:waiting?1-a.cooldown/power.cooldown:1
+  badge.classList.toggle('spent',waiting&&!active)
+  badge.classList.toggle('casting',active)
+  const value=Math.min(1,Math.max(0,progress)).toFixed(3)
+  if(badge.style.getPropertyValue('--charge')!==value)badge.style.setProperty('--charge',value)
+  text('skillName',t('power'+id))
+  text('skillState',t(active?'casting':waiting?'recharging':id==='GPT'?'leftHold':'leftClick'))
+  text('coolTime',!active&&waiting?(Math.ceil(a.cooldown*10)/10).toFixed(1):'')
+  show($('altitude'),a.flying)
+  if(a.flying)text('altitude',t('flightOn')+'    '+Math.round(a.position.y)+' m')
+}
+export function paintTeammate(row,f){
+  if(row.firstChild.textContent!==f.name)row.firstChild.textContent=f.name
+  row.classList.toggle('down',!f.alive)
+  const health=f.alive?String(f.hp):'×'
+  if(row.lastChild.textContent!==health)row.lastChild.textContent=health
+  const percent=(f.hp*100/maxHealth(f))+'%'
+  if(row.style.getPropertyValue('--hp')!==percent)row.style.setProperty('--hp',percent)
+}
 export function hud(input,sound){
   const overview=survey(input)
   const friends=Array.from({length:3},()=>marker('friend',''))
@@ -209,33 +239,11 @@ export function hud(input,sound){
     bar.classList.toggle('urgent',outside)
     bar.classList.toggle('moving',zone.closing||zone.seconds<=10)
   }
-  function skill(a,flight){
-    const id=a.divinity||'',hud=$('hud')
-    if(hud.dataset.deity!==id){
-      hud.dataset.deity=id
-      $('magic').hidden=!id
-      $('armor').parentElement.hidden=$('ammo').parentElement.hidden=!!id
-      $('swapTouch').hidden=$('reloadTouch').hidden=!!id
-    }
-    if(!id||flight)return
-    const power=powers[id],active=a.channel>0,waiting=a.cooldown>0
-    const progress=active?a.channel/power.duration:waiting?1-a.cooldown/power.cooldown:1
-    const badge=$('magic')
-    badge.classList.toggle('spent',waiting&&!active)
-    badge.classList.toggle('casting',active)
-    const value=Math.min(1,Math.max(0,progress)).toFixed(3)
-    if(badge.style.getPropertyValue('--charge')!==value)badge.style.setProperty('--charge',value)
-    text('skillName',t('power'+id))
-    text('skillState',t(active?'casting':waiting?'recharging':id==='GPT'?'leftHold':'leftClick'))
-    text('coolTime',!active&&waiting?(Math.ceil(a.cooldown*10)/10).toFixed(1):'')
-    show($('altitude'),a.flying)
-    if(a.flying)text('altitude',t('flightOn')+'    '+Math.round(a.position.y)+' m')
-  }
   function paint(game,stage,events){
     const a=game.view,hero=game.hero,now=game.time,phase=game.phase
     const solo=game.mode==='royale'
     const flight=a.drop&&a.drop.stage!=='landed'?a.drop.stage:''
-    skill(a,flight)
+    paintSkill(a,flight)
     if(flight!==lastFlight||lastGame!==game){
       document.body.dataset.flight=lastFlight=flight
       show($('altimeter'),!!flight)
@@ -294,10 +302,7 @@ export function hud(input,sound){
             row.append(document.createElement('span'),document.createElement('b'))
             panel.append(row)
           }
-          if(row.firstChild.textContent!==f.name)row.firstChild.textContent=f.name
-          row.classList.toggle('down',!f.alive)
-          const health=f.alive?String(f.hp):'×'
-          if(row.lastChild.textContent!==health){row.lastChild.textContent=health;row.style.setProperty('--hp',(f.hp*100/maxHealth(f))+'%')}
+          paintTeammate(row,f)
         }
       }
       text('hp',a.hp);text('armor',a.shield)

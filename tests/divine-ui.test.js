@@ -4,9 +4,10 @@ import {Vector3} from 'three'
 import {createProfile} from '../src/profile.js'
 import {firstVisit,remember,rearm} from '../src/intro.js'
 import {divinePractice,trainingTick,divineActions} from '../src/divine-lesson.js'
-import {divinities,maxHealth} from '../src/divinity.js'
+import {divinities,maxHealth,flightTaps} from '../src/divinity.js'
 import {forFace,looks} from '../src/wardrobe.js'
 import {lobbyLink,promotionalURL,languages} from '../src/lobby-menu.js'
+import {paintSkill,paintTeammate} from '../src/hud.js'
 import {spellCue} from '../src/spell-cue.js'
 import {followCamera,aimPoint} from '../src/perspective.js'
 
@@ -145,4 +146,79 @@ test('A spell uses its own near and distant sound cues and respects the view dir
     assert.equal(played.length,0)
     view.position.z=0
   }
+})
+
+test('Flight uses key timestamps at low frame rates, clears stale taps and retains two presses in one frame',()=>{
+  const taps=flightTaps()
+  for(const [dt,elapsed,enabled] of [[250,45,true],[300,40,true],[320,39,true],[321,20,false],[350,1,false]]){
+    const game=divinePractice('Claude')
+    taps.reset()
+    const jump=time=>{
+      taps.press(time)
+      trainingTick(game,{jump:true,flightTap:taps.take()})
+    }
+    jump(100)
+    for(let i=1;i<elapsed;i++)trainingTick(game)
+    jump(100+dt)
+    assert.equal(game.hero.flying,enabled)
+    assert.equal(taps.take(),0)
+  }
+  taps.reset()
+  taps.press(50)
+  taps.press(60)
+  assert.deepEqual([taps.take(),taps.take(),taps.take()],[1,2,0])
+  taps.press(75)
+  taps.reset()
+  taps.press(100)
+  assert.equal(taps.take(),1)
+})
+
+function meter(){
+  return {style:{
+    getPropertyValue(k){return this[k]||''},
+    setProperty(k,v){this[k]=v}
+  },dataset:{},classList:{toggle(){}},parentElement:{},firstChild:{},lastChild:{},hidden:true}
+}
+
+test('The flight badge stays hidden on the plane, under the parachute and after defeat across character changes',t=>{
+  const nodes=Object.create(null)
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{getElementById:id=>nodes[id]??=meter()}})
+  t.after(()=>prior?Object.defineProperty(globalThis,'document',prior):delete globalThis.document)
+  const a=divinePractice('GPT').hero
+  a.flying=true
+  a.cooldown=1.5
+  paintSkill(a,'')
+  assert.equal(nodes.magic.hidden,false)
+  assert.equal(nodes.coolTime.textContent,'1.5')
+  assert.equal(nodes.altitude.hidden,false)
+  a.alive=false
+  paintSkill(a,'')
+  assert.equal(nodes.magic.hidden,true)
+  const b=divinePractice('Claude').hero
+  for(const phase of ['plane','fall','chute']){
+    paintSkill(b,phase)
+    assert.equal(nodes.magic.hidden,true)
+  }
+  paintSkill(b,'')
+  assert.equal(nodes.magic.hidden,false)
+  assert.equal(nodes.skillName.textContent,'Solar Seal')
+  assert.equal(nodes.altitude.hidden,true)
+  assert.equal(nodes.coolTime.textContent,'')
+  assert.equal(nodes.ammo.parentElement.hidden,true)
+  paintSkill({alive:true},'')
+  assert.equal(nodes.magic.hidden,true)
+  assert.equal(nodes.ammo.parentElement.hidden,false)
+})
+
+test('A departing teammate can change maximum health without changing the displayed number',()=>{
+  const row=meter()
+  const actor={name:'A',alive:true,hp:100,divinity:'Gemini'}
+  paintTeammate(row,actor)
+  assert.equal(row.lastChild.textContent,'100')
+  assert.equal(row.style['--hp'],'5%')
+  delete actor.divinity
+  paintTeammate(row,actor)
+  assert.equal(row.lastChild.textContent,'100')
+  assert.equal(row.style['--hp'],'100%')
 })

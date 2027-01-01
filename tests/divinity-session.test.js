@@ -187,3 +187,33 @@ test('Rejoining after launch restores a moving meteor without replaying its cast
   assert.ok(m.travel>before)
   assert.equal(guest.game.hero.damage,damage)
 })
+
+test('A paired flight command survives grouped deliveries and a delayed second packet',()=>{
+  for(const gap of [0,1,42]){
+    const [host,guest]=room('coop')
+    host.game.ready()
+    for(let i=0;i<10;i++){host.step();guest.step()}
+    const actor=host.game.actors[1]
+    guest.step({jump:true,flightTap:1})
+    for(let n=0;n<gap;n++){
+      host.step()
+      guest.step()
+    }
+    guest.step({jump:true,flightTap:2,ascend:true})
+    for(let n=0;n<10;n++){
+      host.step()
+      guest.step({ascend:true})
+    }
+    assert.ok(actor.flying)
+    assert.ok(guest.game.hero.flying)
+    for(const bad of [256,512,768,769])assert.ok(!host.data([1,0,0,0,0,bad,null,null],1))
+    assert.ok(!host.data([1,0,0,0,0,257,null,null],3))
+    guest.step({jump:true,flightTap:1})
+    guest.step({jump:true,flightTap:2})
+    for(let n=0;n<12;n++){
+      host.step()
+      guest.step()
+    }
+    assert.ok(!actor.flying&&!guest.game.hero.flying)
+  }
+})

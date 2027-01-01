@@ -1,7 +1,7 @@
 import {t} from './language.js'
 import {clamp} from './arena.js'
 import {gear} from './ordnance.js'
-import {doubleJump} from './divinity.js'
+import {flightTaps} from './divinity.js'
 const codes='KeyW KeyS KeyA KeyD Space ShiftLeft ControlLeft AltLeft KeyE KeyR KeyB KeyQ Digit1 Digit2 KeyM KeyV KeyH KeyF F3'.split(' ')
 const aliases={ShiftRight:'ShiftLeft',ControlRight:'ControlLeft'}
 const labels={
@@ -182,7 +182,7 @@ export function controls(profile,ui){
   let touch=matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches,lookId=-1,moveId=-1
   let previousX=0,previousY=0,moveX=0,moveZ=0,baseX=0,baseY=0,limit=1
   const pressed=new Set(),down=new Set(),pads=new Map()
-  let jumpedAt=0,extraJump=false
+  const taps=flightTaps()
   const sample={}
   const playing=()=>ui.state()==='playing'
   const apple=/Mac|iPhone|iPad/.test(navigator.platform)
@@ -216,7 +216,7 @@ export function controls(profile,ui){
   function quit(){waiting=''}
   function reset(){
     down.clear();pressed.clear();pads.clear()
-    extraJump=false
+    taps.reset()
     moveId=lookId=-1
     moveX=moveZ=0
     stick.firstElementChild.style.transform=''
@@ -245,7 +245,7 @@ export function controls(profile,ui){
     a.yaw-=dx*speed
     a.pitch=clamp(a.pitch-dy*speed,-1.48,1.48)
   }
-  function press(code){
+  function press(code,time){
     if(!playing()||free)return
     if(code==='AltLeft'){
       free=true;reset();mouse.leave();ui.hold(true)
@@ -267,9 +267,7 @@ export function controls(profile,ui){
     if(code==='KeyR')game.reload()
     if(code==='Space'&&game.phase==='prepare'){game.ready();return}
     if(code==='Space'&&a.divinity&&(!a.drop||a.drop.stage==='landed')){
-      const time=performance.now()
-      if(pressed.has(code)&&time-jumpedAt<=doubleJump*1000)extraJump=true
-      jumpedAt=time
+      taps.press(time)
     }
     pressed.add(code);down.add(code)
   }
@@ -286,14 +284,14 @@ export function controls(profile,ui){
     sample.z=moveZ+Number(down.has('KeyS'))-Number(down.has('KeyW'))
     sample.boost=down.has('ShiftLeft')||Math.hypot(moveX,moveZ)>.975
     sample.crouch=down.has('ControlLeft')
-    sample.jump=pressed.has('Space')
+    sample.flightTap=taps.take()
+    sample.jump=!!sample.flightTap||pressed.has('Space')
     sample.ascend=down.has('Space')
     sample.fire=down.has('fire')||pressed.has('fire')
     sample.trigger=pressed.has('fire')
     sample.use=down.has('KeyE')||pressed.has('KeyE')
     sample.aim=down.has('aim')
     pressed.clear()
-    if(extraJump){extraJump=false;pressed.add('Space')}
     return sample
   }
   addEventListener('keydown',e=>{
@@ -325,7 +323,7 @@ export function controls(profile,ui){
     }
     if(!code)return
     e.preventDefault()
-    if(!e.repeat)press(code)
+    if(!e.repeat)press(code,e.timeStamp)
   })
   addEventListener('keyup',e=>{
     const code=e.code==='Tab'?'Tab':map.resolve(e.code)

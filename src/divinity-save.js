@@ -2,7 +2,7 @@ import {Vector3} from 'three'
 import {powers,validDivinity,doubleJump,flightSpeed,liftSpeed,maxHealth} from './divinity.js'
 import {validDivinePosition} from './divine-flight.js'
 import {building} from './places.js'
-import {spaceRay} from './storeys.js'
+import {sameSpace,spaceRay} from './storeys.js'
 
 const within=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&within(n,min,max)
@@ -10,9 +10,11 @@ const exact=(o,keys)=>!!o&&Object.getPrototypeOf(o)===Object.prototype&&Object.k
 const point=p=>exact(p,['x','y','z'])&&within(p.x,-512,512)&&within(p.z,-512,512)&&within(p.y,-512,512)
 const vector=p=>new Vector3().copy(p)
 const eventKeys=['kind','id','t','divinity','phase','start','point','target','solid','radius','duration']
+const locatedKeys=[...eventKeys,'inside','place']
 
 export function validDivineEvent(e,count,time){
-  if(!exact(e,eventKeys)||e.kind!=='divine'||!validDivinity(e.divinity)||!integer(e.id,0,Math.min(3,count-1))||
+  if(!exact(e,eventKeys)&&(!exact(e,locatedKeys)||typeof e.inside!=='boolean'||!integer(e.place,e.inside?1:0,254)))return false
+  if(e.kind!=='divine'||!validDivinity(e.divinity)||!integer(e.id,0,Math.min(3,count-1))||
      !integer(e.target,-1,count-1)||!within(e.t,0,time)||typeof e.solid!=='boolean'||!point(e.start)||!point(e.point))return false
   const p=powers[e.divinity],distance=vector(e.point).distanceTo(e.start)
   if(distance>p.range+.0001||e.radius!==p.radius||e.solid&&e.target!==-1)return false
@@ -27,7 +29,7 @@ function validMeteor(arena,a,m){
   if(a.divinity!=='Gemini'||!a.cooldown||!a.fired||!exact(m,['start','dir','length','travel','inside','place'])||
      !point(m.start)||!point(m.dir)||Math.abs(vector(m.dir).lengthSq()-1)>1e-7||!within(m.length,0,range)||
      !within(m.travel,0,m.length)||typeof m.inside!=='boolean'||!integer(m.place,0,254)||
-     (m.place?!building(arena,m.place):m.inside))return false
+     (m.place?!building(arena,m.place):m.inside)||!sameSpace(m,a))return false
   const p=m.start
   if(Math.abs(p.x)>arena.width+15||Math.abs(p.z)>arena.depth+15||p.y<0||p.y>150)return false
   return Math.abs(spaceRay(arena,{...m,divinity:a.divinity},p,m.dir,range)-m.length)<1e-6

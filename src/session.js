@@ -21,13 +21,18 @@ function control(slot,actor,game,packet){
   if(!slot.ready||game.phase==='end'||++slot.cost>80)return false
   if(id===1&&packet.length===8){
     const mark=mx!==null||mz!==null
-    if(!finite(yaw,3.15)||!finite(pitch,1.5)||!finite(x,1)||!finite(z,1)||!valid(flags,actor.divinity?256:128)||
+    if(!finite(yaw,3.15)||!finite(pitch,1.5)||!finite(x,1)||!finite(z,1)||!valid(flags,actor.divinity?768:128)||flags>=256&&!(flags&1)||
        mark&&(!finite(mx,game.arena.width)||!finite(mz,game.arena.depth)))return false
     slot.timeout=0
     const p=slot.input
     p.x=x;p.z=z
     if(flags&32&&!p.use)p.pendingUse=true
-    if(flags&1&&p.jump&&actor.divinity&&(!actor.drop||actor.drop.stage==='landed'))p.nextJump=true
+    if(flags&1&&actor.divinity&&(!actor.drop||actor.drop.stage==='landed')){
+      if(p.jump){
+        p.nextJump=true
+        p.nextTap=flags>>8
+      }else p.flightTap=flags>>8
+    }
     for(let i=0;i<verbs.length;i++){
       if(i<2&&p[verbs[i]])continue
       p[verbs[i]]=!!(flags&(1<<i))
@@ -203,6 +208,7 @@ export function createSession(link,state,seed){
       let bits=0
       for(let j=0;j<verbs.length;j++)if(input[verbs[j]])bits|=1<<j
       if(!hero.divinity)bits&=127
+      else if(input.jump&&input.flightTap)bits|=input.flightTap<<8
       const fresh=!!(bits&3)||bits!==flags||mark!==lastPin
       if(fresh||last&&elapsed-lastSend>=4){
         const packet=[1,angular(hero.yaw),hero.pitch,input.x||0,input.z||0,bits,mark?.x??null,mark?.z??null]

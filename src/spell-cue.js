@@ -1,4 +1,7 @@
+import {spellInView} from './divine-combat.js'
+
 export function spellCue(sound,e,game){
+  if(!spellInView(game,e))return
   const a=game.view,point=e.phase==='impact'?e.point:e.start
   const cue=e.divinity==='GPT'?'prism':e.divinity==='Claude'?'solar':e.phase==='launch'?'comet':'starburst'
   if(!point||!a||e.id===a.id){sound.play(cue);return}

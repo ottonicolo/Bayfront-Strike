@@ -114,6 +114,10 @@ test('Malformed class, movement, projectile, event or health data cannot replace
       m=>m.events.find(e=>e.kind==='divine').divinity='Claude',
       m=>m.events.find(e=>e.kind==='divine').duration=2,
       m=>m.events.find(e=>e.kind==='divine').point.y=600,
+      m=>m.events.find(e=>e.kind==='divine').inside=true,
+      m=>m.events.find(e=>e.kind==='divine').inside=1,
+      m=>m.events.find(e=>e.kind==='divine').place=255,
+      m=>delete m.events.find(e=>e.kind==='divine').place,
       m=>m.events.find(e=>e.kind==='hit').target=1
     ]){
       const data=JSON.parse(saved)

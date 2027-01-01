@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {divinities,powers} from './divinity.js'
+import {spellInView} from './divine-combat.js'
 import {sameSpace,surfaceAt,spaceRay} from './storeys.js'
 import {building} from './places.js'
 import {weatherAt} from './weather.js'
@@ -17,6 +18,7 @@ const clamp=x=>min(1,max(0,x))
 const curve=(x,a,b)=>T.MathUtils.smoothstep(x,a,b)
 const title=['Prism','Astral star','Solar codex']
 const live=a=>a?.alive&&a.active!==false&&!a.inactive&&(!a.drop||a.drop.stage==='landed')
+const meteorInView=(a,view)=>a?.meteor&&a.divinity==='Gemini'&&sameSpace(a,view)&&sameSpace(a.meteor,view)
 const hash=x=>{const r=sin(x*73.231+16.12)*4235.825;return r-Math.floor(r)}
 
 function rig(kind,geometries,textures,arm){
@@ -279,8 +281,9 @@ export function createCelestialFx(textures={}){
   }
   function consume(game,e){
     const actor=game.actors[e.id],k=divinities.indexOf(e.divinity)
-    if(k<0||!actor||!sameSpace(actor,game.view)||!valid(e.start)||!valid(e.point))return
+    if(k<0||!actor||!spellInView(game,e)||!valid(e.start)||!valid(e.point))return
     if(k===0?e.phase!=='beam':e.phase!=='impact'&&(k!==1||e.phase!=='launch'))return
+    if(e.phase==='launch'&&!meteorInView(actor,game.view))return
     const previous=active(e.id,k===0?'beam':'launch')
     if(previous>=0)discard(previous)
     if(used===events.length)discard(0)
@@ -293,7 +296,8 @@ export function createCelestialFx(textures={}){
     item.hit=e.target??-1
     item.start.copy(e.start)
     item.point.copy(e.point)
-    item.floor=e.phase==='impact'?game.actors[item.hit]?.position?.y??floorAt(game,item.point):undefined
+    const target=game.actors[item.hit]
+    item.floor=e.phase==='impact'?(target&&sameSpace(target,game.view)?target.position.y:floorAt(game,item.point)):undefined
     item.dir.subVectors(item.point,item.start)
     item.length=item.dir.length()
     if(item.length>.00001)item.dir.multiplyScalar(1/item.length)
@@ -455,12 +459,13 @@ export function createCelestialFx(textures={}){
     for(let i=used-1;i>=0;i--){
       const e=events[i]
       e.age+=elapsed
-      if(e.age>=e.duration||e.phase==='launch'&&!sameSpace(game.actors[e.id]||{},game.view))discard(i)
+      const actor=game.actors[e.id]
+      if(e.age>=e.duration||actor?.divinity!==divinities[e.kind]||e.phase==='launch'&&!meteorInView(actor,game.view))discard(i)
     }
     for(let i=from;i<batch.length;i++)if(batch[i].kind==='divine')consume(game,batch[i])
     for(const actor of game.actors){
       const m=actor?.meteor
-      if(!m||actor.divinity!=='Gemini'||!sameSpace(actor,game.view))continue
+      if(!meteorInView(actor,game.view))continue
       let index=active(actor.id,'launch')
       if(index<0&&active(actor.id,'impact')<0){
         const end=a.copy(m.start).addScaledVector(m.dir,m.length)
