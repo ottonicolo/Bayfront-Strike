@@ -131,6 +131,65 @@ test('Every street and roof doorway leaves the full passage clear and has visibl
   }
 })
 
+test('Street entrance canopies cover the threshold, keep room to cross behind them and leave the whole opening free',()=>{
+  const down=vec(0,-1,0),up=vec(0,1,0)
+  const projections=new Set()
+  for(const id of all){
+    const arena=getArena(id),list=buildings(arena),access=createAccess(arena),group=access.group
+    const trim=group.getObjectByName('Access · doorways')
+    const panes=group.getObjectByName('Access · laminated glass')
+    const lamps=group.getObjectByName('Access · lighting')
+    group.updateMatrixWorld(true)
+    for(const {door,code} of list){
+      const name=id+' '+code,p=vec(door.x,door.y,door.z)
+      const f=vec(Math.sin(door.yaw),0,Math.cos(door.yaw)),side=vec(f.z,0,-f.x)
+      const local=(x,y,z)=>p.clone().addScaledVector(side,x).addScaledVector(f,z).addScaledVector(up,y)
+      const ray=(x,y,z,dir,far)=>new T.Raycaster(local(x,y,z),dir,.001,far)
+      const leading=ray(0,2.526,-2,f,2).intersectObject(trim)[0]
+      assert.ok(leading,name)
+      const front=2-leading.distance
+      assert.ok(front>.18&&front<1.23,name)
+      projections.add(Math.round(front*10))
+      for(const z of [-.16,.74]){
+        const peak=ray(0,3,z,down,.52).intersectObject(trim)[0]
+        assert.ok(peak&&peak.distance<.45,name)
+      }
+      for(const s of [-1,1]){
+        assert.ok(ray(.719*s,2.25,-front*.58,up,.27).intersectObject(lamps).length,name)
+        assert.ok(ray(1.196*s,1.104,-.24,f,.13).intersectObject(trim).length,name)
+        assert.ok(ray(1.7*s,1.13,.14,side.clone().multiplyScalar(-s),.5).intersectObject(panes).length,name)
+        for(const y of [.096,2.084]){
+          assert.equal(ray(1.086*s,y,-1,f,2.7).intersectObjects(group.children,false).length,0,name)
+        }
+      }
+      assert.equal(ray(-1.81,1.6,1.1,side,3.62).intersectObjects(group.children,false).length,0,name)
+    }
+    access.dispose()
+  }
+  assert.ok(projections.size>=8)
+})
+
+test('Surveyed access details stay within a single compact indexed batch for each finish',()=>{
+  for(const id of all){
+    const arena=getArena(id),access=createAccess(arena)
+    let triangles=0
+    for(const {geometry:g} of access.group.children){
+      const {position,normal,uv,color}=g.attributes
+      triangles+=g.index.count/3
+      assert.ok(g.index.array instanceof Uint16Array)
+      assert.ok(g.index.array.every(i=>i<position.count))
+      for(const a of [position,normal,uv,color]){
+        assert.equal(a.count,position.count)
+        assert.ok(a.array.every(Number.isFinite))
+      }
+      const point=vec()
+      for(let i=0;i<normal.count;i++)close(point.fromBufferAttribute(normal,i).length(),1)
+    }
+    assert.ok(triangles<=1100*buildings(arena).length)
+    access.dispose()
+  }
+})
+
 test('An aircraft map pin selects the same safe rooftop position as the descent and retains the two-coordinate save format',()=>{
   const game=lobby(),v=new MapView(game.arena,775,1112)
   v.airborne=true

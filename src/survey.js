@@ -1,6 +1,6 @@
 import {t} from './language.js'
 import {clamp} from './arena.js'
-import {paintAtlas} from './map-art.js'
+import {mapCache} from './map-cache.js'
 import {MapView,sector,course,pinAt,drawChart,areaName,radarName} from './cartography.js'
 import {tactical} from './map-panel.js'
 import {building,roofAt} from './places.js'
@@ -24,7 +24,8 @@ export function indicator(view,pin,arena,stage,width,height){
 }
 
 export function survey(input){
-  const canvas=$('radar'),mini=canvas.getContext('2d'),base=document.createElement('canvas')
+  const canvas=$('radar'),mini=canvas.getContext('2d')
+  const {prime,take,detail}=mapCache()
   const waypoint=document.createElement('div')
   waypoint.id='waypoint'
   waypoint.hidden=true
@@ -33,19 +34,7 @@ export function survey(input){
   const reach=waypoint.querySelector('b')
   const hint=document.createElement('kbd')
   hint.id='mapKey';$('map').append(hint)
-  const detail={texture:null}
-  let game,arena,board,report,interactive,overview,local,expires=0,touch
-  if(typeof Image!=='undefined'){
-    const image=new Image()
-    image.decoding='async'
-    image.onload=()=>{
-      detail.texture=image
-      if(!game)return
-      paintAtlas(base,game.arena,image)
-      map();interactive?.paint()
-    }
-    image.src='atlas.webp'
-  }
+  let game,arena,base,board,report,interactive,overview,local,expires=0,touch
   function hintKey(){
     if(input.touch){
       if(!touch)hint.innerHTML='<svg><use href="#frame"/></svg>'
@@ -55,7 +44,7 @@ export function survey(input){
   function init(next){
     if(next===game&&next.arena===arena)return
     unmap()
-    if(next.arena!==arena)paintAtlas(base,next.arena,detail.texture)
+    if(next.arena!==arena)base=take(next.arena)
     const saved=next!==game&&next.waypoint
     game=next;arena=next.arena;expires=0
     game.waypoint=saved?pinAt(arena,saved.x,saved.z):null
@@ -146,5 +135,5 @@ export function survey(input){
   function update(){
     $('pickup').hidden=expires<=game.time
   }
-  return {init,map,full,loot,update,guide,open,unmap,pin,clear}
+  return {prime,init,map,full,loot,update,guide,open,unmap,pin,clear}
 }

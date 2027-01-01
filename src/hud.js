@@ -1,5 +1,5 @@
 import {t,languageIndex} from './language.js'
-import {rules} from './battle.js'
+import {rules,chapterArea,chapterOf} from './battle.js'
 import {entrance} from './storeys.js'
 import {eye,gear,deviation,chamber,near} from './ordnance.js'
 import {clamp} from './arena.js'
@@ -217,7 +217,13 @@ export function hud(input,sound){
     if(canvas.dataset.area!==game.arena.id)canvas.dataset.area=game.arena.id
     if(canvas.dataset.weather!==stage.stats.weather)canvas.dataset.weather=stage.stats.weather
     if(canvas.dataset.light!==stage.stats.light)canvas.dataset.light=stage.stats.light
-    if(canvas.dataset.phase!==phase)canvas.dataset.phase=phase
+    if(canvas.dataset.phase!==phase){
+      canvas.dataset.phase=phase
+      if(phase==='between'){
+        const next=chapterArea(game.options,chapterOf({round:game.round+1}))
+        if(next!==game.arena.id)overview.prime(game.options,next)
+      }
+    }
     if(lastGame!==game||lastArea!==game.arena){
       lastArea=game.arena
       lastGame=game;nextMap=lastUpdate=previousBoard=untilHit=untilKill=tipUntil=0
@@ -318,5 +324,5 @@ export function hud(input,sound){
     show($('label'),free)
     if(free)text('label',t('release',input.label('AltLeft')))
   }
-  return {paint,release,note,map:overview.open,unmap:overview.unmap,pin:overview.pin,clear:overview.clear}
+  return {paint,release,note,prime:overview.prime,map:overview.open,unmap:overview.unmap,pin:overview.pin,clear:overview.clear}
 }

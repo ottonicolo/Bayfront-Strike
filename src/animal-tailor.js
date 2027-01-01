@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {SuitPart,tone,tau,deg} from './suit-geometry.js'
+import {compactMargins,packed} from './animal-mesh.js'
 
 const role=(n,m=.021,r=.73,l=0)=>tone(0xffffff,n,m,r,0,l)
 export const cloth=role(17),contrast=role(18),trim=role(19,.083,.48,.048)
@@ -14,7 +15,11 @@ export const dark=tint(hide,.532),shadow=tint(cloth,.539),piping=tint(trim,.713)
 const side=new T.Vector3(1,0,0),along=new T.Vector3(),across=new T.Vector3(),normal=new T.Vector3()
 const point=new T.Vector3(),matrix=new T.Matrix4(),angle=new T.Euler(0,0,0,'YXZ')
 const unit=(v,p)=>Math.abs(v)<1e-8?0:Math.sign(v)*Math.abs(v)**p
-const packed=v=>Math.round(Math.min(1,Math.max(0,v))*255)
+function signed(data,scale=1){
+  const values=new Int16Array(data.length)
+  for(let i=0;i<data.length;i++)values[i]=Math.round(data[i]*scale)
+  return values
+}
 
 export class Tailor extends SuitPart{
   steps(h,m,f=5){return this.high?h:this.far?f:m}
@@ -23,6 +28,7 @@ export class Tailor extends SuitPart{
     if(c[7]===28||c[7]===29){
       this.moving=true
       this.tex[4*i]=p.drift??0
+      if(c[7]===29)this.tex[4*i+1]=p.radial
     }
     return i
   }
@@ -30,12 +36,11 @@ export class Tailor extends SuitPart{
   contact(){}
   finish(){
     const g=super.finish(),{attributes:a}=g
-    const n=Int16Array.from(a.normal.array,v=>Math.round(v*32767))
-    g.setAttribute('normal',new T.BufferAttribute(n,3,true))
-    for(const key of ['color','coating'])g.setAttribute(key,new T.BufferAttribute(Uint8Array.from(a[key].array,packed),a[key].itemSize,true))
+    g.setAttribute('normal',new T.BufferAttribute(signed(a.normal.array,32767),3,true))
+    for(const key of ['color','coating'])g.setAttribute(key,packed(a[key].array,a[key].itemSize))
     g.setAttribute('travel',new T.BufferAttribute(new Uint8Array(this.p.length),3))
-    g.setAttribute('margins',new T.BufferAttribute(Uint8Array.from(a.margins.array,v=>Math.min(255,v)),4))
-    if(!this.moving)g.setAttribute('textile',new T.BufferAttribute(Int16Array.from(this.tex,Math.round),4))
+    g.setAttribute('margins',compactMargins(a.margins.array))
+    if(!this.moving)g.setAttribute('textile',new T.BufferAttribute(signed(this.tex),4))
     else if(typeof Float16Array!=='undefined')g.setAttribute('textile',new T.Float16BufferAttribute(this.tex,4))
     return g
   }

@@ -31,15 +31,61 @@ const labels={
   roof:['Roof terrace','天台','天台']
 }
 export const storeyHeight=house=>(house.y-house.base)/house.floors
-export function roomType(house,i){
+export function legacyRoomType(house,i){
   if(i>=house.floors)return 'roof'
   if(house.type==='library'&&i===house.floors-1)return 'commons'
   if(house.code==='M'&&i===2)return 'laboratory'
   const list=Object.hasOwn(themes,house.type)?themes[house.type]:themes.academic
   return list[Math.max(0,i)%list.length]
 }
+
+const departments={
+  MN:['workshop','studio','laboratory','seminar','meeting','office','workshop','laboratory','office','seminar','office','meeting','office','lecture','office','meeting','meeting'],
+  A:['gallery','commons','reading','seminar','lecture','studio','meeting'],
+  B:['commons','seminar','classroom','classroom','reading','office','meeting'],
+  C:['lecture','classroom','seminar','office','classroom','meeting','reading'],
+  D:['commons','workshop','laboratory','laboratory','classroom','office','meeting'],
+  E:['lecture','seminar','classroom','commons','seminar','office','meeting'],
+  F:['gallery','lecture','classroom','laboratory','seminar','reading','meeting'],
+  G:['commons','office','reading','office','classroom','meeting','seminar'],
+  H:['classroom','seminar','reading','lecture','meeting','office','office'],
+  J:['seminar','commons','classroom','laboratory','reading','lecture','office'],
+  Q:['studio','classroom','laboratory','seminar','workshop','reading','meeting'],
+  T:['workshop','studio','laboratory','office','seminar','commons','meeting']
+}
+const teaching={
+  BC:{2:'classroom',3:'seminar',4:'classroom'},CD:{3:'classroom'},CF:{3:'classroom'},
+  DE:{4:'classroom'},EF:{3:'classroom'},FJ:{3:'lecture'},HJ:{3:'lecture'},N:{1:'seminar'},
+  TU:{1:'lecture',2:'lecture'},U:{2:'classroom'},W:{2:'classroom'},ST:{6:'studio'},
+  QT:{6:'workshop',7:'workshop'},GH:{2:'commons'},VA:{0:'commons'}
+}
+const special={
+  'M.4':['laboratory','Student Computer Centre','学生电脑中心','學生電腦中心'],
+  'M.16':['meeting','Senate Room','教务会议室','教務會議室'],
+  'BC.3':['seminar','Collaborative classroom','互动课室','互動課室'],
+  'V.13':['workshop','Fashion design studio','时装设计室','時裝設計室'],
+  'W.0':['workshop','Work Bench','创作工坊','創作工坊'],
+  'S.3':['cafe','Student canteen','学生饭堂','學生飯堂'],
+  'MN.0':['workshop','Textile workshop','纺织工坊','紡織工坊'],
+  'N.0':['lecture','Lecture theatre','阶梯教室','階梯教室'],
+  'X.0':['court','Sports Centre','体育中心','體育中心'],
+  'FSH.0':['court','Sports hall','体育馆','體育館']
+}
+const rooms=new WeakMap()
+function room(house,i){
+  let floors=rooms.get(house)
+  if(!floors){floors=[];rooms.set(house,floors)}
+  if(floors[i])return floors[i]
+  const detail=special[house.code+'.'+i]
+  const kind=detail?.[0]??teaching[house.code]?.[i]??departments[house.code]?.[i]??legacyRoomType(house,i)
+  return floors[i]={kind,title:detail?.slice(1)??labels[kind]}
+}
+export function roomType(house,i){
+  if(i>=house.floors||i<0||house.legacy||!house.id)return legacyRoomType(house,i)
+  return room(house,i).kind
+}
 export function roomName(house,i,lang=0){
-  const row=labels[roomType(house,i)]
+  const row=i>=house.floors||i<0||house.legacy||!house.id?labels[legacyRoomType(house,i)]:room(house,i).title
   return row[lang]??row[0]
 }
 

@@ -73,7 +73,9 @@ export function canStand(h,i,u,v,pad=bodyWidth,feet=0){
   return true
 }
 export function validPlace(arena,a){
-  const h=building(arena,a.place)
+  return validPosition(building(arena,a.place),a)
+}
+export function validPosition(h,a){
   if(!h)return false
   const p=a.position
   const delta=p.y-surfaceAt(h,p,a.inside)

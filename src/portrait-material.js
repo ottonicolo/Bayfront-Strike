@@ -1,9 +1,17 @@
 import * as T from 'three'
 import {maps} from './maps.js'
 import {forms} from './animal-forms.js'
+import {spline} from './portrait-form.js'
+import {napUniforms,napShader} from './animal-fur.js'
 
-const eyes=[],tilt=[]
+const eyes=[],tilt=[],earRoots=[],earFolds=[],earAxes=[]
 for(const f of forms){
+  const [cx,cy,mm]=f.center,s=mm*.001,bones=f.ears
+  const first=bones[0],last=bones.at(-1),joint=(bones.length-1)*.48
+  const dx=first[0]-last[0],dy=first[1]-last[1],span=Math.hypot(dx,dy)
+  earRoots.push(new T.Vector4((500-first[0])*s,(cy-first[1])*s,first[2]*s,(cx-500)*s))
+  earFolds.push(new T.Vector3((500-spline(bones,joint,0))*s,(cy-spline(bones,joint,1))*s,spline(bones,joint,2)*s))
+  earAxes.push(new T.Vector2(dx/span,dy/span))
   for(let i=0;i<2;i++){
     const mark=f.eyes[i]??[-4000,-4000,10,10,0]
     eyes.push(new T.Vector4(...mark))
@@ -13,7 +21,7 @@ for(const f of forms){
 const data=`
 uniform float studioLight;
 uniform float groomTime;
-varying vec2 skinUV;
+varying vec2 skinUV,coatUV;
 varying vec4 angles,weights,plume;
 varying vec3 localFace;
 varying vec4 mood;
@@ -48,6 +56,62 @@ vec3 wink(int index,vec2 cell,vec3 base,float phase,vec4 pixels){
 }
 `
 
+const ears=`
+  attribute vec4 views,layers,groom,outfit,pulse,earPose,expression;
+  uniform vec4 earRoots[12];
+  uniform vec3 earFolds[12];
+  uniform vec2 earAxes[12];
+  vec3 rotateFibre(vec3 v,vec3 angle){
+    vec3 w=cross(angle,v);
+    return v+(w+.5*cross(angle,w))/(1.+.25*dot(angle,angle));
+  }
+`
+const animate=`
+  int pet=clamp(int(outfit.z+.5)-8,0,11);
+  float side=sign(position.x);
+  float turn=expression.x;
+  float settle=expression.y;
+  float closeEye=expression.z;
+  float sniff=expression.w;
+  vec3 living=position;
+  float cheek=abs(position.x);
+  bool ear=abs(groom.w-.125)<.028;
+  if(ear){
+    vec4 anchor=earRoots[pet];
+    vec3 root=vec3(anchor.w+anchor.x*side,anchor.yz);
+    vec3 hinge=earFolds[pet];
+    hinge.x=anchor.w+side*hinge.x;
+    vec2 sweep=earAxes[pet];
+    vec3 flex=vec3(sweep.y,-side*sweep.x,0.);
+    vec3 fan=vec3(.0,-side*.39,-side*sign(sweep.y));
+    vec2 state=side>0.?earPose.xz:earPose.yw;
+    float freeEar=pulse.w>.5?.71:1.;
+    float socket=freeEar*(.58+.42*smoothstep(.025,.535,groom.y));
+    float flap=freeEar*smoothstep(.4,1.,groom.y);
+    vec3 primary=socket*(flex*(.16*state.x+.047*settle)+fan*(.134*state.x+.047*settle)+vec3(0.,-.097*turn,0.));
+    vec3 soft=flap*(flex*(.241*state.y+.04*settle)+fan*.164*state.y);
+    living=hinge+rotateFibre(living-hinge,soft);
+    living=root+rotateFibre(living-root,primary);
+    objectNormal=rotateFibre(rotateFibre(objectNormal,soft),primary);
+    vec2 plane=vec2(cheek,position.y);
+    coatUV=vec2(dot(plane,vec2(sweep.y,-sweep.x))+.37*position.z,-dot(plane,sweep)+.23*position.z);
+  }else{
+    float arc=.176*atan(cheek+.00001,.008-position.z);
+    float edge=smoothstep(.012,.151,arc)*(1.-smoothstep(.24,.45,arc));
+    float sweep=(.56-.28*smoothstep(.001,.156,position.y))*edge;
+    coatUV=vec2(arc+sweep*position.y,position.y-.22*arc+.21*position.z);
+    if(groom.w<.04){
+      float muzzle=(1.-groom.r)*(1.-layers.z)*smoothstep(.47,.62,layers.w);
+      living.yz+=muzzle*sniff*vec2(.00184,-.00113);
+    }else if(abs(groom.w-.25)<.03){
+      if(pulse.w>.5)living*=vec3(.8,.57,.78);
+      else living+=groom.y*vec3(-.038*turn,.009*sniff,.047*settle);
+    }
+  }
+  coatUV=coatUV*4.27+vec2(.69*position.x,.219*outfit.w);
+  living+=groom.b*vec3(-.00126*turn,.00063*sniff,.00132*settle);
+`
+
 export function portraitMaterial(clock){
   const material=new T.MeshStandardMaterial({metalness:0,roughness:.86})
   material.name='Fur and enamel'
@@ -55,39 +119,31 @@ export function portraitMaterial(clock){
   material.userData.studioLight=studioLight
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
+      ...napUniforms,
+      earRoots:{value:earRoots},earFolds:{value:earFolds},earAxes:{value:earAxes},
       groomTime:clock,studioLight,eyeSites:{value:eyes},inclines:{value:tilt},
       blinkLight:{get value(){return maps.eyelids||null}},
       frontLight:{get value(){return maps.muzzles||null}},
       reverseLight:{get value(){return maps.manes||null}}
     })
-    shader.vertexShader=data+`
-      attribute vec4 views,layers,groom,outfit,pulse;
-    `+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader=data+ears+shader.vertexShader
+    .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+animate)
+    .replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      skinUV=uv;
+      vec2 glance=vec2(4.7*turn+3.2*(earPose.x-earPose.y),1.68*sniff-.88*settle);
+      skinUV=uv+glance*layers.z*(1.-closeEye)/vec2(3072.,4096.);
       angles=views;
       weights=layers;
       plume=groom;
       localFace=position;
-      float id=outfit.z-8.;
-      float side=sign(position.x);
-      float cadence=groomTime*(2.15+.221*mod(id,5.))+outfit.w*39.+side*.91;
-      float listening=pow(max(0.,sin(cadence*.92+.82)),12.);
-      float motion=groom.y*(.71+.29*studioLight);
-      float droop=1.-smoothstep(.02,.31,abs(id-2.));
-      transformed.x+=motion*side*(.007*sin(cadence)+.011*listening);
-      transformed.z+=motion*(.006*cos(cadence)+.013*listening+.013*droop*sin(cadence*1.19));
-      transformed.y+=motion*(.006*sin(cadence+.3)-.013*listening);
-      if(pulse.w>.5&&abs(groom.w-.25)<.03)transformed*=vec3(.8,.57,.78);
-      float closeEye=1.-smoothstep(.14,1.,abs(fract(groomTime*.233+outfit.w)-.53)*38.);
-      transformed+=normal*layers.z*.0019*closeEye;
-      mood=vec4(pulse.yz,id,closeEye);
+      transformed=living+normal*layers.z*.0019*closeEye;
+      mood=vec4(pulse.yz,float(pet),closeEye);
     `)
     shader.fragmentShader=data+`
       uniform sampler2D frontLight,reverseLight,blinkLight;
       uniform vec4 eyeSites[24];
       uniform float inclines[24];
-    `+blink+shader.fragmentShader
+    `+blink+napShader+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         if(mood.y>0.){
@@ -110,17 +166,18 @@ export function portraitMaterial(clock){
         float enamel=weights.w*(1.-mood.w*weights.z);
         float fibre=plume.b;
         float ambient=1.-.143*(1.-smoothstep(-.203,-.121,localFace.y));
-        float curve=3.71*sin(29.*localFace.y+14.*localFace.x);
-        float strand=dot(localFace,vec3(1193.,-217.,-271.))+curve+6.*sin(dot(localFace,vec3(73.,-14.,51.)));
-        float strandWeight=1.-smoothstep(.23,2.9,fwidth(strand));
-        float fuzz=sin(strand)*strandWeight;
-        float silk=1.+nap*(.043*fuzz+.068*fibre);
+        vec2 footprint=max(vec2(.00032),vec2(length(dFdx(localFace)),length(dFdy(localFace))));
+        float nearby=1.-smoothstep(.0016,.0065,max(footprint.x,footprint.y));
+        float fuzz=coatGrain(coatUV,nearby*nap);
+        float silk=1.+.176*fuzz+.078*fibre;
         diffuseColor.rgb=coat*silk*ambient*(.88+.06*studioLight);
       `)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.89,.327,enamel);')
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
-        normal=normalize(normal+vec3(.027,-.013,.018)*nap*fuzz);
+        vec2 slope=.000102*vec2(dFdx(fuzz),dFdy(fuzz))/footprint;
+        vec3 fibreBump=vec3(clamp(slope,vec2(-.125),vec2(.125)),0.)*nearby*nap;
+        normal=normalize(normal-fibreBump+normal*dot(fibreBump,normal));
       `)
       .replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>

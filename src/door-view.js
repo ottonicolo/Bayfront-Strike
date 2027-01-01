@@ -84,70 +84,68 @@ export function cropDoor(camera,field,door,target){
   return true
 }
 
-export function doorView(compact){
+export function doorView(){
   const camera=new T.PerspectiveCamera(),size=new T.Vector2()
-  const target=new T.WebGLRenderTarget(1,1)
+  const savedViewport=new T.Vector4(),savedScissor=new T.Vector4()
+  const target={viewport:new T.Vector4(),scissor:new T.Vector4()}
   const surface=new T.Mesh(new T.PlaneGeometry(),new T.ShaderMaterial({
-    uniforms:{other:{value:target.texture}},side:T.DoubleSide,
+    colorWrite:false,side:T.DoubleSide,
     vertexShader:`
-      varying vec4 screen;
       void main(){
-        screen=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_Position=screen;
-        gl_Position.z=max(-screen.w+.000001,screen.z);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_Position.z=max(-gl_Position.w+.000001,gl_Position.z);
       }`,
-    fragmentShader:`
-      uniform sampler2D other;
-      varying vec4 screen;
-      void main(){
-        gl_FragColor=texture2D(other,.5+.5*screen.xy/screen.w);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`
+    fragmentShader:'void main(){gl_FragColor=vec4(0.);}'
   }))
   surface.name='Open passage'
+  surface.renderOrder=-1000
   surface.frustumCulled=false
   function reset(){
     surface.removeFromParent()
     surface.visible=false
   }
-  function resize(r){
-    r.getDrawingBufferSize(size)
-    const scale=Math.min(1,(compact?780:1600)/Math.max(size.x,size.y))
-    target.setSize(Math.max(1,Math.round(size.x*scale)),Math.max(1,Math.round(size.y*scale)))
-  }
   function warm(r,eye,outside,rooms){
-    resize(r)
-    const prev=r.getRenderTarget()
-    const tasks=[r.compileAsync(surface,eye,outside),r.compileAsync(surface,eye,rooms.scene)]
-    try{
-      r.setRenderTarget(target)
-      tasks.push(r.compileAsync(outside,eye),r.compileAsync(rooms.scene,eye))
-    }finally{r.setRenderTarget(prev)}
-    return Promise.all(tasks)
+    return Promise.all([r.compileAsync(surface,eye,outside),r.compileAsync(surface,eye,rooms.scene)])
   }
-  function render(r,eye,field,door,outside,rooms){
+  function sample(scene,draw){
+    scene.add(surface)
+    surface.visible=true
+    try{return draw()}
+    finally{reset()}
+  }
+  function render(r,eye,field,door,outside,rooms,primary){
     reset()
-    if(!door||!throughCamera(eye,field,door,camera))return
+    if(!door||!throughCamera(eye,field,door,camera))return r.render(primary,eye)
+    r.getDrawingBufferSize(size)
+    target.width=size.x;target.height=size.y
+    if(!cropDoor(camera,field,door,target))return r.render(primary,eye)
     const {inside,h,gate,roof}=door
-    resize(r)
-    if(!cropDoor(camera,field,door,target))return
-    const prev=r.getRenderTarget()
-    r.setRenderTarget(target)
-    try{r.render(inside?outside:rooms.scene,camera)}
-    finally{r.setRenderTarget(prev)}
+    const enabled=r.getScissorTest(),clear=r.autoClearColor
+    r.getViewport(savedViewport)
+    r.getScissor(savedScissor)
+    const crop=target.viewport.divideScalar(r.getPixelRatio())
+    try{
+      r.clear(true,true,false)
+      r.setViewport(crop)
+      r.setScissor(crop)
+      r.setScissorTest(true)
+      r.render(inside?outside:rooms.scene,camera)
+    }finally{
+      r.setViewport(savedViewport)
+      r.setScissor(savedScissor)
+      r.setScissorTest(enabled)
+    }
     surface.position.set(gate.x,gate.y+1.05,gate.z)
     surface.rotation.y=h.plan.yaw
     surface.scale.set(roof?2:2.2,2.1,1)
-    surface.visible=true
-    const parent=inside?rooms.basis:field.group
-    parent.add(surface)
+    r.autoClearColor=false
+    try{sample(inside?rooms.basis:field.group,()=>r.render(primary,eye))}
+    finally{r.autoClearColor=clear}
   }
   function dispose(){
     reset()
     surface.geometry.dispose()
     surface.material.dispose()
-    target.dispose()
   }
-  return {render,reset,dispose,warm}
+  return {render,reset,dispose,warm,sample}
 }

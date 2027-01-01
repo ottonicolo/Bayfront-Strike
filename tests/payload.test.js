@@ -35,3 +35,31 @@ test('A missing or corrupt layer fails loading and can be requested again',async
   assert.equal(new TextDecoder().decode(await payload('district')),'restored')
   assert.equal(load.mock.callCount(),3)
 })
+
+test('Campus byte progress is monotonic and completes only after successful decoding',async t=>{
+  const bytes=gzipSync('one campus')
+  const chunks=()=>new ReadableStream({
+    start(controller){
+      for(let i=0;i<bytes.length;i+=5)controller.enqueue(bytes.subarray(i,i+5))
+      controller.close()
+    }
+  })
+  const headers={'Content-Length':String(bytes.length)}
+  const load=t.mock.method(globalThis,'fetch',async()=>new Response(chunks(),{headers}))
+  const progress=[]
+  const data=await payload('city',ratio=>progress.push(ratio))
+  assert.equal(new TextDecoder().decode(data),'one campus')
+  assert.equal(load.mock.callCount(),1)
+  assert.ok(progress.length>2&&progress.every((v,i)=>v>(progress[i-1]||0)&&v<=1))
+  assert.equal(progress.at(-1),1)
+  for(const metadata of [{},{...headers,'Content-Encoding':'br'}]){
+    load.mock.mockImplementation(async()=>new Response(chunks(),{headers:metadata}))
+    const values=[]
+    await payload('city',value=>values.push(value))
+    assert.deepEqual(values,[1])
+  }
+  const invalid=[]
+  load.mock.mockImplementation(async()=>new Response(bytes.subarray(0,10),{headers}))
+  await assert.rejects(payload('city',value=>invalid.push(value)))
+  assert.ok(invalid.every(value=>value<1))
+})

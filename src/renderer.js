@@ -4,14 +4,14 @@ import {daylight} from './daylight.js'
 import {field} from './field.js'
 import {campusField,supplies} from './campus-field.js'
 import {createArsenal} from './arsenal.js'
-import {createFrames} from './frames.js'
-import {createFrameShadows} from './frame-shadows.js'
+import {createFrames,preheatFrames} from './frames.js'
+import {createFrameShadows,preheatFrameShadows} from './frame-shadows.js'
 import {createImpact} from './impact.js'
 import {gear,chamber} from './ordnance.js'
 import {createGame,rules} from './battle.js'
 import {followCamera} from './perspective.js'
 import {freshLocker,matchLooks} from './wardrobe.js'
-import {maps,outfitMaps} from './maps.js'
+import {maps,outfitMaps,hallMaps} from './maps.js'
 import {frameTiming} from './frame-timing.js'
 import {isRoyale} from './lobby-menu.js'
 import {getArena} from './arena.js'
@@ -19,9 +19,10 @@ import {weatherAt} from './weather.js'
 import {skipDrop} from './drop.js'
 import {createAirlift,airCamera} from './airlift.js'
 import {atmosphere} from './atmosphere.js'
-import {warmGeometry} from './visibility.js'
+import {warmGeometry,warmPeripheral} from './visibility.js'
+import {compileWorld,stageBuffers,sceneTextures,primePrograms,trackDraws} from './gpu-warmup.js'
 import {building as findHouse,buildings} from './places.js'
-import {sameSpace,storey} from './storeys.js'
+import {sameSpace,stairProgress,storey} from './storeys.js'
 import {createHalls} from './halls.js'
 import {createAccess} from './roof-access.js'
 import {doorView,opening} from './door-view.js'
@@ -72,7 +73,7 @@ export function mountField(scene,fields,layout,previous,...moving){
   return stage
 }
 
-export function interiorStage(halls=createHalls()){
+export function interiorStage(halls=createHalls(),upload=null){
   const scene=new T.Scene(),basis=new T.Group(),stock=supplies(basis)
   const batches=basis.children.slice()
   scene.name='Campus · indoor scene'
@@ -82,7 +83,7 @@ export function interiorStage(halls=createHalls()){
   for(const item of basis.children)item.visible=false
   basis.add(halls.group)
   scene.add(basis)
-  let active,current,level=-1,primed,primedLevel,pending=0,next=0
+  let active,current=null,level=-1,pending=null,portal=null,next=0
   const location=new T.Vector3()
   function align(field){
     if(active===field)return
@@ -94,36 +95,63 @@ export function interiorStage(halls=createHalls()){
     next=0
   }
   function cancel(){
-    if(pending)globalThis.cancelIdleCallback?.(pending)
-    pending=0
+    if(!pending)return
+    if(pending.idle)globalThis.cancelIdleCallback?.(pending.id)
+    else clearTimeout(pending.id)
+    pending=null
   }
   function prepare(house,i){
-    if(!house||primed===house&&primedLevel===i)return
+    if(!house)return
     location.set(house.x-7.8,i?house.y:house.base,house.z+4.5)
     halls.update(house,location,i)
-    primed=house;primedLevel=i
   }
-  function prefetch(game){
-    if(!globalThis.requestIdleCallback||pending||game.time<next)return
-    next=game.time+.26
-    const a=game.view,p=a.position
-    let h=a.place?findHouse(game.arena,a.place):null
-    const top=!!h
-    if(!h&&p.y>25)return
-    if(!h){
-      let best=81
-      for(const b of buildings(game.arena)){
-        const d=(p.x-b.door.x)**2+(p.z-b.door.z)**2
-        if(d<best&&Math.abs(p.y-b.door.y)<2.35){best=d;h=b}
+  function prefetch(game,dt=1/60){
+    if(pending||game.time<next||dt<=0||dt>.04||!active)return
+    next=game.time+.14
+    const a=game.view,drop=a.drop
+    let h=current,i
+    if(h){
+      const climb=stairProgress(h,a.position)-level
+      if(Math.abs(climb)<.04)return
+      i=level+(climb>0?2:-2)
+      if(i<0||i>h.floors)return
+    }else{
+      const air=drop&&drop.stage!=='landed'
+      if(air&&(drop.stage!=='chute'||a.position.y-drop.y>22||a.position.y-drop.y<1.7))return
+      const p=air?drop:a.position
+      h=findHouse(game.arena,air?drop.roof:a.place)
+      if(h){
+        if((p.x-h.plan.hatch.x)**2+(p.z-h.plan.hatch.z)**2>26**2)return
+        i=h.floors
+      }else{
+        const speed=Math.hypot(a.moveX,a.moveZ)
+        const vx=speed>.7&&!air?a.moveX/speed:0,vz=speed>.7&&!air?a.moveZ/speed:0
+        let best=Infinity
+        for(const b of buildings(game.arena)){
+          const dx=p.x-b.door.x,dz=p.z-b.door.z,d=dx*dx+dz*dz
+          if(d>26**2||Math.abs(p.y-b.door.y)>4||dx*b.plan.s+dz*b.plan.c< -1.5)continue
+          const facing=Math.max(0,-vx*b.plan.s-vz*b.plan.c)
+          const score=d-.95*Math.min(0,dx*vx+dz*vz)**2-25*facing
+          if(score<best){best=score;h=b}
+        }
+        if(!h)return
+        i=0
       }
+      if(halls.cached(h,i))i+=i?-1:1
     }
-    if(!h)return
-    const i=top?h.floors:0
-    if(primed===h&&primedLevel===i)return
-    pending=globalThis.requestIdleCallback(()=>{
-      pending=0
-      if(!current&&active.layout===game.arena)prepare(h,i)
-    },{timeout:220})
+    if(halls.cached(h,i))return
+    const task={idle:!!globalThis.requestIdleCallback}
+    pending=task
+    function run(deadline){
+      if(pending!==task)return
+      pending=null
+      if(active.layout!==game.arena||game.view!==a||globalThis.document?.hidden)return
+      if(deadline&&deadline.timeRemaining()<2.5)return
+      halls.prefetch(h,i,layer=>{
+        if(!deadline||deadline.timeRemaining()>1.5)upload?.(layer)
+      })
+    }
+    task.id=task.idle?globalThis.requestIdleCallback(run,{timeout:180}):setTimeout(run,0)
   }
   function warm(field){
     align(field)
@@ -135,17 +163,17 @@ export function interiorStage(halls=createHalls()){
     align(field)
     const a=game.view,h=a.inside?findHouse(game.arena,a.place):null
     const parent=h?basis:field.group
+    if(portal!==door?.h){cancel();portal=door?.h;next=0}
     if(bodies.parent!==parent)parent.add(bodies,effects)
     if(h){
-      cancel()
-      level=storey(h,a.position)
+      const i=storey(h,a.position)
+      if(current!==h||level!==i){cancel();next=0}
+      level=i
       halls.update(h,eye,level)
-      primed=h;primedLevel=level
       stock(game,eye,clip)
     }else{
-      if(current){halls.reset();primed=null;next=0}
+      if(current){cancel();halls.reset();next=0}
       if(door){
-        cancel()
         prepare(door.h,door.roof?door.h.floors:0)
         for(const item of batches)item.visible=false
       }
@@ -162,12 +190,37 @@ export function interiorStage(halls=createHalls()){
   function reset(){
     cancel()
     next=0
-    if(current){halls.reset();primed=current=null}
+    portal=null
+    if(current){halls.reset();current=null}
   }
-  return {scene,basis,warm,update,visible,prefetch,reset,get floor(){return level}}
+  return {scene,basis,warm,samples:halls.samples,climate:halls.climate,update,visible,prefetch,reset,get floor(){return level}}
 }
 
-export async function flushUploads(gl,software=false,budget=1500){
+function indoorUpload(renderer){
+  const target=new T.WebGLRenderTarget(1,1)
+  const stage=new T.Scene(),camera=new T.PerspectiveCamera()
+  stage.add(new T.HemisphereLight(),new T.DirectionalLight())
+  const simple=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,toneMapped:false})
+  function draw(scene){
+    const previous=renderer.getRenderTarget(),override=scene.overrideMaterial
+    try{
+      renderer.setRenderTarget(target)
+      scene.overrideMaterial=simple
+      warmGeometry(scene,()=>renderer.render(scene,camera))
+    }finally{
+      scene.overrideMaterial=override
+      renderer.setRenderTarget(previous)
+    }
+  }
+  function upload(layer){
+    stage.add(layer)
+    try{draw(stage)}
+    finally{layer.removeFromParent()}
+  }
+  return {draw,upload}
+}
+
+export async function flushUploads(gl,software=false,budget=1500,onWait){
   const check=()=>{
     if(gl.isContextLost?.())throw Error('WebGL context lost during upload')
   }
@@ -179,6 +232,7 @@ export async function flushUploads(gl,software=false,budget=1500){
     else{
       const end=performance.now()+budget
       while(performance.now()<end&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
+        onWait?.()
         await new Promise(resolve=>setTimeout(resolve,12))
         check()
       }
@@ -215,9 +269,10 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     camera.updateProjectionMatrix()
   }
   resize(options.quality)
-  progress(4)
+  const cityProgress=n=>progress(n<=46?3+39*n/46:42+12*(Math.min(90,n)-46)/44)
+  progress(3)
   const fonts=globalThis.document?.fonts
-  let [resources]=await Promise.all([environmentMaps(compact,progress),outfitMaps(),
+  let [resources]=await Promise.all([environmentMaps(compact,cityProgress),outfitMaps(),hallMaps(),preheatFrames(yieldStage),
     fonts?.load?.('700 44px Harbor','李嘉誠樓'),fonts?.load?.('700 92px Badge','EF')])
   const reflections=resources.cube
   const light=daylight(scene,r,compact)
@@ -227,8 +282,9 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
   const bodies=createFrames(capacity),ensemble=participants()
   await yieldStage()
   const weapon=createArsenal(),effects=createImpact(),rig=followCamera(),airlift=createAirlift()
-  const indoors=interiorStage()
-  const passage=doorView(compact)
+  const buffer=indoorUpload(r)
+  const indoors=interiorStage(createHalls(),buffer.upload)
+  const passage=doorView()
   let door=null
   const clip=new T.Frustum(),matrix=new T.Matrix4(),projected=new T.Vector3()
   const fields=Object.create(null)
@@ -236,7 +292,10 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
   const prepared=()=>readyForPlay
   async function build(){
     const scenery=new T.Scene()
-    const ready=await city(scenery,camera,r,compact,resources,progress,reduced?()=>quality!=='ultra':false)
+    const [ready]=await Promise.all([
+      city(scenery,camera,r,compact,resources,cityProgress,reduced?()=>quality!=='ultra':false),
+      !compact&&r.shadowMap.enabled&&r.capabilities.maxTextureSize>=1664&&preheatFrameShadows(bodies,yieldStage)
+    ])
     scene.add(scenery)
     scene.onBeforeRender=(renderer,scene,eye)=>{
       if(renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate)ready.reset()
@@ -245,17 +304,20 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     sky=atmosphere(scenery,getArena('campus'),light.climate,resources.cube,scene.fog,compact)
     scene.add(sky.group)
     shadows=createFrameShadows(r,scene,fields,bodies,compact)
+    let removeSamples
     try{
       await yieldStage()
-      progress(91)
+      progress(55)
       const initial=createGame(options,1879)
       select(initial)
       const alternate=getArena(initial.mode==='royale'?'canopy':'campus')
       const other=fieldFor(fields,alternate)
+      prepareAccess(other)
       const roomReady=indoors.warm(active)
+      if(roomReady)removeSamples=indoors.samples()
       await yieldStage()
       await Promise.all([
-        r.compileAsync(scene,camera),
+        compileWorld(r,camera,scene,yieldStage,k=>progress(55+16*k)),
         r.compileAsync(other.group,camera,scene),
         roomReady&&r.compileAsync(indoors.scene,camera),
         weapon.warm((layer,cam)=>r.compileAsync(layer,cam))
@@ -263,25 +325,35 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
       if(roomReady)await r.compileAsync(bodies.group,camera,indoors.scene)
       await yieldStage()
       const passages=roomReady?passage.warm(r,camera,scene,indoors):null
-      progress(93)
+      progress(72)
       let start=performance.now()
-      for(const texture of [resources.cube,...Object.values(maps)]){
+      sky.prepare()
+      const textures=[resources.cube,...Object.values(maps)]
+      const selectedTextures=reduced?textures:[...sceneTextures(scene,textures)]
+      let uploaded=0
+      for(const texture of selectedTextures){
         if(texture?.isTexture)r.initTexture(texture)
+        progress(72+5*(++uploaded/selectedTextures.length))
         if(performance.now()-start<10)continue
         await yieldStage()
         start=performance.now()
       }
       await passages
-      progress(95)
+      progress(77)
+      await primePrograms(r,yieldStage)
+      progress(78)
       await yieldStage()
       env=ready
       position(initial,0,[])
       r.setViewport(0,0,24,24)
       try{
-        weapon.warm((layer,cam)=>reduced?warmGeometry(layer,()=>r.render(layer,cam)):r.render(layer,cam))
-        if(roomReady)warmGeometry(indoors.scene,()=>r.render(indoors.scene,camera))
+        if(roomReady)buffer.draw(indoors.scene)
         await yieldStage()
-        progress(96)
+        if(!reduced)await stageBuffers(r,scenery,camera,yieldStage)
+        weapon.warm((layer,cam)=>reduced?warmGeometry(layer,()=>r.render(layer,cam)):r.render(layer,cam))
+        if(roomReady)passage.sample(indoors.scene,()=>warmGeometry(indoors.scene,()=>r.render(indoors.scene,camera)))
+        progress(79)
+        await flushUploads(gl,basic)
         function draw(){
           if(r.shadowMap.enabled)r.render(scene,camera)
           const cull=scene.onBeforeRender
@@ -289,12 +361,24 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
             if(reduced)cull(r,scene,camera)
             else ready.reset()
             scene.onBeforeRender=T.Scene.prototype.onBeforeRender
-            warmGeometry(scene,()=>r.render(scene,camera))
-          }finally{scene.onBeforeRender=cull}
+            if(other!==active)scene.add(other.group)
+            const upload=()=>sky.warm(()=>warmGeometry(scene,()=>{
+              passage.sample(scene,()=>r.render(scene,camera))
+            }))
+            if(reduced)warmPeripheral(scenery,upload)
+            else upload()
+          }finally{
+            if(other!==active)other.group.removeFromParent()
+            scene.onBeforeRender=cull
+          }
         }
-        bodies.warm(()=>effects.warm(()=>airlift.warm(draw)))
-        progress(98)
-        await flushUploads(gl,basic)
+        const frames=()=>bodies.warm(()=>effects.warm(()=>airlift.warm(draw)))
+        if(basic){
+          frames()
+          await flushUploads(gl,true)
+        }else{
+          await trackDraws(gl,scene,frames,wait=>flushUploads(gl,false,12000,wait),k=>progress(79+20*k))
+        }
       }finally{r.setViewport(0,0,width,height)}
       progress(99)
     }catch(error){
@@ -306,12 +390,19 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
       scene.onBeforeRender=T.Scene.prototype.onBeforeRender
       active=env=selected=null
       throw error
-    }
+    }finally{removeSamples?.()}
     resources=null
     readyForPlay=true
   }
   function prepareCity(){
     return building??=build().catch(error=>{building=null;throw error})
+  }
+  function prepareAccess(field){
+    if(!field.access){
+      field.access=createAccess(field.layout,buildings(field.layout),reflections)
+      field.group.add(field.access.group)
+    }
+    shadows?.attach?.(field.access.group)
   }
   function attach(game){
     if(active?.layout===game.arena)return
@@ -319,11 +410,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     effects.reset()
     airlift.reset()
     active=mountField(scene,fields,game.arena,active,bodies.group,effects.group,airlift.group)
-    if(!active.access){
-      active.access=createAccess(game.arena,buildings(game.arena),reflections)
-      active.group.add(active.access.group)
-    }
-    shadows?.attach?.(active.access.group)
+    prepareAccess(active)
     stats.area=game.arena.id
     light(active.group.position,game.mode==='royale')
     timing.reset()
@@ -354,6 +441,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     stats.light=weather.time
     door=opening(game,pose.position,clip)
     const house=indoors.update(active,game,pose.position,clip,bodies.group,effects.group,door)
+    if(house||door)indoors.climate?.(weather,game.time)
     stats.inside=!!house
     stats.place=a.place||0
     stats.floor=indoors.floor
@@ -363,8 +451,8 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
       active.update(game,pose.position,clip)
       active.access.update(game.time,light.climate)
       airlift.update(game,pose.position,clip)
-      if(readyForPlay&&!door)indoors.prefetch(game)
     }
+    if(readyForPlay)indoors.prefetch(game,dt)
     if(house)r.toneMappingExposure=1.02
     stats.actors=ensemble.update(game,clip,shoulder,wardrobe,house)
     bodies.update(ensemble.roster,game.drop?.time??game.time,dt,ensemble.looks,pose.position,game.view)
@@ -394,8 +482,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     else attach(game)
     r.info.reset()
     position(game,dt,events)
-    passage.render(r,camera,active,door,scene,indoors)
-    r.render(stats.inside?indoors.scene:scene,camera)
+    passage.render(r,camera,active,door,scene,indoors,stats.inside?indoors.scene:scene)
     if(live(game.view)&&!shoulder&&!stats.flight){
       r.autoClear=false;r.clearDepth()
       try{r.render(weapon.scene,weapon.camera)}
@@ -411,6 +498,11 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     projected.x=(1+projected.x)*.5*width;projected.y=(1-projected.y)*.5*height
     return projected
   }
+  async function firstView(game){
+    if(basic)return
+    render(game)
+    await flushUploads(gl,false,84)
+  }
   function previewGame(values){
     const initial=createGame(values,1879)
     skipDrop(initial)
@@ -425,7 +517,7 @@ export async function initStage(canvas,options,progress=()=>{},locker=freshLocke
     render(initial)
     previewKey=key
   }
-  return {select,render,resize,measure:timing.measure,project,stats,prepared,prepareCity,preview,
+  return {select,render,resize,firstView,measure:timing.measure,project,stats,prepared,prepareCity,preview,
     suspendCity(){},
     configure(values,outfit=locker){
       options=values;locker=outfit;resize(values.quality)

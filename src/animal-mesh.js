@@ -11,10 +11,15 @@ export const mix=(a,b,t)=>t<=0?a:t>=1?b:[
 ]
 export const fur=hex=>tone(hex,14,.008,.835,0,.044)
 export const earFur=hex=>tone(hex,16,.008,.83,0,.046)
-const compact=(g,key,ctor,scale,norm=false)=>{
-  const {itemSize,array}=g.attributes[key]
-  const values=ctor.from(array,x=>Math.round(Math.max(0,Math.min(1,x))*scale))
-  g.setAttribute(key,new T.BufferAttribute(values,itemSize,norm))
+export function packed(data,size,Type=Uint8Array,scale=255){
+  const values=new Type(data.length)
+  for(let i=0;i<data.length;i++)values[i]=Math.round(Math.max(0,Math.min(1,data[i]))*scale)
+  return new T.BufferAttribute(values,size,true)
+}
+export function compactMargins(data,round=false){
+  const values=new Uint8Array(data.length)
+  for(let i=0;i<data.length;i++)values[i]=Math.min(255,round?Math.round(data[i]):data[i])
+  return new T.BufferAttribute(values,4)
 }
 
 export class AnimalMesh extends SuitPart{
@@ -52,8 +57,8 @@ export class AnimalMesh extends SuitPart{
   finish(){
     this.pending.length=0
     const g=super.finish()
-    compact(g,'color',Uint16Array,65535,true)
-    compact(g,'coating',Uint8Array,255,true)
+    g.setAttribute('color',packed(g.attributes.color.array,3,Uint16Array,65535))
+    g.setAttribute('coating',packed(g.attributes.coating.array,4))
     const {textile,margins,travel}=g.attributes
     const tags=new Uint8Array(textile.array.length)
     for(let i=0;i<textile.count;i++){
@@ -62,7 +67,7 @@ export class AnimalMesh extends SuitPart{
       tags[4*i+3]=1
     }
     g.setAttribute('textile',new T.BufferAttribute(tags,4))
-    g.setAttribute('margins',new T.BufferAttribute(Uint8Array.from(margins.array,v=>Math.min(255,Math.round(v))),4))
+    g.setAttribute('margins',compactMargins(margins.array,true))
     g.setAttribute('travel',new T.BufferAttribute(new Uint8Array(travel.array.length),3))
     return g
   }

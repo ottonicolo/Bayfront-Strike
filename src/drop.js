@@ -19,9 +19,15 @@ const within=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max
 function obstacles(arena){
   let grid=heights.get(arena)
   if(grid)return grid
-  grid=arena.roof.slice()
+  grid=obstacleGrid(arena)
+  heights.set(arena,grid)
+  return grid
+}
+function obstacleGrid(arena,lastBuilding=Infinity){
+  const grid=arena.roof.slice()
   for(let k=0;k<grid.length;k++)grid[k]=Math.max(grid[k],arena.floor[k],arena.wall[k],arena.ceiling[k])
   for(const h of buildings(arena)){
+    if(h.id>lastBuilding)continue
     const w=h.width*.5,d=h.depth*.5
     for(let j=Math.floor((h.z-d)*2);j<=Math.floor((h.z+d)*2);j++){
       for(let i=Math.floor((h.x-w)*2);i<=Math.floor((h.x+w)*2);i++){
@@ -31,7 +37,6 @@ function obstacles(arena){
       }
     }
   }
-  heights.set(arena,grid)
   return grid
 }
 
@@ -358,6 +363,19 @@ export function stepDrop(game,input={},dt=1/120){
 }
 
 const actorKeys='stage elapsed exit x y z roof pin ax az turn pressed steering start'.split(' ')
+export function recoverDropHeight(arena,actors,lastBuilding){
+  let prior
+  for(const {drop:d,position:p} of actors){
+    if(d?.stage!=='fall'&&d?.stage!=='chute')continue
+    if(!p||!within(p.x,-128,128)||!within(p.z,-194,194)||!within(p.y,d.y-.01,from.y))return false
+    const k=arena.indexOf(p.x,p.z),top=obstacles(arena)[k]*.01
+    if(p.y+.01>=top)continue
+    prior??=obstacleGrid(arena,lastBuilding)
+    if(p.y+.01<prior[k]*.01)return false
+    p.y=top+1.15
+  }
+  return !!prior
+}
 export function validDrop(snapshot){
   if(!exact(snapshot?.drop,['time','done'])||snapshot.drop.done!==false||!within(snapshot.drop.time,0,duration)||
      !Array.isArray(snapshot.actors)||!validPlayers(snapshot.actors.length)||

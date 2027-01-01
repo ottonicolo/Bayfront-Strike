@@ -2,9 +2,10 @@ import {searchCampus} from './patrol.js'
 import {clamp} from './arena.js'
 import {building,indoorPoint,indoorLocal} from './places.js'
 import {canStand,storey} from './storeys.js'
+import {furnishings,roomType} from './floorplan.js'
 import {roofRoute} from './roof-walk.js'
 
-const rooms=new WeakMap()
+const rooms=new WeakMap(),layouts=new Map()
 const rows=69,cols=66,cell=.25,scan=2
 const firstX=-6.75,firstZ=-8.5
 const gx=n=>firstX+(n%cols)*cell,gz=n=>firstZ+Math.floor(n/cols)*cell
@@ -16,10 +17,19 @@ function free(h,i,x,z,u,v){
   for(let j=1;j<=n;j++)if(!canStand(h,i,x+(u-x)*j/n,z+(v-z)*j/n,.42))return false
   return true
 }
-function grid(h,i){
-  let floors=rooms.get(h)
-  if(!floors){floors=[];rooms.set(h,floors)}
-  if(floors[i])return floors[i]
+function sameFootprint(a,b){
+  if(a.length!==b.length)return false
+  for(let j=0;j<a.length;j++){
+    const p=a[j],q=b[j]
+    if(p.x!==q.x||p.z!==q.z||p.w!==q.w||p.d!==q.d||(p.h>0)!==(q.h>0))return false
+  }
+  return true
+}
+function floorGrid(h,i){
+  const type=roomType(h,i),items=furnishings(h,i)
+  let variants=layouts.get(type)
+  if(!variants){variants=[];layouts.set(type,variants)}
+  for(const plan of variants)if(sameFootprint(plan.items,items))return plan
   const ids=[]
   const open=new Uint8Array(cols*rows)
   for(let k=0;k<open.length;k++){
@@ -27,7 +37,15 @@ function grid(h,i){
     if((x< -5.6&&z<3)||!canStand(h,i,x,z,.43))continue
     open[k]=1;ids.push(k)
   }
-  return floors[i]={ids,open,routes:[],cursor:0}
+  const plan={items,open,ids:Uint16Array.from(ids),end:-1,escape:null}
+  plan.end=closest(plan,exit.u,exit.v)
+  if(variants.length<2)variants.push(plan)
+  return plan
+}
+function grid(h,i){
+  let floors=rooms.get(h)
+  if(!floors){floors=[];rooms.set(h,floors)}
+  return floors[i]??={plan:floorGrid(h,i),routes:[],cursor:0}
 }
 function closest(g,x,z){
   let best=Infinity,id=-1
@@ -50,12 +68,18 @@ function closest(g,x,z){
 const neighbors=[-1,1,cols,-cols]
 const queue=new Uint16Array(cols*rows)
 function directions(g,k){
-  const {open,routes}=g
-  for(const route of routes)if(route.goal===k)return route.out
-  const route=routes[g.cursor]??={goal:-1,out:new Int16Array(open.length)}
-  g.cursor=(g.cursor+1)%4
-  route.goal=k
-  const {out}=route
+  const {plan,routes}=g,{open}=plan
+  let out
+  if(k===plan.end){
+    if(plan.escape)return plan.escape
+    out=plan.escape=new Int16Array(open.length)
+  }else{
+    for(const route of routes)if(route.goal===k)return route.out
+    const route=routes[g.cursor]??={goal:-1,out:new Int16Array(open.length)}
+    g.cursor=(g.cursor+1)%4
+    route.goal=k
+    out=route.out
+  }
   out.fill(-1);out[k]=k;queue[0]=k
   let n=1
   for(let i=0;i<n;i++){
@@ -70,7 +94,8 @@ function directions(g,k){
 }
 export function roomDirection(h,i,x,z,target=exit){
   if(free(h,i,x,z,target.u,target.v))return target
-  const g=grid(h,i),near=closest(g,x,z),end=closest(g,target.u,target.v)
+  const g=grid(h,i),near=closest(g.plan,x,z)
+  const end=target===exit?g.plan.end:closest(g.plan,target.u,target.v)
   if(near<0||end<0)return exit
   const out=directions(g,end)
   if(out[near]<0)return target===exit?exit:roomDirection(h,i,x,z)

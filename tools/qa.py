@@ -51,7 +51,9 @@ def verify_bundle(tmp):
     run('node','-e',options,js)
     lobby=tmp/'lobby.js'
     run('node','-e',options.replace('src/app.js','src/lobby.js').replace("format:'esm',legalComments:'external'","format:'iife'"),lobby)
-    for file in [js,js.with_suffix('.js.LEGAL.txt'),lobby]:
+    worker=tmp/'map-worker.js'
+    run('node','-e',options.replace('src/app.js','src/map-worker.js').replace("format:'esm',legalComments:'external'","format:'iife'"),worker)
+    for file in [js,js.with_suffix('.js.LEGAL.txt'),lobby,worker]:
         require(digest(file)==digest(SITE/file.name),'Run npm run build and check in '+file.name)
 
 def compare_packages():

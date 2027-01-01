@@ -1,21 +1,40 @@
 import * as T from 'three'
 export const maps={}
-let clothing
-export function outfitMaps(){
-  clothing??=Promise.all(['faces','fabric','exhibits','muzzles','manes','eyelids'].map(async key=>{
-    const image=await new T.TextureLoader().loadAsync('materials/'+key+'.webp')
-    image.name=key;image.colorSpace=T.SRGBColorSpace
-    image.anisotropy=8
-    if(key==='fabric')image.wrapS=image.wrapT=T.RepeatWrapping
-    maps[key]=image
-  })).catch(e=>{clothing=null;throw e})
-  return clothing
+const textureLoader=new T.TextureLoader()
+async function decodedImage(url){
+  if(typeof globalThis.createImageBitmap==='function'&&globalThis.fetch){
+    try{
+      const res=await fetch(url)
+      if(res.ok){
+        const image=await createImageBitmap(await res.blob(),{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})
+        const texture=new T.Texture(image)
+        texture.flipY=false
+        texture.needsUpdate=true
+        return texture
+      }
+    }catch{}
+  }
+  return textureLoader.loadAsync(url)
 }
+function materialSet(keys){
+  let task
+  return ()=>task??=Promise.all(keys.map(async key=>{
+    const image=await decodedImage('materials/'+key+'.webp')
+    image.name=key
+    image.colorSpace=key==='fur'?T.NoColorSpace:T.SRGBColorSpace
+    image.anisotropy=key==='fur'||key==='ridge'?4:8
+    if(key==='fabric'||key==='fur')image.wrapS=image.wrapT=T.RepeatWrapping
+    if(key==='acoustic'||key==='textiles'||key==='rainbeads')image.wrapS=image.wrapT=T.MirroredRepeatWrapping
+    if(key==='ridge')image.wrapS=T.MirroredRepeatWrapping
+    maps[key]=image
+  })).catch(e=>{task=null;throw e})
+}
+export const outfitMaps=materialSet(['faces','fabric','muzzles','manes','eyelids','fur'])
+export const hallMaps=materialSet(['exhibits','acoustic','spines','studies','ridge','textiles','rainbeads','courttree','folio','panels','reliefs'])
 export async function prepareMaps(urls,include=null,ready){
-  const loader=new T.TextureLoader()
   const names=['brick','bark','lawn','stone','leaf','sky','wood','concrete','aggregate','banyan','gate','asphalt','hibiscus','roof','cirrus','glass','steel','fern','diner','ficus','mulch','runoff','limestone','sprig','zoysia','pendant','harbour-print','screen']
   await Promise.all(names.filter(k=>!include||include.includes(k)).map(async name=>{
-    const t=await loader.loadAsync(urls?urls[name]:name==='screen'?'square.jpg':'materials/'+name+'.webp')
+    const t=await decodedImage(urls?urls[name]:name==='screen'?'square.jpg':'materials/'+name+'.webp')
     t.name=name;t.colorSpace=T.SRGBColorSpace
     t.wrapS=t.wrapT=['leaf','ficus','fern','sprig','pendant','diner','sky','banyan','hibiscus','cirrus','harbour-print','screen'].includes(name)?T.ClampToEdgeWrapping:name==='brick'?T.RepeatWrapping:T.MirroredRepeatWrapping
     if(name==='sky'||name==='cirrus')t.wrapS=T.RepeatWrapping

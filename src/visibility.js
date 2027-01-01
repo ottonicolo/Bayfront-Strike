@@ -40,6 +40,30 @@ export function warmGeometry(scene,draw){
   }
 }
 
+export function warmPeripheral(scene,draw,budget=64*1024*1024){
+  const candidates=[],enabled=[]
+  scene.traverse(o=>{
+    if(o.visible||!o.isMesh||!o.frustumCulled||o.material.visible===false)return
+    let bytes=o.geometry.index?.array.byteLength??0
+    for(const a of Object.values(o.geometry.attributes))bytes+=a.array.byteLength
+    const map=o.material.map
+    if(map?.isCanvasTexture)bytes+=map.image.width*map.image.height*16/3
+    if(bytes>=256*1024)candidates.push({o,bytes})
+  })
+  candidates.sort((a,b)=>b.bytes-a.bytes)
+  try{
+    for(const {o,bytes} of candidates){
+      if(bytes>budget)continue
+      budget-=bytes
+      o.visible=true
+      enabled.push(o)
+    }
+    return draw()
+  }finally{
+    for(const o of enabled)o.visible=false
+  }
+}
+
 function shade(origin,planes){
   let count=0
   for(const wall of walls){
@@ -218,17 +242,21 @@ function batches(source,matrix,corner){
 
 function visibleBatches(group,visible){
   const {parts,source,count,mask}=group
-  let first=parts.length,last=-1,total=0,changed=false
+  let first=parts.length,last=-1,total=0,changed=-1,prefix=0
   for(let i=0;i<parts.length;i++){
-    const show=Number(visible(parts[i]))
-    if(mask[i]!==show){mask[i]=show;changed=true}
+    const show=visible(parts[i])?1:0
+    if(mask[i]!==show){
+      if(changed<0){changed=i;prefix=total*batch}
+      mask[i]=show
+    }
     if(!show)continue
-    first=Math.min(first,i)
+    if(!total)first=i
     last=i
     total++
   }
-  if(!total)return null
-  if(last-first+1===total){
+  if(!total||last-first+1===total){
+    group.matching=false
+    if(!total)return null
     source.setDrawRange(first*batch,Math.min(count,(last+1)*batch)-first*batch)
     return source
   }
@@ -237,18 +265,23 @@ function visibleBatches(group,visible){
     group.filtered=detailIndex(source,new Index(count),0).coarse
     group.filtered.index.setUsage(DynamicDrawUsage)
   }
-  if(changed){
+  if(changed>=0){
     const ids=source.index?.array,index=group.filtered.index
-    let n=0
-    for(let i=first;i<=last;i++){
+    const begin=group.matching?prefix:0
+    let n=begin
+    for(let i=group.matching?Math.max(changed,first):first;i<=last;i++){
       if(!mask[i])continue
       const end=Math.min(count,(i+1)*batch)
       for(let j=i*batch;j<end;j++)index.array[n++]=ids?ids[j]:j
     }
-    index.clearUpdateRanges()
-    index.addUpdateRange(0,n)
-    index.needsUpdate=true
+    if(n>begin){
+      const dirty=Math.min(begin,index.updateRanges[0]?.start??begin)
+      index.clearUpdateRanges()
+      index.addUpdateRange(dirty,n-dirty)
+      index.needsUpdate=true
+    }
     group.filtered.setDrawRange(0,n)
+    group.matching=true
   }
   return group.filtered
 }
@@ -263,6 +296,8 @@ export async function prepareVisibility(scene,camera,pause,reduced=false){
     }catch{optimizer=null}
   }
   const prepare=reduced?(item,matrix,corner)=>{
+    const bounds=item.o.isInstancedMesh?item.o:item.o.geometry
+    if(!bounds.boundingSphere)bounds.computeBoundingSphere()
     reducedDetail(item,optimizer)
     if(!item.parts||item.o.material.displacementMap)return
     item.batches=batches(item.o.geometry,matrix,corner)
@@ -299,9 +334,9 @@ function attach(scene,camera,items,reduced=false){
     position.setFromMatrixPosition(eye.matrixWorld).applyMatrix4(inverse)
     clip.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse).multiply(basis)
     frustum.setFromProjectionMatrix(clip)
-    inside=foyer.containsPoint(position)
+    inside=!eye.passageProjection&&foyer.containsPoint(position)
     door=inside&&frustum.intersectsBox(opening)
-    n=shade(position,planes)
+    n=eye.passageProjection?0:shade(position,planes)
     const focal=eye.passageProjection||eye.projectionMatrix.elements[5]
     const pixels=.5*(renderer?.domElement?.height||540)*focal
     const coarse=typeof reduced==='function'?reduced():reduced

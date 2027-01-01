@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {species} from './species.js'
 import {forms} from './animal-forms.js'
+import {packed} from './animal-mesh.js'
 import {spline,lerp,smooth,clamp,faceSurface,widthAt} from './portrait-form.js'
 
 export const animalNames=Object.freeze(species.map(n=>n.replace('-',' ')))
@@ -13,7 +14,6 @@ const shellViews=[
 const pi=Math.PI,turn=pi*2
 const mirror=(x,right)=>right?1000-x:x
 const unit=v=>(10+1.004*clamp(v,0,1000))/1024
-const packed=(data,size,Type=Uint8Array,scale=255)=>new T.BufferAttribute(Type.from(data,n=>Math.round(clamp(n)*scale)),size,true)
 const surfaceUV=(data,size)=>packed(data,size,Uint16Array,65535)
 export function portraitPoint(id,u,v){
   const f=forms[id],[cx,cy,mm]=f.center
@@ -194,7 +194,8 @@ export function makeAnimal(quality,id){
       for(const points of form.sides){
         const start=points[0],end=points.at(-1)
         const k=(v-end[1])/(start[3]*1.06)
-        const bump=Math.max(0,1-Math.abs(k))**2
+        const envelope=Math.max(0,1-Math.abs(k))
+        const bump=envelope*envelope*(1.86-.86*envelope)
         fold+=bump*weight*clamp(501-end[0]-r,-4,67)
         roll+=bump*weight*(end[1]-start[1])*.15
       }
@@ -203,21 +204,31 @@ export function makeAnimal(quality,id){
   })
   function sweep(points,part,right=false){
     const ear=part===1,horn=part===3
-    const rows=ear||horn?tier(18,9,4):tier(10,5,3)
+    const start=points[0],end=points.at(-1)
+    const dx=end[0]-start[0],dy=end[1]-start[1],span=dx*dx+dy*dy
+    const round=ear&&(id===0||id===10),window=ear?.59:.015
+    const rows=ear&&id===2?tier(24,12,4):ear||horn?tier(18,9,4):tier(10,5,3)
     const seg=ear||horn?tier(26,12,7):tier(12,6,4)
     wrap(seg,rows,(v,angle)=>{
       const t=v*(points.length-1),basis=i=>spline(points,t,i)
-      const delta=i=>spline(points,clamp(t+.015,0,points.length-1),i)-spline(points,clamp(t-.015,0,points.length-1),i)
-      const tx=delta(0)*(right?-1:1),ty=delta(1)
+      const delta=i=>spline(points,clamp(t+window,0,points.length-1),i)-spline(points,clamp(t-window,0,points.length-1),i)
+      const cap=round?smooth(.58,.79,v):0
+      const tx=delta(0)*(right?-1:1)*(1-cap),ty=delta(1)
       const len=Math.hypot(tx,ty)||1
-      const x=mirror(basis(0),right),y=basis(1),z=basis(2)
+      const x=mirror(lerp(basis(0),end[0],cap),right),z=basis(2)
       const r=Math.max(.5,basis(3)),d=Math.max(.5,basis(4))
+      let y=basis(1)
+      if(round&&v>=.8){
+        const prev=points.at(-2)
+        y=lerp(end[1],prev[1],(r*r-end[3]*end[3])/(prev[3]*prev[3]-end[3]*end[3]))
+      }
       const c=Math.cos(angle),s=Math.sin(angle)
       const hole=ear&&c>0?(form.hollow??0)*Math.sin(v*pi)*Math.pow(c,5):0
       const u=x+ty/len*r*s,b=y-tx/len*r*s
       const deep=z-c*d+hole
       const front=part===2?clamp(.65-deep*.0037,-1,1):c
-      vertex(u,b,deep,front,0,horn?0:1,horn?.31:0,horn?0:(ear?1:.21)*v*v,part)
+      const growth=ear?clamp(((mirror(u,right)-start[0])*dx+(b-start[1])*dy)/span):horn?0:.21*v*v
+      vertex(u,b,deep,front,0,horn?0:1,horn?.31:0,growth,part)
     })
   }
   for(const right of [false,true]){
@@ -269,34 +280,63 @@ function groom(id,p,n,uv,views,blend,coat,tri){
   let state=2356378+193*id
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)>>>8)/16777216
   const limit=tri.length/3
-  const face=new T.Vector3(),root=new T.Vector3(),side=new T.Vector3(),tip=new T.Vector3()
-  for(let i=0;i<1960;i++){
+  const face=new T.Vector3(),root=new T.Vector3(),side=new T.Vector3(),flow=new T.Vector3()
+  const tip=new T.Vector3(),base=new T.Vector3(),normal=new T.Vector3()
+  const {ears}=forms[id],ear=ears.at(-1)
+  const volume=[.91,1.11,1.08,.92,1.12,.94,1.09,.78,1.12,1.16,.96,1.13][id]
+  const quota=1180+Math.round(175*volume)
+  let strands=0
+  for(let i=0;i<4800&&strands<quota;i++){
     const j=3*Math.floor(rand()*limit)
-    const a=tri[j],b=tri[j+1],c=tri[j+2],r=rand(),q=rand()*(1-r)
+    const a=tri[j],b=tri[j+1],c=tri[j+2],t=Math.sqrt(rand()),r=1-t,q=rand()*t
     function at(arr,k,h){return arr[k*a+h]*(1-r-q)+arr[k*b+h]*r+arr[k*c+h]*q}
-    if(at(coat,4,0)<.86)continue
+    if(at(coat,4,0)<.96||at(blend,4,3)>.031)continue
+    const part=Math.round(8*at(coat,4,3))
     root.set(at(p,3,0),at(p,3,1),at(p,3,2))
     face.set(at(n,3,0),at(n,3,1),at(n,3,2)).normalize()
-    if(!face.lengthSq()||face.z<-.54&&Math.abs(root.x)<.161||Math.abs(face.y)>.93&&rand()>.14)continue
-    const length=.00105+rand()*.00264
-    tip.set(root.x*2.8+(rand()-.5)*.6,root.y*2.7-.34,.28+rand()*.12)
-    side.crossVectors(face,tip).normalize().multiplyScalar(.00019+rand()*.00048)
-    tip.normalize().multiplyScalar(length*1.35).addScaledVector(face,length)
-    const base=p.length/3
-    for(let k=0;k<3;k++){
-      if(k===2)p.push(root.x+tip.x,root.y+tip.y,root.z+tip.z)
-      else{
-        const s=k?-1:1
-        p.push(root.x+s*side.x-face.x*.0014,root.y+s*side.y-face.y*.0014,root.z+s*side.z-face.z*.0014)
-      }
-      n.push(face.x,face.y,face.z)
-      uv.push(at(uv,2,0),at(uv,2,1))
-      for(let h=0;h<4;h++){
-        blend.push(at(blend,4,h))
-        views.push(at(views,4,h))
-      }
-      coat.push(1,at(coat,4,1),k===2?1:.08,at(coat,4,3))
+    const outer=Math.abs(root.x),sign=Math.sign(root.x)
+    const cheek=part===0&&outer>.102&&root.y<.04&&root.y>-.138&&root.z<.08
+    if(!face.lengthSq()||part===0&&root.z<-.055&&outer<.128)continue
+    if(!cheek&&rand()>(part===1?.65:part===2?.24:.33)+.21*(1-Math.abs(face.z)))continue
+    if(part===1)flow.set(sign*(ears[0][0]-ear[0]),ears[0][1]-ear[1],54)
+    else if(part===2)flow.set(sign*.53,1,.43)
+    else{
+      const outward=id===9?root.y*5-.16:root.y*3.1-.42
+      flow.set(root.x*4.6,outward,.33-root.z*.3)
     }
-    tri.push(base,base+1,base+2,base+2,base+1,base)
+    flow.normalize().addScaledVector(face,-flow.dot(face)).normalize()
+    if(!flow.lengthSq())continue
+    side.crossVectors(face,flow).normalize()
+    const length=volume*(.0031+rand()*.0034)*(cheek?1.13:1)
+    const width=.00039+rand()*.00037
+    const bundle=cheek?3:rand()<.74?2:1
+    const fan=(rand()-.5)*.27
+    for(let blade=0;blade<bundle&&strands<quota;blade++,strands++){
+      const s=blade===0?0:blade===1?-1:1
+      const h=length*(s?.58+.34*rand():1)
+      const spread=s*.00098
+      const thick=width*(s?.63:1)
+      base.copy(root).addScaledVector(side,spread).addScaledVector(face,-.00112)
+      tip.copy(root).addScaledVector(flow,h).addScaledVector(side,spread+h*(fan+.094*s))
+      tip.addScaledVector(face,h*(.34+.21*rand()))
+      normal.copy(face).addScaledVector(flow,.21).addScaledVector(side,.083*s).normalize()
+      const index=p.length/3
+      for(let k=0;k<3;k++){
+        if(k===2)p.push(tip.x,tip.y,tip.z)
+        else{
+          const u=k?-thick:thick
+          p.push(base.x+u*side.x,base.y+u*side.y,base.z+u*side.z)
+        }
+        const axis=k===2?normal:face
+        n.push(axis.x,axis.y,axis.z)
+        uv.push(at(uv,2,0),at(uv,2,1))
+        for(let h=0;h<4;h++){
+          blend.push(at(blend,4,h))
+          views.push(at(views,4,h))
+        }
+        coat.push(1,at(coat,4,1),k===2?1:.08,at(coat,4,3))
+      }
+      tri.push(index,index+1,index+2,index+2,index+1,index)
+    }
   }
 }

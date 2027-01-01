@@ -1,5 +1,6 @@
 import {validGround} from './terrain.js'
 import {validPlace} from './storeys.js'
+import {recoverRooms} from './legacy-rooms.js'
 import {Vector3} from 'three'
 import {Battle,checkChoice,createGame,modes,normalMatch,rules,castSize,partySize,chapterOf,chapterArea} from './battle.js'
 import {isRoyale,validPlayers} from './lobby-menu.js'
@@ -260,7 +261,11 @@ function decode(text){
     const old=data.match
     if(data.version===2&&old?.mode==='royale'&&old.actors?.length===100&&old.remaining>0&&
        old.ticks/120===old.time&&old.remaining+old.time===1730&&old.actors.every((a,i)=>a?.id===i&&int(0,100)(a.hp)))data.match=null
-    return format(data)&&(!data.match||data.serial>0)?data:null
+    if(format(data))return !data.match||data.serial>0?data:null
+    if(data.version!==2||!total(data.serial)||!data.serial||!data.match||!checkChoice(old.options)||!Array.isArray(old.actors)||
+       old.actors.length>rules.royale.players||old.loot?.length>rules.royale.players+rules.royale.supplies)return null
+    const area=old.mode==='royale'?'campus':chapterArea(old.options,chapterOf(old))
+    return recoverRooms(getArena(area),old)&&format(data)?data:null
   }catch{return null}
 }
 function protect(data){

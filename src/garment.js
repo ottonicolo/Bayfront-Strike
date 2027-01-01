@@ -19,6 +19,7 @@ export function garmentPalette(){
 export const garmentMotion=`
       vec3 garmentOffset=vec3(0.);
       bool streamer=textile.z>13.5&&textile.z<14.5&&textile.w<.5;
+      bool wagging=textile.z>28.5&&textile.z<29.5;
       if(streamer||(textile.z>27.5&&textile.z<29.5)){
         float lengthwise=clamp(textile.x,0.,1.);
         float weight=lengthwise*lengthwise*(2.-lengthwise);
@@ -42,10 +43,20 @@ export const garmentMotion=`
             objectNormal.x+=dot(slope,objectNormal.yz)/(.395*reach);
           }else objectNormal.x-=sign(position.x)*dot(slope,objectNormal.yz)/.426;
         }else{
-          float curve=breeze*.78-lengthwise*1.89;
-          int pet=int(outfit.z+.5);
-          float amplitude=pet==8||pet==13||pet==16?.39:1.;
-          garmentOffset.xy=weight*amplitude*vec2(.031*sin(curve),.009*cos(2.*curve-.37));
+          int pet=clamp(int(outfit.z+.5)-8,0,10);
+          vec4 rhythm=tailWaves[pet];
+          float beat=suitTime*rhythm.x+outfit.w*6.283185+.493*float(pet);
+          float latency=.87+.114*rhythm.x;
+          float delayed=beat-lengthwise*latency;
+          float drag=sin(delayed)-sin(beat);
+          vec3 follow=vec3(.016,.0,-.026*rhythm.w);
+          vec3 swing=follow*drag+vec3(.0,.017*cos(delayed-.58),.0);
+          vec3 slope=latency*(-follow*cos(delayed)+vec3(.0,.017*sin(delayed-.58),.0));
+          vec3 tangent=travel;
+          vec3 drift=weight*rhythm.y*swing;
+          garmentOffset=drift-tangent*dot(tangent,drift);
+          vec3 tilt=(lengthwise*(4.-3.*lengthwise)*swing+weight*slope)*rhythm.y/rhythm.z;
+          objectNormal-=tangent*dot(tilt,objectNormal);
         }
       }else if(outfit.z<7.5){
         vec4 cut=leadCuts[identity];
@@ -170,10 +181,14 @@ export const garmentSurface=`
             }
           }else if(fur){
             furTrim=1.;
-            float whorl=.038*cloth.y+.9*sin(.031*cloth.x-.023*cloth.y);
-            float strands=sin(.87*cloth.x+whorl+2.8*grain);
-            diffuseColor.rgb*=1.+closeUp*(.054*strands+.16*grain);
-            fabricHeight=.094*sin(.87*cloth.x+whorl);
+            vec2 path=cloth*.00427;
+            if(tag==29){
+              float arc=atan(abs(idPortrait.y)+.00001,idPortrait.x);
+              path=vec2(.359*arc,-4.22*idPortrait.z);
+            }
+            float strands=coatGrain(path,closeUp);
+            diffuseColor.rgb*=1.+.192*strands+.094*grain;
+            fabricHeight=.136*strands;
             roughBase=.86;
           }else if(tag==31){
             hardware=1.;

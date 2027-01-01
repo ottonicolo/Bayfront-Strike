@@ -6,7 +6,7 @@ import {Battle} from '../src/battle.js'
 import {placement} from '../src/field.js'
 import {buildings} from '../src/places.js'
 import {body} from '../src/ordnance.js'
-import {opening,throughCamera,cropDoor} from '../src/door-view.js'
+import {opening,throughCamera,cropDoor,doorView} from '../src/door-view.js'
 import {validPlace} from '../src/storeys.js'
 import {travelBuilding} from '../src/indoor-ai.js'
 
@@ -90,4 +90,58 @@ test('A doorway uses only its projected pixels while preserving screen positions
     }
   }
   target.dispose()
+})
+
+test('Street and roof views share the main screen, preserve the doorway depth and restore renderer state on failure',()=>{
+  const arena=getArena('campus'),field=placement(arena),h=buildings(arena)[0]
+  const outside=new T.Scene(),scene=new T.Scene(),basis=new T.Group(),rooms={scene,basis}
+  outside.add(field.group)
+  scene.add(basis)
+  const eye=new T.PerspectiveCamera(72,1.78,.065,2200),link=doorView()
+  const full=new T.Vector4(0,0,1280,720),bounds=new T.Vector4(2,9,112,41)
+  const viewport=full.clone(),scissor=bounds.clone()
+  let enabled=false
+  const renderer={
+    autoClearColor:true,
+    getPixelRatio:()=>1.5,
+    getDrawingBufferSize:v=>v.set(1920,1080),
+    getViewport:v=>v.copy(viewport),getScissor:v=>v.copy(scissor),getScissorTest:()=>enabled,
+    setViewport:v=>viewport.copy(v),setScissor:v=>scissor.copy(v),setScissorTest:setting=>enabled=setting,
+    clear:(color,depth)=>assert.ok(color&&depth)
+  }
+  for(const inside of [false,true])for(const roof of [false,true]){
+    const gate=roof?h.plan.hatch:h.door
+    const door={h,gate,inside,roof}
+    const active=inside?scene:outside
+    const dist=inside?-3:3
+    eye.position.set(gate.x+h.plan.s*dist,gate.y+1.5,gate.z+h.plan.c*dist).applyMatrix4(field.group.matrixWorld)
+    eye.rotation.set(0,h.plan.yaw+field.angle+(inside?Math.PI:0),0,'YXZ')
+    eye.updateMatrixWorld(true)
+    for(const fail of [0,1,2]){
+      let count=0
+      renderer.render=(where,cam)=>{
+        if(++count===1){
+          assert.equal(where,inside?outside:scene)
+          assert.notEqual(cam,eye)
+          assert.ok(enabled&&scissor.equals(viewport)&&viewport.z>0&&viewport.z<1280)
+          assert.equal(renderer.autoClearColor,true)
+        }else{
+          assert.equal(where,active)
+          assert.equal(cam,eye)
+          assert.ok(!enabled&&viewport.equals(full)&&scissor.equals(bounds))
+          assert.equal(renderer.autoClearColor,false)
+          const mask=active.getObjectByName('Open passage')
+          assert.ok(mask.visible&&mask.material.depthWrite&&!mask.material.colorWrite&&mask.renderOrder<0)
+        }
+        if(count===fail)throw Error('test interruption')
+      }
+      const render=()=>link.render(renderer,eye,field,door,outside,rooms,active)
+      if(fail)assert.throws(render,/test interruption/)
+      else render()
+      assert.equal(count,fail||2)
+      assert.equal(active.getObjectByName('Open passage'),undefined)
+      assert.ok(!enabled&&viewport.equals(full)&&scissor.equals(bounds)&&renderer.autoClearColor)
+    }
+  }
+  link.dispose()
 })

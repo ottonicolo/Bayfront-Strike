@@ -14,46 +14,52 @@ function openEntrance(mesh){
 export function cutVolume(mesh,planes){
   const g=mesh.geometry
   const attrs=Object.entries(g.attributes)
-  const source=attrs.map(([,a])=>Array.from(a.array))
+  const extra=attrs.map(()=>[])
   const point=new T.Vector3()
-  const vertices=Array.from({length:g.attributes.position.count},(_,index)=>{
-    point.fromBufferAttribute(g.attributes.position,index).applyMatrix4(mesh.matrixWorld)
-    return {index,dist:planes(point)}
-  })
+  const count=g.attributes.position.count,distances=new Array(count)
+  for(let i=0;i<count;i++){
+    point.fromBufferAttribute(g.attributes.position,i).applyMatrix4(mesh.matrixWorld)
+    distances[i]=planes(point)
+  }
   const index=[]
   function split(a,b,axis){
-    const f=a.dist[axis]/(a.dist[axis]-b.dist[axis])
-    const next={index:vertices.length,dist:a.dist.map((x,k)=>x+f*(b.dist[k]-x))}
-    vertices.push(next)
+    const u=distances[a],v=distances[b],f=u[axis]/(u[axis]-v[axis])
+    const next=distances.length
+    distances.push(u.map((x,k)=>x+f*(v[k]-x)))
     attrs.forEach(([,attr],i)=>{
-      const size=attr.itemSize,values=source[i]
+      const size=attr.itemSize,values=extra[i]
       for(let j=0;j<size;j++){
-        const x=values[a.index*size+j],y=values[b.index*size+j]
+        const x=a<count?attr.array[a*size+j]:values[(a-count)*size+j]
+        const y=b<count?attr.array[b*size+j]:values[(b-count)*size+j]
         values.push(x+(y-x)*f)
       }
     })
     return next
   }
   function emit(poly){
-    for(let k=2;k<poly.length;k++)index.push(poly[0].index,poly[k-1].index,poly[k].index)
+    for(let k=2;k<poly.length;k++)index.push(poly[0],poly[k-1],poly[k])
   }
   const faces=g.index.array
-  for(let i=0;i<faces.length;i+=3){
-    let poly=[vertices[faces[i]],vertices[faces[i+1]],vertices[faces[i+2]]]
-    if(poly[0].dist.some((_,k)=>poly.every(v=>v.dist[k]<0))){
-      emit(poly)
-      continue
+  face:for(let i=0;i<faces.length;i+=3){
+    const a=faces[i],b=faces[i+1],c=faces[i+2]
+    const u=distances[a],v=distances[b],w=distances[c]
+    for(let k=0;k<u.length;k++){
+      if(u[k]<0&&v[k]<0&&w[k]<0){
+        index.push(a,b,c)
+        continue face
+      }
     }
-    for(let k=0;poly.length>=3&&k<poly[0].dist.length;k++){
+    let poly=[a,b,c]
+    for(let k=0;poly.length>=3&&k<u.length;k++){
       const outside=[],inside=[]
       let prev=poly[poly.length-1]
       for(const v of poly){
-        if((prev.dist[k]<0)!==(v.dist[k]<0)){
+        if((distances[prev][k]<0)!==(distances[v][k]<0)){
           const cut=split(prev,v,k)
           outside.push(cut)
           inside.push(cut)
         }
-        if(v.dist[k]<0)outside.push(v)
+        if(distances[v][k]<0)outside.push(v)
         else inside.push(v)
         prev=v
       }
@@ -61,7 +67,12 @@ export function cutVolume(mesh,planes){
       poly=inside
     }
   }
-  attrs.forEach(([key,a],i)=>g.setAttribute(key,new T.BufferAttribute(new a.array.constructor(source[i]),a.itemSize,a.normalized)))
+  if(distances.length>count)attrs.forEach(([key,a],i)=>{
+    const values=new a.array.constructor(a.array.length+extra[i].length)
+    values.set(a.array)
+    values.set(extra[i],a.array.length)
+    g.setAttribute(key,new T.BufferAttribute(values,a.itemSize,a.normalized))
+  })
   g.setIndex(index)
 }
 
@@ -98,18 +109,20 @@ function adjustCanopy(mesh){
   mesh.geometry.computeBoundingBox()
 }
 
-function adjustVertices(mesh,transform){
+function* adjustVertices(mesh,transform){
   const geometry=mesh.geometry
   const pos=geometry.attributes.position
   const inv=mesh.matrixWorld.clone().invert()
   const p=new T.Vector3()
   for(let i=0;i<pos.count;i++){
+    if(i&&i%32768===0)yield
     p.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld)
     if(!transform(p))continue
     p.applyMatrix4(inv)
     pos.setXYZ(i,p.x,p.y,p.z)
   }
   pos.needsUpdate=true
+  yield
   geometry.computeBoundingBox()
   geometry.computeBoundingSphere()
 }
@@ -132,10 +145,16 @@ export function clearRamp(mesh,id){
 }
 
 export function fitStairs(solid){
+  const batches=fitStairBatches(solid)
+  while(!batches.next().done){}
+}
+
+export function* fitStairBatches(solid){
   solid.updateMatrixWorld(true)
-  solid.traverse(o=>{
-    if(!o.isMesh)return
-    const source=o.material.userData.detail||''
+  const meshes=[]
+  solid.traverse(o=>{if(o.isMesh&&o.material.userData.detail)meshes.push(o)})
+  for(const o of meshes){
+    const source=o.material.userData.detail
     const match=/^B365561835502063A0_(\d{3})\./.exec(source)
     const z=/^B365291865802063A0_(\d{3})\./.exec(source)
     const faces=match?replacedFaces[match[1]]:z&&zFaces[z[1]]
@@ -157,7 +176,7 @@ export function fitStairs(solid){
       })
     }
     if(source.startsWith('B365931850802063A0_001.')){
-      adjustVertices(o,p=>{
+      yield* adjustVertices(o,p=>{
         const x=p.x+11.1865,z=p.z+125.6509
         const d=-.617*x-.787*z,u=.787*x-.617*z
         if(d<-.51||d>2.91||u>-.29||u<-.63||p.y<7.4||p.y>10.8)return false
@@ -175,7 +194,7 @@ export function fitStairs(solid){
     }
     if(match&&match[1]==='004'){
       const c=Math.cos(.27053),s=Math.sin(.27053)
-      adjustVertices(o,p=>{
+      yield* adjustVertices(o,p=>{
         const u=c*p.x+s*p.z,v=c*p.z-s*p.x
         if(u<20.23||u>20.84||p.y<4.69||p.y>8.58)return false
         const delta=Math.abs(v+143.32)<.26?-.53:Math.abs(v+139.93)<.26?.32:0
@@ -202,7 +221,7 @@ export function fitStairs(solid){
       })
     }
     if(z&&['001','004','007'].includes(z[1])){
-      adjustVertices(o,p=>{
+      yield* adjustVertices(o,p=>{
         const x=p.x+79.800,z=p.z+211.413
         const d=.278*x-.9606*z,u=.9606*x+.278*z
         if(d<.21||d>3.86||u<.12||u>.54||p.y<14.51)return false
@@ -224,7 +243,7 @@ export function fitStairs(solid){
       })
     }
     const group=overlaps[source.slice(0,6)]?.[source.split('_')[1]?.slice(0,3)]
-    if(group?.includes(406))adjustVertices(o,p=>{
+    if(group?.includes(406))yield* adjustVertices(o,p=>{
       if(p.x<60.5||p.x>63.35||p.y<15.8||p.y>17.25||p.z< -177.62||p.z> -173.17)return false
       const level=15.89+.52*(63-p.x)
       if(p.y<level)return false
@@ -233,7 +252,7 @@ export function fitStairs(solid){
     })
     if(group)for(const id of group)clearRamp(o,id)
     if(source.startsWith('T36000180000106E12_001.')){
-      adjustVertices(o,p=>{
+      yield* adjustVertices(o,p=>{
         if(Math.abs(p.x+75.524)<.02&&Math.abs(p.z-162.987)<.02){
           p.y=10.134
           return true
@@ -254,5 +273,6 @@ export function fitStairs(solid){
       })
     }
     if(source.startsWith('I366301824103063A0_'))adjustCanopy(o)
-  })
+    yield
+  }
 }

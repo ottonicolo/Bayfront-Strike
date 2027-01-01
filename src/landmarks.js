@@ -69,6 +69,24 @@ function emblem(d,b,x,y,z,span){
   sign.castShadow=sign.receiveShadow=true
   d.buildings.add(sign)
 }
+function librarySoffit(b){
+  const metal=0xd2d0c9,joint=0x93908a,channel=0x6e6c68
+  b.box('frame',4.35,15.956,3.932,8.722,.048,.067,metal,'FRLTD')
+  b.box('frame',4.35,15.924,3.944,8.663,.013,.008,joint,'F')
+  b.box('frame',4.35,15.15,3.921,8.716,.038,.058,metal,'FRLD')
+  for(const x of [1.165,2.439,3.713,4.987,6.261,7.535]){
+    if(Math.abs(x-4.35)>1.75)b.box('frame',x,15.547,3.945,.012,.749,.008,joint,'F')
+    b.box('frame',x,15.139,2.084,.012,.012,3.68,joint,'D')
+  }
+  for(const z of [.405,1.229,2.351,3.141,3.856])b.box('frame',4.35,15.14,z,8.171,.015,.013,joint,'D')
+  for(const s of [-1,1]){
+    b.box('frame',4.35,15.128,1.79+s*.143,7.718,.034,.043,channel,'FDB')
+    b.box('frame',4.35+s*3.835,15.128,1.79,.046,.034,.243,metal,'LDR')
+    b.box('frame',4.35+s*3.999,15.116,2.023,.043,.054,3.702,metal,'RDL')
+  }
+  for(const x of [2.175,4.35,6.525])b.box('frame',x,27.69,3.427,.021,2.142,.012,0xacaeac,'F')
+}
+
 function library(scene,solid,maps){
   const d=new District('Pao Yue-kong Library',maps,[1,18.5,62],[34,28,50])
   const axis=(...p)=>d.axis(...p)
@@ -113,6 +131,7 @@ function library(scene,solid,maps){
   lobby.box('frame',4.35,26.56,1.71,8.64,.129,3.519,0x697073)
   lobby.box('frame',4.35,15.55,1.86,8.69,.82,4.16,0xe8e6de)
   lobby.box('lamps',4.35,15.139,1.79,7.62,.036,.234,0xfff6df)
+  librarySoffit(lobby)
   lobby.title('大 學 圖 書 館',4.35,15.695,3.974,3.46,.382,'#211f23')
   lobby.title('UNIVERSITY LIBRARY',4.35,15.366,3.975,3.03,.299,'#29222c')
   emblem(d,lobby,4.35,17.435,.143,2.066)

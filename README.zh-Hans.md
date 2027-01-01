@@ -38,7 +38,7 @@
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=canopy"><img width="32%" src="docs/readme/canopy.webp" alt="大学广场"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=switchyard"><img width="32%" src="docs/readme/switchyard.webp" alt="创新楼"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=highrise"><img width="32%" src="docs/readme/highrise.webp" alt="李嘉诚楼"></a></p>
 
-落到天台后，可以直接穿过门口走楼梯，也可以跳下。矮墙和课桌可以跳上去。落差 3 米内安全，超过 3 米会受伤，达到 12 米直接淘汰。33 处楼宇、楼翼和场馆共有 209 个可玩室内楼层。出入口和室内布局为游戏设计。日光随香港时间变化。开局等概率出现晴天、雨天或阴天，整场最多变天一次。
+落到天台后，可以直接穿过门口走楼梯，也可以跳下。矮墙和课桌可以跳上去。落差 3 米内安全，超过 3 米会受伤，达到 12 米直接淘汰。主校区有 45 处可进入的楼宇、楼翼和场馆，共 303 个室内楼层，包括图书馆自习区、学生电脑中心和时装设计室。出入口和室内布局按游戏需要调整。日光随香港时间变化。开局等概率出现晴天、雨天或阴天，整场最多变天一次。
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=campaign&amp;arena=canopy"><img width="49%" src="docs/readme/library.webp" alt="楼宇一览"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&amp;mode=royale"><img width="49%" src="docs/readme/map-zh-Hans.webp" alt="地图与标记"></a></p>
 

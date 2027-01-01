@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Tailor} from './animal-tailor.js'
 import {tone,tau} from './suit-geometry.js'
+import {animalProfiles} from './animal-motion.js'
 
 const cream=0xffe5bb,ivory=0xfff6e2,mahogany=0xc65225,coal=0x33313c,smoke=0x818697,gold=0xe99c42
 const tails=[
@@ -25,6 +26,15 @@ const tails=[
     [0xef781d,.14,coal,.196,0xf08423,.31,coal,.362,0xf58522,.477,coal,.527,0xf88825,.635,coal,.687,0xff9829,.786,coal,.845,0xffae53,.917,ivory],.36],
   null
 ]
+export const tailWaves=tails.slice(0,-1).map(([path],id)=>{
+  const {tempo,wag}=animalProfiles[id]
+  let length=0
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i]
+    length+=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+  }
+  return new T.Vector4(tempo,wag*8.5,length*.001,Math.sign(path.at(-1)[0]))
+})
 
 function spine(rows,steps){
   const result=[],curve=new T.CatmullRomCurve3(rows.map(([x,y,z])=>new T.Vector3(x,y,z)))
@@ -38,7 +48,7 @@ function spine(rows,steps){
     const span=u*(rows.length-1),k=Math.min(rows.length-2,Math.floor(span)),w=span-k
     const a=rows[k][3],b=rows[k+1][3],prev=rows[Math.max(k-1,0)][3],next=rows[Math.min(k+2,rows.length-1)][3]
     const r=Math.max(2,a+w*.5*(b-prev+w*(2*prev-5*a+4*b-next+w*(3*(a-b)+next-prev))))
-    result.push({p,side:side.clone(),n,r,t})
+    result.push({p,side:side.clone(),n,r,t,tangent:d.clone()})
   }
   return result
 }
@@ -50,6 +60,8 @@ function shadeAt(colors,t){
 function radial(row,a,radius){
   const p=row.p.clone().addScaledVector(row.side,Math.cos(a)*radius).addScaledVector(row.n,Math.sin(a)*radius)
   p.drift=row.t
+  p.radial=Math.cos(a)
+  p.blend=Math.sin(a)
   return p
 }
 export function makeTail(quality,id){
@@ -101,5 +113,14 @@ export function makeTail(quality,id){
       }
     }
   }
-  return q.finish()
+  const geometry=q.finish()
+  const {travel,textile}=geometry.attributes
+  const tangent=new T.BufferAttribute(new Int8Array(travel.array.buffer),3,true)
+  for(let i=0;i<travel.count;i++){
+    const row=spineRows[Math.round(textile.getX(i)*steps)]
+    const d=row.tangent
+    tangent.setXYZ(i,d.x,d.y,d.z)
+  }
+  geometry.setAttribute('travel',tangent)
+  return geometry
 }

@@ -13,7 +13,11 @@ const castVertex=`
     gl_Position=vec4(clip.xyz*2.-1.,1.);
   }`
 
+let basis
+const outlines=new WeakMap(),warming=new WeakMap()
+
 function directions(){
+  if(basis)return basis
   const unit=new T.IcosahedronGeometry(1,1)
   const positions=unit.attributes.position
   const vertices=[],indices=[],ids=new Map()
@@ -29,49 +33,146 @@ function directions(){
   unit.dispose()
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  return geometry.setIndex(indices)
+  geometry.setIndex(indices)
+  const pairs=[]
+  for(let i=0;i<vertices.length;i+=3){
+    const x=vertices[i],y=vertices[i+1],z=vertices[i+2]
+    const opposite=ids.get([-x,-y,-z].join(','))
+    if(opposite>i/3)pairs.push({x,y,z,high:4*(i/3),low:4*opposite,ix:x<0?0:3,iy:y<0?1:4,iz:z<0?2:5})
+  }
+  basis={geometry,pairs,size:4*vertices.length/3}
+  return basis
 }
 
-function outline(source,basis,parts,hulls){
-  const {position:p,travel}=source.geometry.attributes
-  const index=source.geometry.index.array,gun=travel?.array.some(Boolean)??false
+const blockSize=48
+function project({points,boxes},n){
+  const {pairs,size}=directions()
+  const hull=new Float32Array(size)
+  let end=0
+  for(let offset=0;offset<n;offset+=blockSize){
+    const limit=Math.min(n,offset+blockSize)
+    let left=Infinity,bottom=Infinity,back=Infinity,right=-Infinity,top=-Infinity,front=-Infinity
+    for(let k=offset;k<limit;k+=3){
+      const x=points[k],y=points[k+1],z=points[k+2]
+      left=Math.min(left,x);bottom=Math.min(bottom,y);back=Math.min(back,z)
+      right=Math.max(right,x);top=Math.max(top,y);front=Math.max(front,z)
+    }
+    boxes[end++]=left;boxes[end++]=bottom;boxes[end++]=back
+    boxes[end++]=right;boxes[end++]=top;boxes[end++]=front
+  }
+  for(const {x,y,z,high,low,ix,iy,iz} of pairs){
+    let max=-Infinity,min=Infinity,a=0,b=0
+    for(let box=0,offset=0;box<end;box+=6,offset+=blockSize){
+      if(x*boxes[box+ix]+y*boxes[box+iy]+z*boxes[box+iz]<=max&&
+         x*boxes[box+3-ix]+y*boxes[box+5-iy]+z*boxes[box+7-iz]>=min)continue
+      const limit=Math.min(n,offset+blockSize)
+      for(let k=offset;k<limit;k+=3){
+        const d=x*points[k]+y*points[k+1]+z*points[k+2]
+        if(d>max){max=d;a=k}
+        if(d<min){min=d;b=k}
+      }
+    }
+    hull[high]=points[a];hull[high+1]=points[a+1];hull[high+2]=points[a+2];hull[high+3]=1
+    hull[low]=points[b];hull[low+1]=points[b+1];hull[low+2]=points[b+2];hull[low+3]=1
+  }
+  return hull
+}
+
+function movingGroups(p,travel,index){
   const lists=new Map()
   for(let i=0;i<index.length;i+=3){
     const a=index[i],b=index[i+1],c=index[i+2]
-    let key=0
-    if(gun){
-      const y=(p.getY(a)+p.getY(b)+p.getY(c))/3,z=(p.getZ(a)+p.getZ(b)+p.getZ(c))/3
-      if(travel.getZ(a)>0)key=travel.getX(a)===0?1:2
-      else key=y>.067?3:y<-.082?4:5+Math.floor((.05-z)/.245)
-    }
+    const y=(p.getY(a)+p.getY(b)+p.getY(c))/3,z=(p.getZ(a)+p.getZ(b)+p.getZ(c))/3
+    const key=travel.getZ(a)>0?(travel.getX(a)===0?1:2):y>.067?3:y<-.082?4:5+Math.floor((.05-z)/.245)
     if(!lists.has(key))lists.set(key,new Set())
     lists.get(key).add(a).add(b).add(c)
   }
-  for(const group of lists.values()){
-    const points=Array.from(group),id=points[0]
-    for(let i=0;i<basis.count;i++){
-      const x=basis.getX(i),y=basis.getY(i),z=basis.getZ(i)
-      let best=-Infinity,at=0
-      for(const j of points){
-        const d=x*p.getX(j)+y*p.getY(j)+z*p.getZ(j)
-        if(d>best){best=d;at=j}
-      }
-      hulls.push(p.getX(at),p.getY(at),p.getZ(at),1)
-    }
-    parts.push({source,row:parts.length,moving:travel?.getZ(id)??0,dy:travel?.getX(id)??0,dz:travel?.getY(id)??0})
+  return lists.values()
+}
+
+function hasTravel(data){
+  if(data)for(let i=0;i<data.length;i++)if(data[i])return true
+  return false
+}
+
+function outline(geometry,work){
+  const {position:p,travel,textile}=geometry.attributes,index=geometry.index
+  const tail=travel?.normalized===true&&textile?.array[2]===29
+  const known=outlines.get(p)
+  if(known&&known.index===index&&known.travel===travel&&known.tail===tail&&
+     known.vertices===p.version&&known.faces===index.version&&known.motion===travel?.version)return known.rows
+  if(!work.tags||work.tags.length<p.count){
+    const count=Math.max(2048,p.count)
+    work.tags=new Uint8Array(count)
+    work.points=new Float64Array(count*3)
+    work.boxes=new Float64Array(Math.ceil(count*3/blockSize)*6)
   }
+  const {tags,points}=work,rows=[]
+  if(!tail&&hasTravel(travel?.array)){
+    for(const group of movingGroups(p,travel,index.array)){
+      let n=0
+      const id=group.values().next().value
+      for(const i of group){
+        points[n++]=p.getX(i);points[n++]=p.getY(i);points[n++]=p.getZ(i)
+      }
+      rows.push({hull:project(work,n),moving:travel.getZ(id),dy:travel.getX(id),dz:travel.getY(id)})
+    }
+  }else if(index.count){
+    tags.fill(0,0,p.count)
+    const ids=index.array,xyz=p.array
+    const direct=p.itemSize===3&&!p.normalized&&!p.isInterleavedBufferAttribute
+    let n=0
+    for(let j=0;j<ids.length;j++){
+      const i=ids[j]
+      if(tags[i])continue
+      tags[i]=1
+      if(direct){
+        const k=i*3
+        points[n++]=xyz[k];points[n++]=xyz[k+1];points[n++]=xyz[k+2]
+      }else{
+        points[n++]=p.getX(i);points[n++]=p.getY(i);points[n++]=p.getZ(i)
+      }
+    }
+    rows.push({hull:project(work,n),moving:0,dy:0,dz:0})
+  }
+  outlines.set(p,{index,travel,tail,vertices:p.version,faces:index.version,motion:travel?.version,rows})
+  return rows
+}
+
+const yields=()=>new Promise(resolve=>setTimeout(resolve,0))
+export function preheatFrameShadows(bodies,yieldFrame=yields,budgetMs=4){
+  const group=bodies.group
+  if(warming.has(group))return warming.get(group)
+  async function run(){
+    const work={}
+    let deadline=performance.now()+budgetMs
+    for(const source of group.children){
+      if(!source.isInstancedMesh||!source.receiveShadow)continue
+      outline(source.geometry,work)
+      if(performance.now()>=deadline){
+        await yieldFrame()
+        deadline=performance.now()+budgetMs
+      }
+    }
+  }
+  const ready=Promise.resolve().then(run).finally(()=>warming.delete(group))
+  warming.set(group,ready)
+  return ready
 }
 
 function silhouette(bodies,cast){
-  const geometry=directions(),basis=geometry.attributes.position
-  const parts=[],hulls=[]
+  const basis=directions(),geometry=basis.geometry.clone()
+  const parts=[],work={}
   for(const source of bodies.group.children){
-    if(source.isInstancedMesh&&source.receiveShadow)outline(source,basis,parts,hulls)
+    if(!source.isInstancedMesh||!source.receiveShadow)continue
+    for(const row of outline(source.geometry,work))parts.push({source,row:parts.length,...row})
   }
   const capacity=parts.reduce((n,p)=>n+p.source.instanceMatrix.count,0)
   const pose=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
   geometry.setAttribute('pose',pose.setUsage(T.DynamicDrawUsage))
-  const map=new T.DataTexture(new Float32Array(hulls),basis.count,parts.length,T.RGBAFormat,T.FloatType)
+  const hulls=new Float32Array(parts.length*basis.size)
+  for(const part of parts)hulls.set(part.hull,part.row*basis.size)
+  const map=new T.DataTexture(hulls,basis.size/4,parts.length,T.RGBAFormat,T.FloatType)
   map.needsUpdate=true
   const material=new T.ShaderMaterial({
     uniforms:{frameCast:{value:cast},frameHulls:{value:map}},vertexShader:castVertex,fragmentShader:castFragment,

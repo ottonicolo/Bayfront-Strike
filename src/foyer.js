@@ -94,10 +94,16 @@ function surround(d,b){
       b.box('fixture',mid,13.849,.151,1.021,.104,.078,0x756f69)
       for(const h of [12.367,12.441])b.box('fixture',mid,h,.159,.959,.021,.008,0xc3cfcd,'F')
       if(j===0||j===7)continue
-      for(const u of [.041,.296]){
-        const k=x+(j===1||j===5?.913:.112)
-        b.post('fixture',k,12.496,u,.018,.857,steel,10)
-        for(const y of [12.16,12.838])b.box('fixture',k,y,.148,.026,.038,.292,0xe1dfd3)
+      const swing=j===1||j===5?1:-1
+      const pull=mid+swing*.4005,pivot=mid-swing*.391
+      b.box('fixture',mid,11.48,.181,.994,.012,.016,steel,'FT')
+      b.box('fixture',pivot,11.513,.171,.166,.074,.044,steel,'FLRT')
+      b.box('fixture',pivot,13.768,.171,.166,.074,.044,steel,'FLRD')
+      b.box('fixture',pivot+swing*.103,13.847,.204,.369,.082,.072,0xadafab,'FLRD')
+      for(const u of [.041,.258])b.post('fixture',pull,12.496,u,.018,.857,steel,10)
+      for(const y of [12.16,12.838]){
+        b.box('fixture',pull,y,.148,.026,.038,.252,0xe1dfd3)
+        b.box('fixture',pull,y,.166,.059,.059,.028,0x96938f,'FLRTD')
       }
     }
   }

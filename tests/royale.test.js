@@ -223,7 +223,7 @@ test('Every building carries indoor supplies that can only be picked up on the m
   for(const mode of ['royale','squad']){
     const g=onFoot(917,{mode}),{arena,hero}=g
     const campus=buildings(arena)
-    assert.equal(campus.length,33)
+    assert.equal(campus.length,45)
     assert.equal(g.loot.length,rules.royale.supplies)
     assert.ok(g.loot.filter(q=>!q.place).length>=200)
     for(const h of campus){

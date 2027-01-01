@@ -12,10 +12,10 @@ Choose a link on a computer to set the mode and starting area, then press **Play
 
 | Area | Buildings | Solo | Squad |
 | --- | --- | --- | --- |
-| PolyU Main Campus | 33 buildings, wings and venues | [Solo Royale](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=royale) | [Squad Royale](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=squad) |
-| University Square | L · UG · EF · FJ | [Solo Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign&arena=canopy) | [Squad Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop&arena=canopy) |
+| PolyU Main Campus | 45 buildings, wings and venues | [Solo Royale](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=royale) | [Squad Royale](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=squad) |
+| University Square | L · UG · EF · FJ · E · F · J | [Solo Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign&arena=canopy) | [Squad Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop&arena=canopy) |
 | Innovation Tower | V · VA | [Solo Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign&arena=switchyard) | [Squad Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop&arena=switchyard) |
-| Li Ka Shing Tower | M · R | [Solo Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign&arena=highrise) | [Squad Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop&arena=highrise) |
+| Li Ka Shing Tower | M · MN · R | [Solo Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=campaign&arena=highrise) | [Squad Campaign](https://ottonicolo.github.io/PolyU-Battleground/?lang=en&mode=coop&arena=highrise) |
 
 **Royale** spans the main campus. Follow the flight path and mark a rooftop or open ground before jumping. You can change the landing target while you still have enough altitude. Mint crosses mark nearby supplies.
 
@@ -51,10 +51,10 @@ Opening the map pauses a match against bots. Online matches keep running.
 
 | 区域 | 楼宇 | 单人 | 多人 |
 | --- | --- | --- | --- |
-| 理大主校区 | 33 处楼宇、楼翼和场馆 | [吃鸡单人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=royale) | [吃鸡多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=squad) |
-| 大学广场 | L · UG · EF · FJ | [战役单人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=campaign&arena=canopy) | [战役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=coop&arena=canopy) |
+| 理大主校区 | 45 处楼宇、楼翼和场馆 | [吃鸡单人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=royale) | [吃鸡多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=squad) |
+| 大学广场 | L · UG · EF · FJ · E · F · J | [战役单人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=campaign&arena=canopy) | [战役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=coop&arena=canopy) |
 | 创新楼 | V · VA | [战役单人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=campaign&arena=switchyard) | [战役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=coop&arena=switchyard) |
-| 李嘉诚楼 | M · R | [战役单人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=campaign&arena=highrise) | [战役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=coop&arena=highrise) |
+| 李嘉诚楼 | M · MN · R | [战役单人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=campaign&arena=highrise) | [战役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hans&mode=coop&arena=highrise) |
 
 **吃鸡**覆盖整个主校区。跳伞前查看航线，标记天台或空地。高度足够时可以重新标记落点。全校区持续开放，绿色十字表示附近的补给。
 
@@ -88,10 +88,10 @@ Opening the map pauses a match against bots. Online matches keep running.
 
 | 區域 | 樓宇 | 單人 | 多人 |
 | --- | --- | --- | --- |
-| 理大主校園 | 33 處樓宇、樓翼及場館 | [吃雞單人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=royale) | [吃雞多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=squad) |
-| 大學廣場 | L · UG · EF · FJ | [戰役單人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=campaign&arena=canopy) | [戰役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=coop&arena=canopy) |
+| 理大主校園 | 45 處樓宇、樓翼及場館 | [吃雞單人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=royale) | [吃雞多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=squad) |
+| 大學廣場 | L · UG · EF · FJ · E · F · J | [戰役單人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=campaign&arena=canopy) | [戰役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=coop&arena=canopy) |
 | 創新樓 | V · VA | [戰役單人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=campaign&arena=switchyard) | [戰役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=coop&arena=switchyard) |
-| 李嘉誠樓 | M · R | [戰役單人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=campaign&arena=highrise) | [戰役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=coop&arena=highrise) |
+| 李嘉誠樓 | M · MN · R | [戰役單人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=campaign&arena=highrise) | [戰役多人](https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&mode=coop&arena=highrise) |
 
 **吃雞**覆蓋整個主校園。跳傘前查看航線，標記天台或空地。高度足夠時可以重新標記降落點。全校園持續開放，綠色十字表示附近的補給。
 

@@ -151,11 +151,12 @@ def pack(site,archive):
         ext=path.suffix.lower()
         if ext=='.woff2':
             continue
-        if ext not in MIME:
+        worker=key=='map-worker.js'
+        if ext not in MIME and not worker:
             raise ValueError('Unexpected asset '+key)
         if ext=='.css':
             raw=css[path]
-        elif ext in ('.svg','.txt'):
+        elif worker or ext in ('.svg','.txt'):
             raw=text_asset(path).encode()
         else:
             raw=path.read_bytes()
@@ -170,9 +171,9 @@ def pack(site,archive):
         body=gzip.compress(raw,compresslevel=5,mtime=0) if ext=='.bin' and not raw.startswith(b'\x1f\x8b') else raw
         zipped=len(body)<len(raw)*.96
         idx=len(files)
-        files[key]=[idx,MIME[ext],len(raw),int(zipped)]
+        files[key]=[idx,'text/javascript' if worker else MIME[ext],len(raw),int(zipped)]
         write(archive,'data/'+str(idx)+'.js',b'polyuResource('+str(idx).encode()+b',"'+base64.b64encode(body if zipped else raw)+b'");')
-    required={'city.bin','bounce.bin','reflections/0.cube','campaign.webp','style.css','icon.svg'}
+    required={'city.bin','bounce.bin','reflections/0.cube','campaign.webp','style.css','icon.svg','map-worker.js'}
     missing=required.difference(files)
     if missing:
         raise ValueError('Missing game assets '+', '.join(sorted(missing)))

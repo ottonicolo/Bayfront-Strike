@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {visibility,warmGeometry,prepareVisibility} from '../src/visibility.js'
+import {visibility,warmGeometry,warmPeripheral,prepareVisibility} from '../src/visibility.js'
 
 const campus=new T.Matrix4().makeRotationY(-.27053)
 const world=(x,y,z)=>new T.Vector3(x,y,z).applyMatrix4(campus)
@@ -216,4 +216,68 @@ test('A second distant mesh retains the source surface and uses hysteresis on ap
   scene.onBeforeRender(null,scene,new T.PerspectiveCamera())
   assert.equal(body.geometry,full)
   assert.equal(full.drawRange.count,Infinity)
+})
+
+test('A bounded warmup prioritizes large hidden surfaces and restores the previous selection',()=>{
+  const {scene,place}=room()
+  function surface(n){
+    const o=place(0,0,0)
+    o.visible=false
+    o.geometry=new T.BufferGeometry()
+    o.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(3*n),3))
+    return o
+  }
+  const medium=surface(30000),large=surface(50000),tiny=surface(30),shown=surface(60000)
+  shown.visible=true
+  const budget=large.geometry.attributes.position.array.byteLength
+  assert.throws(()=>warmPeripheral(scene,()=>{
+    assert.ok(large.visible&&shown.visible)
+    assert.ok(!tiny.visible&&!medium.visible)
+    throw Error('lost context')
+  },budget),/lost context/)
+  assert.ok(shown.visible&&!large.visible&&!medium.visible&&!tiny.visible)
+  warmPeripheral(scene,()=>assert.ok(!large.visible&&!medium.visible),0)
+})
+
+test('Software visibility keeps unchanged leading triangles on the GPU when later spans change',async()=>{
+  const {scene,camera,place,look}=room()
+  const o=place(-80,78,0)
+  o.name='Letters · West'
+  const source=o.geometry=new T.BufferGeometry()
+  const cells=[0,160,0,22,0,160,0,-22,0],vertices=[]
+  for(const x of cells)for(let i=0;i<24;i++)vertices.push(x,0,0,x+.2,0,0,x,.2,0)
+  source.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  await prepareVisibility(scene,camera,async()=>{},true)
+  assert.ok(source.boundingSphere)
+  function face(x){
+    look([x-80,78,8],[x-80,78,0])
+    const expected=[]
+    for(const [i,at] of cells.entries())if(Math.abs(at-x)<14){
+      for(let j=0;j<72;j++)expected.push(i*72+j)
+    }
+    const g=o.geometry
+    assert.equal(g.boundingSphere,source.boundingSphere)
+    assert.deepEqual(Array.from(g.index.array.subarray(0,g.drawRange.count)),expected)
+    return g.index
+  }
+  const index=face(0)
+  index.clearUpdateRanges()
+  assert.equal(face(-10),index)
+  assert.deepEqual(index.updateRanges,[{start:4*72,count:2*72}])
+  assert.equal(face(10),index)
+  assert.deepEqual(index.updateRanges,[{start:2*72,count:4*72}])
+  index.clearUpdateRanges()
+  assert.equal(face(0),index)
+  assert.deepEqual(index.updateRanges,[{start:2*72,count:3*72}])
+})
+
+test('A virtual foyer camera looking through the library exit keeps the square in sight',()=>{
+  const {scene,camera,place,look}=room()
+  const tree=place(3.8,13,56.75),nearby=place(-36,13,57),behind=place(44,13,56.75)
+  visibility(scene,camera)
+  look([20.75,13,56.75],[-20,13,56.75])
+  const linked=camera.clone()
+  linked.passageProjection=linked.projectionMatrix.elements[5]
+  scene.onBeforeRender(null,scene,linked)
+  assert.ok(tree.visible&&nearby.visible&&!behind.visible)
 })

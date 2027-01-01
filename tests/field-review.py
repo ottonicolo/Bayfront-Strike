@@ -155,8 +155,8 @@ def screens(page,mode):
         ]
     }
     if mode=='halls':
-        check(page.evaluate('fieldDoors()')==66,'Expected 33 ground and 33 rooftop crossings')
-        print('PASS  66 two-way entrances · walk through without interacting or teleporting',flush=True)
+        check(page.evaluate('fieldDoors()')==90,'Expected 45 ground and 45 rooftop crossings')
+        print('PASS  90 two-way entrances · walk through without interacting or teleporting',flush=True)
     for i,(name,values) in enumerate(views[mode]):
         print(name,page.evaluate('cfg=>fieldScene(cfg)',values),flush=True)
         frame(page,name)

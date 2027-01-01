@@ -4,14 +4,14 @@ import {getArena} from '../src/arena.js'
 import {building,buildings,roofAt} from '../src/places.js'
 import {entrance} from '../src/storeys.js'
 
-const areas={campus:33,canopy:4,switchyard:2,highrise:2}
+const areas={campus:45,canopy:7,switchyard:2,highrise:3}
 const main=getArena('campus')
 const themes=['academic','library','design','sport','hall','lab','cafe','gallery','office']
-const keys='L M V VA VS AG BC CD CF DE EF FG FJ GH HJ P PQ QR QT ST TU R S N U W WH X JCA UG GHX CCST FSH'.split(' ')
+const keys='L M V VA VS AG BC CD CF DE EF FG FJ GH HJ P PQ QR QT ST TU R S N U W WH X JCA UG GHX CCST FSH MN A B C D E F G H J Q T'.split(' ')
 
 test('Campus building identifiers remain stable across saves, regional maps and the room protocol',()=>{
   const full=buildings(main)
-  assert.equal(full.reduce((n,h)=>n+h.floors,0),209)
+  assert.equal(full.reduce((n,h)=>n+h.floors,0),303)
   assert.deepEqual(full.map(h=>h.code),keys)
   for(const [area,count] of Object.entries(areas)){
     const arena=getArena(area),list=buildings(arena)

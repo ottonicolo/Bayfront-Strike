@@ -2,6 +2,7 @@ import * as T from 'three'
 import {airPosture} from './airlift.js'
 import {makeHead,makeBun,makeHaircut,haircutId,shieldLine} from './suit-head.js'
 import {makeAnimal,animalNames} from './animal-head.js'
+import {AnimalMotion,bindExpression} from './animal-motion.js'
 import {makeAnimalHat,hatMounts} from './animal-gear.js'
 import {wildlife,bodyWidth} from './animal-outfit.js'
 import {makePaw} from './animal-sleeves.js'
@@ -287,9 +288,13 @@ function contact(){
 }
 
 const templates=new Map()
-function shellFor(name,build){
+function sourceFor(name,build){
   let source=templates.get(name)
   if(!source){source=build();templates.set(name,source)}
+  return source
+}
+function shellFor(name,build){
+  const source=sourceFor(name,build)
   const geometry=new T.BufferGeometry()
   geometry.boundingSphere=source.boundingSphere.clone()
   geometry.setIndex(source.index)
@@ -307,38 +312,11 @@ function distantWeapon({box}){
 }
 const steelTip=coat(0x455964,.49,.36)
 
-export function createFrames(count){
-  const {material,clock,advance}=suitMaterial()
-  const portrait=portraitMaterial(clock)
-  const group=new T.Group()
-  group.name='PolyU Battleground / Operators'
-  const batches=[]
-  function batch(name,geometry,mat=material,multiple=1){
-    const capacity=Math.max(1,count*multiple)
-    const pulse=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
-    geometry.setAttribute('pulse',pulse.setUsage(T.DynamicDrawUsage))
-    const outfit=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
-    geometry.setAttribute('outfit',outfit.setUsage(T.DynamicDrawUsage))
-    const mesh=new T.InstancedMesh(geometry,mat,capacity)
-    mesh.name=name
-    mesh.matrixAutoUpdate=false
-    mesh.userData={
-      matrixRange:{start:0,count:0},styleRange:{start:0,count:0},
-      outfitChanged:false,pulseChanged:false
-    }
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    mesh.frustumCulled=false
-    mesh.receiveShadow=mat===material||mat===portrait
-    mesh.count=0
-    mesh.visible=false
-    batches.push(mesh)
-    group.add(mesh)
-    return mesh
-  }
+function operatorSuits(register,portrait){
   function costume(quality){
-    function piece(name,build,many=1,id=0,mat=material){
+    function piece(name,build,many=1,id=0,mat){
       const key=(quality===1?'Close ':quality===-1?'Distant ':'')+name+(id?' '+id:'')
-      return batch(key,shellFor(key,()=>build(quality,id)),mat,many)
+      return register(key,()=>build(quality,id),mat,many)
     }
     function collection(name,build,many=1,shared=false){
       if(shared)return new Array(8).fill(piece(name,build,many))
@@ -360,17 +338,82 @@ export function createFrames(count){
       boots:piece('Boots',makeBoot,2)
     }
   }
-  const medium=costume(0),detailed=costume(1),distant=costume(-1)
+  return {medium:costume(0),detailed:costume(1),distant:costume(-1)}
+}
+
+function operatorParts(register){
+  const bun=register('Tied hair',makeBun)
+  const gloves=[-1,1].map(s=>register('Glove '+s,()=>makeGlove(s)))
+  const pawSet=(name,style)=>[-1,1].map(s=>register(name+s,()=>makePaw(s,style)))
+  const paws=pawSet('Paw ',''),bare=pawSet('Bare paw ','bare')
+  const guns={}
+  for(const name of Object.keys(weapons))guns[name]=register(name,()=>part(b=>weapon(name,b)))
+  const farGun=register('Distant carbine',()=>part(distantWeapon))
+  return {bun,gloves,paws,bare,guns,farGun}
+}
+
+let preparation
+const defer=()=>new Promise(resolve=>setTimeout(resolve,0))
+export function preheatFrames(yieldFrame=defer,budgetMs=5){
+  if(preparation)return preparation
+  const pending=[]
+  function enqueue(key,build){
+    if(!templates.has(key))pending.push({key,build})
+  }
+  operatorSuits(enqueue)
+  operatorParts(enqueue)
+  async function run(){
+    let deadline=performance.now()+budgetMs
+    for(let i=0;i<pending.length;i++){
+      const {key,build}=pending[i]
+      if(templates.has(key))continue
+      sourceFor(key,build)
+      if(performance.now()>=deadline&&i+1<pending.length){
+        await yieldFrame()
+        deadline=performance.now()+budgetMs
+      }
+    }
+  }
+  preparation=Promise.resolve().then(run).catch(error=>{preparation=null;throw error})
+  return preparation
+}
+
+export function createFrames(count){
+  const {material,clock,advance}=suitMaterial()
+  const portrait=portraitMaterial(clock)
+  const group=new T.Group()
+  group.name='PolyU Battleground / Operators'
+  const batches=[]
+  function batch(name,geometry,mat=material,multiple=1){
+    const capacity=Math.max(1,count*multiple)
+    const pulse=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
+    geometry.setAttribute('pulse',pulse.setUsage(T.DynamicDrawUsage))
+    const outfit=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
+    geometry.setAttribute('outfit',outfit.setUsage(T.DynamicDrawUsage))
+    const mesh=new T.InstancedMesh(geometry,mat,capacity)
+    mesh.name=name
+    mesh.matrixAutoUpdate=false
+    mesh.userData={
+      matrixRange:{start:0,count:0},styleRange:{start:0,count:0},
+      outfitChanged:false,pulseChanged:false,
+      expression:mat===portrait?bindExpression(geometry,capacity):null
+    }
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.frustumCulled=false
+    mesh.receiveShadow=mat===material||mat===portrait
+    mesh.count=0
+    mesh.visible=false
+    batches.push(mesh)
+    group.add(mesh)
+    return mesh
+  }
+  function register(key,build,mat,multiple){
+    return batch(key,shellFor(key,build),mat,multiple)
+  }
+  const {medium,detailed,distant}=operatorSuits(register,portrait)
   const visor=batch('Face shield',...suitVisor(shieldLine))
   visor.renderOrder=2
-  const bun=batch('Tied hair',shellFor('Tied hair',makeBun))
-  const gloves=[-1,1].map(s=>batch('Glove '+s,shellFor('Glove '+s,()=>makeGlove(s))))
-  const pawSet=(name,style)=>[-1,1].map(s=>batch(name+s,shellFor(name+s,()=>makePaw(s,style))))
-  const paws=pawSet('Paw ',''),bare=pawSet('Bare paw ','bare')
-
-  const guns={}
-  for(const name of Object.keys(weapons))guns[name]=batch(name,shellFor(name,()=>part(b=>weapon(name,b))))
-  const farGun=batch('Distant carbine',shellFor('Distant carbine',()=>part(distantWeapon)))
+  const {bun,gloves,paws,bare,guns,farGun}=operatorParts(register)
   const aura=batch('Suit particles',...suitEffects(clock))
   aura.renderOrder=3
   const flare=batch('Muzzle flash',...glow())
@@ -386,6 +429,7 @@ export function createFrames(count){
   const x=new T.Vector3(),y=new T.Vector3(),z=new T.Vector3()
   const gait=Float64Array.from({length:count},(_,i)=>(i*.382)%1)
   const motion=new Float32Array(count),heading=new Float32Array(count)
+  const gestures=Array.from({length:count},()=>new AnimalMotion())
   const tips=Array.from({length:count},()=>new T.Vector3())
   const active=new Uint8Array(count)
   function muzzle(index,out=new T.Vector3()){
@@ -477,6 +521,7 @@ export function createFrames(count){
       const death=actor.alive?0:actor.death??10
       if(death>1.23){
         motion[i]=heading[i]=0
+        gestures[i].id=-1
         continue
       }
       const preview=actor.preview===true
@@ -489,12 +534,13 @@ export function createFrames(count){
       seed=preview&&animal?.17:((actor.id??i)*.61803399+face*.067)%1
       const species=face-8
       width=animal?bodyWidth[species]:(face>=4?.867:.931)*(1-.009*(face%4))
-      let level=0
+      let level=0,detail=1
       if(preview)level=1
       else if(eye){
         const dx=actor.position.x-eye.x,dy=actor.position.y-eye.y,dz=actor.position.z-eye.z,range=dx*dx+dy*dy+dz*dz
         level=range<(levels[i]===1?225:144)?1:range>(levels[i]===-1?1024:1444)?-1:0
         if(flight&&(observer?actor!==observer:actor.id!==0))level=range<324?0:-1
+        if(animal&&level===0)detail=1-ease(576,1024,range)
       }
       levels[i]=level
       const suit=level===1?detailed:level===-1?distant:medium
@@ -543,6 +589,9 @@ export function createFrames(count){
       const high=ease(.08,.92,pitch)*standing
       const twist=flight?0:preview?0:(-.235+.113*wave*walk+.051*recoil-.089*hit*side-.135*high)*standing
       const lean=flight?flight.lean:preview?0:(-.076-.104*walk+pitch*.096+.121*hit-.205*(dip-rest))*standing+1.582*fall
+      const gesture=gestures[i]
+      if(animal)gesture.update(actor,species,seed,time,step,walk,wave,bounce,standing,recoil,hit,level>=0&&detail>0)
+      else gesture.id=-1
       root.makeRotationY(yaw).setPosition(actor.position)
       center.set(sway,h,.07*fall+.087*crouching)
       const spineY=center.y
@@ -550,9 +599,10 @@ export function createFrames(count){
       place(waist,center,flight?lean*.82:fall*.72,facing+.097*wave*walk,preview?0:.015*wave*walk)
       put(hips,local.copy(waist).scale(scale.set((.161+.839*width)*(animal?1.055:1),1,animal?1.039*width:width)))
       if(animal&&wild.tails[species]){
-        const kick=.079*walk*wave-.861*crouching-.86*fall
-        const wag=(.077+.046*walk)*Math.sin(time*(2.46+1.17*walk)+seed*6.283)
-        local.copy(waist).multiply(turnPart.makeRotationFromEuler(angle.set(kick,wag,0)))
+        const kick=gesture.lift-(species===7?.932:.861)*crouching-.86*fall
+        turnPart.makeRotationFromEuler(angle.set(kick,gesture.wag,0))
+        turnPart.elements[12]=-turnPart.elements[8]*.129*width
+        local.copy(waist).multiply(turnPart)
         put(wild.tails[species],local.scale(scale.set(1,1-.11*crouching,width)))
       }
       center.y=spineY
@@ -574,7 +624,9 @@ export function createFrames(count){
       const skull=.57+.518*width
       local.scale(animal?scale.setScalar(1.21):scale.set(skull,1.017,skull))
       if(animal){
-        put(pets[species],local,team,headId)
+        const pet=pets[species]
+        if(level>=0)gesture.write(pet.userData.expression,pet.count,detail)
+        put(pet,local,team,headId)
         if(headId)put(hats[headId],local.multiply(hatMounts[species]))
       }else{
         put(head,local)
@@ -687,6 +739,13 @@ export function createFrames(count){
         if(grew||cache.outfitChanged){
           outfit.updateRanges[0]=cache.styleRange
           outfit.needsUpdate=true
+        }
+        if(cache.expression?.pending){
+          const {data,range}=cache.expression
+          range.count=mesh.count*8
+          data.updateRanges[0]=range
+          data.needsUpdate=true
+          cache.expression.pending=false
         }
         cache.pulseChanged=cache.outfitChanged=false
       }

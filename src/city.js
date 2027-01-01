@@ -77,15 +77,16 @@ export const cityTextures=Object.freeze(['lawn','gate','ficus','diner','sprig','
 export const yieldStage=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0))
 
 export async function environmentMaps(compact,progress){
-  let loaded=4
-  const add=n=>progress(loaded+=n)
+  const textures=[...sharedTextures,...cityTextures]
+  let loaded=4,geometryShare=0
+  const add=n=>{loaded+=n;progress(loaded+16*geometryShare)}
   const item=(promise,weight)=>promise.then(value=>{add(weight);return value})
   const [cube,geometry,lighting,layers]=await Promise.all([
     item(readCube(0,compact),2),
-    item(payload('city'),8),
+    payload('city',fraction=>{geometryShare=fraction;add(0)}),
     item(payload('bounce'),2),
     cityLayers(()=>add(1)),
-    prepareMaps(null,[...sharedTextures,...cityTextures],()=>add(1))
+    prepareMaps(null,textures,()=>add(18/textures.length))
   ])
   cube.addEventListener('dispose',cube.onUpdate)
   cube.onUpdate=null
@@ -126,6 +127,7 @@ export async function city(scene,camera,renderer,compact,assets,progress,reduced
     if(o.name.startsWith('Skyline ')||o.name==='District embankments')o.renderOrder=231
   })
   await checkpoint(90)
+  renderer.initTexture?.(field.volume)
   lightSurfaces(scene,field)
   await checkpoint(90)
   const reset=await prepareVisibility(scene,camera,yieldStage,reduced)

@@ -227,6 +227,7 @@ function gatePlayers(){
 }
 function configure(patch){
   profile.configure(patch)
+  if(stage&&(patch.mode||patch.arena))display.prime?.(profile.options)
   if(state==='menu')showMenu()
 }
 bindLobby(()=>profile.options,configure,gatePlayers)
@@ -522,12 +523,14 @@ async function enter(){
       if(cancelled())return
     }
     progress(91)
+    const atlas=display.prime?.(target,pending?.arena?.id)
     stage.configure(profile.options,profile.locker)
     if(pending){
       stage.select(pending,lineup)
       if(!session&&!practising)profile.lineup(lineup)
     }else stage.preview(target)
-    await progress(100)
+    const view=pending&&!practising?stage.firstView?.(pending):null
+    await Promise.all([progress(100),atlas,view])
     if(cancelled())return
     clearTimeout($('portraits').timer)
     body.dataset.loaded='true'
@@ -622,7 +625,11 @@ async function load(){
   initializing=true
   try{
     audio.prepare()
-    stage=await initStage($('world'),profile.options,progress,profile.locker)
+    const [,ready]=await Promise.all([
+      display.prime?.(profile.options),
+      Promise.resolve().then(()=>initStage($('world'),profile.options,progress,profile.locker))
+    ])
+    stage=ready
     enter()
   }catch(e){
     console.error(e)

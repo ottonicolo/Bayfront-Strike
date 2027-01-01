@@ -246,3 +246,36 @@ test('Hong Kong time drives all three lighting states, including across local mi
     assert.deepEqual(states,['day','dusk','night'])
   }
 })
+
+test('Rain prewarming uploads a single drop without changing clear skies or the first wet frame',()=>{
+  const layout=getArena('campus')
+  const climate=new T.Vector4(),fog=new T.Fog(0xffffff)
+  const warm=atmosphere(new T.Scene(),layout,climate,null,fog)
+  const cold=atmosphere(new T.Scene(),layout,climate,null,fog)
+  const game={arena:layout,view:{place:0},time:12}
+  const pose=new T.Vector3(1.5,45,3)
+  try{
+    warm.prepare()
+    assert.equal(warm.group.visible,false)
+    assert.equal(warm.group.geometry.instanceCount,0)
+    assert.throws(()=>warm.warm(()=>{
+      assert.equal(warm.group.visible,true)
+      assert.equal(warm.group.geometry.instanceCount,1)
+      throw Error('cancelled')
+    }),/cancelled/)
+    assert.equal(warm.group.visible,false)
+    assert.equal(warm.group.geometry.instanceCount,0)
+    warm.update(game,pose)
+    assert.equal(warm.group.visible,false)
+    climate.y=1
+    for(const y of [45,12,60]){
+      pose.y=y
+      warm.update(game,pose);cold.update(game,pose)
+      const src=warm.group.geometry,ref=cold.group.geometry
+      assert.equal(src.instanceCount,ref.instanceCount)
+      assert.deepEqual(src.attributes.drip.array.subarray(0,src.instanceCount*4),ref.attributes.drip.array.subarray(0,ref.instanceCount*4))
+    }
+  }finally{
+    warm.dispose();cold.dispose()
+  }
+})

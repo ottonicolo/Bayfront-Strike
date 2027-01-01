@@ -1,7 +1,7 @@
 import {northernFronts} from './northern-fronts.js'
 import {terraces} from './terraces.js'
 import {rooftops} from './rooftops.js'
-import {forum} from './forum.js'
+import {forum,forumBatches} from './forum.js'
 import {foyer} from './foyer.js'
 import {timber} from './timber.js'
 import {courtyard} from './courtyard.js'
@@ -23,12 +23,23 @@ import {gate} from './gate.js'
 import {grounds} from './grounds.js'
 import {bridges} from './bridges.js'
 import {blockY} from './block-y.js'
-import {stairs} from './stairs.js'
+import {stairs,stairBatches} from './stairs.js'
 import {innovation} from './innovation.js'
 import {detail} from './surface.js'
 import * as T from 'three'
 import {streets} from './streets.js'
 import {blockZ} from './block-z.js'
+
+export async function buildInSlices(batches,pause){
+  let start=performance.now()
+  for(;;){
+    const step=batches.next()
+    if(step.done)return step.value
+    if(performance.now()-start<6)continue
+    await pause()
+    start=performance.now()
+  }
+}
 
 export async function assemble(scene,campus,maps,touch=false,progress=()=>{},interactive=false,source,{interiors,layers={}}={}){
   let slice=performance.now()
@@ -79,8 +90,8 @@ export async function assemble(scene,campus,maps,touch=false,progress=()=>{},int
     border.receiveShadow=true
     scene.add(border)
   })
-  campus.updateMatrixWorld(true)
-  stairs(scene,campus,maps)
+  if(interactive)await buildInSlices(stairBatches(scene,campus,maps),()=>progress(75))
+  else stairs(scene,campus,maps)
   if(interactive)await progress(76)
   bridges(scene,campus,maps)
   if(interactive)await progress(78)
@@ -115,7 +126,7 @@ export async function assemble(scene,campus,maps,touch=false,progress=()=>{},int
   if(interactive)await progress(86)
   probes.push(foyer(scene,campus,maps))
   if(interactive)await progress(86)
-  probes.push(forum(scene,campus,maps))
+  probes.push(interactive?await buildInSlices(forumBatches(scene,campus,maps),()=>progress(86)):forum(scene,campus,maps))
   if(interactive)await progress(86)
   probes.push(terraces(scene,campus,maps))
   await progress(87)

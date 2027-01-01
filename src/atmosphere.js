@@ -233,11 +233,11 @@ function rainSheet(arena,compact,uniforms){
   mesh.renderOrder=5
   const decks=new WeakMap()
   let lastX,lastZ,lastY,lastArena
-  function update(game){
+  function update(game,preparing=false){
     const eye=uniforms.wxEye.value
     const x=Math.round(eye.x/4)*4,z=Math.round(eye.z/4)*4
-    const air=eye.y>26||!!game.view?.place
-    mesh.visible=uniforms.wxState.value.y>.001
+    const air=preparing||eye.y>26||!!game.view?.place
+    mesh.visible=preparing||uniforms.wxState.value.y>.001
     if(!mesh.visible||x===lastX&&z===lastZ&&air===lastY&&lastArena===game.arena)return
     lastX=x;lastZ=z;lastY=air;lastArena=game.arena
     if(air&&!decks.has(lastArena))decks.set(lastArena,roofHeights(lastArena,arena))
@@ -267,7 +267,24 @@ function rainSheet(arena,compact,uniforms){
       drops.needsUpdate=true
     }
   }
-  return {mesh,update}
+  function prepare(){
+    if(mesh.visible||decks.has(arena))return
+    update({arena},true)
+    mesh.visible=false
+    geometry.instanceCount=0
+    lastArena=null
+  }
+  function warm(draw){
+    const {visible}=mesh,{instanceCount}=geometry
+    mesh.visible=true
+    geometry.instanceCount=1
+    try{return draw()}
+    finally{
+      mesh.visible=visible
+      geometry.instanceCount=instanceCount
+    }
+  }
+  return {mesh,update,prepare,warm}
 }
 
 export function atmosphere(scenery,arena,climate,cube,fog,compact=false){
@@ -278,7 +295,7 @@ export function atmosphere(scenery,arena,climate,cube,fog,compact=false){
   }
   const restore=respond(scenery,uniforms)
   const rain=rainSheet(arena,compact,uniforms)
-  return {group:rain.mesh,update(game,pose){
+  return {group:rain.mesh,prepare:rain.prepare,warm:rain.warm,update(game,pose){
     const [cx,cz]=game.arena.campusCenter
     uniforms.wxEye.value.set(pose.x+cx,pose.y,pose.z+cz)
     uniforms.wxClock.value=game.time

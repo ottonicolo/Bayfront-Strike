@@ -38,7 +38,7 @@
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;mode=campaign&amp;arena=canopy"><img width="32%" src="docs/readme/canopy.webp" alt="大學廣場"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;mode=campaign&amp;arena=switchyard"><img width="32%" src="docs/readme/switchyard.webp" alt="創新樓"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;mode=campaign&amp;arena=highrise"><img width="32%" src="docs/readme/highrise.webp" alt="李嘉誠樓"></a></p>
 
-降落天台後，可以直接穿過門口行樓梯，亦可以跳落去。矮牆和課桌都可以跳上去。落差 3 米內安全，超過 3 米會受傷，達到 12 米直接淘汰。33 處樓宇、樓翼和場館共有 209 個可玩室內樓層。出入口與室內佈局按遊戲需要設計。日光隨香港時間變化。開局出現晴天、雨天或陰天的機會相同，整場天氣最多轉變一次。
+降落天台後，可以直接穿過門口行樓梯，亦可以跳落去。矮牆和課桌都可以跳上去。落差 3 米內安全，超過 3 米會受傷，達到 12 米直接淘汰。主校園有 45 處可進入的樓宇、樓翼和場館，共 303 個室內樓層，包括圖書館自修區、學生電腦中心和時裝設計室。出入口與室內佈局按遊戲需要調整。日光隨香港時間變化。開局出現晴天、雨天或陰天的機會相同，整場天氣最多轉變一次。
 
 <p align="center"><a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;mode=campaign&amp;arena=canopy"><img width="49%" src="docs/readme/library.webp" alt="樓宇一覽"></a> <a href="https://ottonicolo.github.io/PolyU-Battleground/?lang=zh-Hant&amp;mode=royale"><img width="49%" src="docs/readme/map-zh-Hant.webp" alt="地圖與標記"></a></p>
 

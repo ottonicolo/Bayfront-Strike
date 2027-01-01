@@ -111,6 +111,12 @@ export function walkways(arena){
   return rings
 }
 
+export function paintPreparedAtlas(canvas,arena,texture,paths,edges){
+  surfaces.set(arena,paths)
+  transitions.set(arena,edges)
+  return paintAtlas(canvas,arena,texture)
+}
+
 export function paintAtlas(canvas,arena,texture){
   const w=arena.width,d=arena.depth,scale=(arena.id==='campus'?2432:1600)/Math.max(w,d)/2
   canvas.width=Math.round(2*w*scale)

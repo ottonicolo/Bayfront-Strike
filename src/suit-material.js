@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {maps} from './maps.js'
 import {dyeColors,fxColors} from './suit-colors.js'
+import {napUniforms,napShader} from './animal-fur.js'
+import {tailWaves} from './animal-tail.js'
 import {garmentPalette,garmentMotion,garmentTint,garmentSurface,garmentNormal,garmentSheen} from './garment.js'
 
 const colors=hexes=>hexes.map(hex=>new T.Color(hex))
@@ -53,6 +55,7 @@ export function suitMaterial(){
   material.customProgramCacheKey=()=>studio.value?'equipped-operators-studio':'equipped-operators'
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{suitTime:clock,facesMap:portraits,clothMap:fabric,outfitMapsReady:available,
+      ...napUniforms,tailWaves:{value:tailWaves},
       fxTones:{value:effects},dyeTones:{value:dyes},leadTones:{value:leadTones},complexion:{value:skinTones},
       hairTones:{value:hairTones},landmarks:{value:landmarks},garmentTones:{value:palette},
       scarfTones:{value:scarves},leadCuts:{value:leadCuts},
@@ -65,6 +68,7 @@ export function suitMaterial(){
       uniform vec3 leadTones[6];
       uniform vec3 scarfTones[8];
       uniform vec4 leadCuts[8];
+      uniform vec4 tailWaves[11];
       uniform highp sampler2D garmentTones;
       const float studioLight=${studio.value?'1.':'0.'};
       uniform vec3 studioHead;
@@ -91,7 +95,7 @@ export function suitMaterial(){
       }
       float grab=smoothstep(.04,.26,pulse.w)*(1.-smoothstep(.79,.98,pulse.w));
       float slide=smoothstep(.28,.45,pulse.w)*(1.-smoothstep(.52,.75,pulse.w));
-      transformed.yz+=travel.xy*grab+vec2(-.136,.014)*travel.z*slide;`)
+      if(!wagging)transformed.yz+=travel.xy*grab+vec2(-.136,.014)*travel.z*slide;`)
       .replace('#include <color_vertex>',`
       #include <color_vertex>
       squad=mix(vec3(.076,.82,.633),vec3(1.,.177,.056),pulse.x);
@@ -129,13 +133,14 @@ export function suitMaterial(){
         idPortrait=vec3(facePx.x/1774.,1.-facePx.y/887.,occlusion);
       }else if(role>7.5&&role<8.5)idPortrait=vec3(textile.xy,occlusion);
       else if(role>13.5&&role<14.5&&textile.w<.5)idPortrait=vec3(textile.xy,step(3.5,outfit.z));
+      else if(role>28.5&&role<29.5)idPortrait=vec3(textile.yw,textile.x*tailWaves[clamp(int(outfit.z+.5)-8,0,10)].z);
       ${garmentTint}
       thread=vec4(role,textile.w,outfit.y,outfit.w);
       finish=coating;
       panel=margins;
       localMm=position*1000.;
       effect=pulse.yz;`)
-    shader.fragmentShader=common+radiance+`
+    shader.fragmentShader=common+radiance+napShader+`
       uniform sampler2D clothMap,facesMap;
       const float studioLight=${studio.value?'1.':'0.'};
       uniform bool outfitMapsReady;

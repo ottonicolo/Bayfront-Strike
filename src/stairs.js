@@ -1,6 +1,6 @@
 import {stairEdges} from './stair-edges.js'
 import {Batch,location3,masonry} from './fabric.js'
-import {fitStairs,gatePoint} from './stair-fit.js'
+import {fitStairBatches,gatePoint} from './stair-fit.js'
 import * as T from 'three'
 import {flights,landings} from './stair-layout.js'
 
@@ -15,11 +15,11 @@ const elevation=(v,h)=>v.clone().setY(h)
 const vector=(x,z,y)=>new T.Vector3(x,y,z)
 const color=(v,s=1)=>new T.Color(v).multiplyScalar(s)
 
-function batch(){
-  const position=[],uv=[],tint=[],index=[]
+function batch(textured=true){
+  const position=[],uv=textured?[]:null,tint=[],index=[]
   function vertex(p,u,v,c){
     position.push(p.x,p.y,p.z)
-    uv.push(u,v)
+    if(uv)uv.push(u,v)
     tint.push(c.r,c.g,c.b)
   }
   function face(a,b,c,d,ca,cb=ca,u=0,v=0,depth=a.distanceTo(d),leaf=false){
@@ -104,8 +104,10 @@ function batch(){
     if(!index.length)return
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(position,3))
-    if(name!=='Handrails'&&name!=='Rail fittings')geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    geo.setAttribute('color',new T.Uint8BufferAttribute(tint.map(v=>Math.min(255,Math.round(v*255))),3,true))
+    if(uv)geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    const colors=new T.Uint8BufferAttribute(tint.length,3,true)
+    for(let i=0;i<tint.length;i++)colors.array[i]=Math.min(255,Math.round(tint[i]*255))
+    geo.setAttribute('color',colors)
     geo.setIndex(index)
     geo.computeVertexNormals()
     const mesh=new T.Mesh(geo,material)
@@ -121,11 +123,14 @@ function railSections(){
   function region(a,b=a){
     const x=Math.round((a.x+b.x)/94),z=Math.round((a.z+b.z)/94)
     const id=x+z*1024
-    if(!sections.has(id))sections.set(id,batch())
+    if(!sections.has(id))sections.set(id,batch(false))
     return sections.get(id)
   }
-  function add(parent,name,material){
-    for(const section of sections.values())section.add(parent,name,material)
+  function* add(parent,name,material){
+    for(const section of sections.values()){
+      section.add(parent,name,material)
+      yield
+    }
   }
   return {tube:(a,b,...args)=>region(a,b).tube(a,b,...args),region,add}
 }
@@ -389,19 +394,29 @@ function escalator(solid,name,pos,points){
 }
 
 export function stairs(scene,solid,maps={}){
-  fitStairs(solid)
+  const batches=stairBatches(scene,solid,maps)
+  while(!batches.next().done){}
+}
+
+export function* stairBatches(scene,solid,maps={}){
+  yield* fitStairBatches(solid)
   escalator(solid,'Z',(s,d,h)=>vector(-20.2982+.95979*s+.28074*d,-271.1329+.28074*s-.95979*d,h),
     [[-.77,16.81],[.2,16.81],[12.6,22.93],[14.58,22.93]])
+  yield
   escalator(solid,'X',(s,d,h)=>vector(16.677+.66013171*d+.75114987*(s-5.73),-152.536-.75114987*d+.66013171*(s-5.73),h),
     [[.39,14.527],[1.4,14.527],[11,19.095],[13.45,19.095]])
+  yield
   for(const [name,center] of [['North',-143.015],['South',-140.46]]){
     escalator(solid,'U '+name,(s,d,h)=>location3(d,h,center+T.MathUtils.clamp(s-2.63,-.64,.64)),
       [[21.005,4.777],[21.38,4.777],[35.37,12.186],[37.26,12.186]])
+    yield
   }
   const tread=batch(),metal=railSections(),fittings=railSections()
   entrance(solid,scene,maps,tread,metal,fittings)
+  yield
   stairCheeks(solid,maps)
   stairEdges(solid,tread,metal,fittings)
+  yield
   for(const [id,h,x,z,r,s,i,j,a,b] of landings){
     const y=h+.012
     const tone=color(stone.has(id)||id>=3000?0xd1c8b8:0xc78a76)
@@ -510,6 +525,7 @@ export function stairs(scene,solid,maps={}){
       if(width>9)lanes.push(.2,.4,.6,.8)
     }
     for(const lane of lanes)rails(metal,fittings,l,r,tl,tr,start,finish,n,lane)
+    yield
   }
   const surface=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.88,map:maps.stone??null})
   surface.onBeforeCompile=shader=>{
@@ -584,6 +600,7 @@ export function stairs(scene,solid,maps={}){
     `)
   }
   tread.add(solid,'Stair flights',surface)
-  metal.add(solid,'Handrails',steel)
-  fittings.add(scene,'Rail fittings',steel)
+  yield
+  yield* metal.add(solid,'Handrails',steel)
+  yield* fittings.add(scene,'Rail fittings',steel)
 }

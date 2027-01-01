@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {buildings} from './places.js'
 import {maps} from './maps.js'
+import {vestibule} from './vestibule.js'
 
 const template=new T.BoxGeometry(),palette=new Map()
 const color=hex=>{
@@ -10,50 +11,76 @@ const color=hex=>{
 const warm=0xe8e3d4,steel=0xacc2bf,slate=0x2e424c,ash=0x566369,ink=0x17262d
 const red=0xb43836,white=0xfdf8e7,mint=0x6dffe0,yellow=0xfac65f
 
-function sheet(group,name,material,scale=1,paved=false){
-  const positions=[],normals=[],colors=[],uv=[],indices=[]
-  const slabs=paved?[]:null
+function sheet(group,name,material,quads,scale=1,paved=false){
+  let capacity=quads*4,count=0,draw=0
+  let positions=new Float32Array(capacity*3),normals=new Float32Array(capacity*3)
+  let colors=new Float32Array(capacity*3),uv=new Float32Array(capacity*2)
+  let indices=new (capacity<65536?Uint16Array:Uint32Array)(quads*6)
+  let slabs=paved?new Float32Array(capacity*2):null
+  function reserve(n){
+    if(count+n<=capacity)return
+    capacity=Math.max(count+n,capacity*2)
+    function grow(a,channels,Type=Float32Array){
+      const next=new Type(capacity*channels)
+      next.set(a)
+      return next
+    }
+    positions=grow(positions,3);normals=grow(normals,3)
+    colors=grow(colors,3);uv=grow(uv,2)
+    indices=grow(indices,1.5,capacity<65536?Uint16Array:Uint32Array)
+    if(slabs)slabs=grow(slabs,2)
+  }
   let ox=0,oy=0,oz=0,c=1,s=0
   function anchor(x,y,z,yaw=0){
     ox=x;oy=y;oz=z
     c=Math.cos(yaw);s=Math.sin(yaw)
   }
   function vertex(x,y,z,nx,ny,nz,tone,u,v){
-    positions.push(ox+c*x+s*z,oy+y,oz+c*z-s*x)
-    normals.push(c*nx+s*nz,ny,c*nz-s*nx)
-    colors.push(tone.r,tone.g,tone.b)
-    uv.push(u,v)
+    const p=count*3,q=count*2
+    positions[p]=ox+c*x+s*z;positions[p+1]=oy+y;positions[p+2]=oz+c*z-s*x
+    normals[p]=c*nx+s*nz;normals[p+1]=ny;normals[p+2]=c*nz-s*nx
+    colors[p]=tone.r;colors[p+1]=tone.g;colors[p+2]=tone.b
+    uv[q]=u;uv[q+1]=v
+    count++
   }
-  function box(x,y,z,w,h,d,rgb){
-    const tone=color(rgb),base=positions.length/3
+  function box(x,y,z,w,h,d,rgb,pitch=0,rake=0){
+    const cp=Math.cos(pitch),sp=Math.sin(pitch),nzRear=rake?1/Math.hypot(1,rake):1
+    const tone=color(rgb),base=count
+    reserve(24)
     const {position:p,normal:n,uv:tex}=template.attributes
     for(let i=0;i<p.count;i++){
       const a=p.getX(i)*w,b=p.getY(i)*h,e=p.getZ(i)*d
       const nx=n.getX(i),ny=n.getY(i),nz=n.getZ(i)
       const u=(nx?d:w)*tex.getX(i)/scale,v=(ny?d:h)*tex.getY(i)/scale
-      vertex(x+a,y+b,z+e,nx,ny,nz,tone,u,v)
-      if(slabs)slabs.push(ny>0?w:0,ny>0?d:0)
+      if(pitch)vertex(x+a,y+cp*b-sp*e,z+sp*b+cp*e,nx,cp*ny-sp*nz,sp*ny+cp*nz,tone,u,v)
+      else if(rake&&e>0)vertex(x+a,y+b,z+e+rake*a,nx-rake*nz*nzRear,ny,nz*nzRear,tone,u,v)
+      else vertex(x+a,y+b,z+e,nx,ny,nz,tone,u,v)
+      if(slabs&&ny>0){slabs[2*count-2]=w;slabs[2*count-1]=d}
     }
-    for(const i of template.index.array)indices.push(base+i)
+    const order=template.index.array
+    for(let i=0;i<order.length;i++)indices[draw++]=base+order[i]
   }
   function label(x,y,z,w,h,rgb,flat=true,region=[0,0,1,1]){
-    const [l,b,r,t]=region,base=positions.length/3,tone=color(rgb)
+    const [l,b,r,t]=region,base=count,tone=color(rgb)
+    reserve(4)
     for(const [a,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
       const u=a<0?l:r,v=j<0?b:t
       if(flat)vertex(x+a*w*.5,y,z-j*h*.5,0,1,0,tone,u,v)
       else vertex(x-a*w*.5,y+j*h*.5,z,0,0,-1,tone,u,v)
     }
-    indices.push(base,base+1,base+2,base,base+2,base+3)
+    indices[draw++]=base;indices[draw++]=base+1;indices[draw++]=base+2
+    indices[draw++]=base;indices[draw++]=base+2;indices[draw++]=base+3
   }
   function finish(){
-    if(!indices.length){material.dispose();return}
+    if(!draw){material.dispose();return}
     const geometry=new T.BufferGeometry()
-    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-    geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
-    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    if(slabs)geometry.setAttribute('slabSize',new T.Float32BufferAttribute(slabs,2))
-    geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    geometry.setIndex(indices)
+    const attr=(a,n)=>new T.BufferAttribute(a.subarray(0,count*n),n)
+    geometry.setAttribute('position',attr(positions,3))
+    geometry.setAttribute('normal',attr(normals,3))
+    geometry.setAttribute('uv',attr(uv,2))
+    if(slabs)geometry.setAttribute('slabSize',attr(slabs,2))
+    geometry.setAttribute('color',attr(colors,3))
+    geometry.setIndex(new T.BufferAttribute(indices.subarray(0,draw),1))
     geometry.computeBoundingSphere()
     const mesh=new T.Mesh(geometry,material)
     mesh.name=name
@@ -177,13 +204,14 @@ export function createAccess(arena,list=buildings(arena),cube=null){
   const light=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-.25,polygonOffsetUnits:-1})
   const text=print?new T.MeshBasicMaterial({map:print.map,alphaTest:.38,vertexColors:true,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}):null
   const arrows=guidelight()
-  const deck=sheet(group,'Roof · decks',roof,2.73,true)
-  const rails=sheet(group,'Roof · parapets',alloy,1.16)
-  const doors=sheet(group,'Access · doorways',trim)
-  const panes=sheet(group,'Access · laminated glass',glass,1.1)
-  const lit=sheet(group,'Access · lighting',light)
-  const paths=sheet(group,'Access · arrows',arrows)
-  const letters=text?sheet(group,'Access · block codes',text):null
+  const n=list.length
+  const deck=sheet(group,'Roof · decks',roof,12*n,2.73,true)
+  const rails=sheet(group,'Roof · parapets',alloy,204*n,1.16)
+  const doors=sheet(group,'Access · doorways',trim,212*n)
+  const panes=sheet(group,'Access · laminated glass',glass,16*n,1.1)
+  const lit=sheet(group,'Access · lighting',light,94*n)
+  const paths=sheet(group,'Access · arrows',arrows,2*n)
+  const letters=text?sheet(group,'Access · block codes',text,5*n):null
   const batches=[deck,rails,doors,panes,lit,paths]
   if(letters)batches.push(letters)
   function fascia(h,height,width,front){
@@ -202,12 +230,18 @@ export function createAccess(arena,list=buildings(arena),cube=null){
   function entrance(h,top){
     const p=top?roofDoor(h):h.door
     for(const b of batches)b.anchor(p.x,p.y,p.z,p.yaw)
-    const width=top?2.7:2.54,half=top?1:1.1
+    if(!top){
+      vestibule(arena,h,rails,doors,panes,lit)
+      fascia(h,2.5,2.54,0)
+      paths.label(0,.052,-1.062,1.64,1.444,mint)
+      return
+    }
+    const width=2.7,half=1
     const thickness=width*.5-half
-    const depth=top?.9:.335
+    const depth=.9
     for(const sign of [-1,1]){
       const u=sign*(half+.5*thickness)
-      rails.box(u,1.054,depth*.5,thickness,2.108,depth,top?0xb9b7a8:slate)
+      rails.box(u,1.054,depth*.5,thickness,2.108,depth,0xb9b7a8)
       doors.box(u,1.05,.002,thickness-.012,2.096,.046,steel)
       doors.box(u,.182,-.018,thickness,.363,.064,ash)
       panes.label(u,1.203,-.026,thickness-.049,1.43,white,false)
@@ -217,11 +251,9 @@ export function createAccess(arena,list=buildings(arena),cube=null){
     rails.box(0,2.29,depth*.5,width,.386,depth,slate)
     rails.box(0,2.461,depth*.5,width+.012,.078,depth+.01,0xd1d6cd)
     fascia(h,2.5,width,0)
-    if(top){
-      rails.box(0,1.063,.872,2,2.123,.056,ink)
-      deck.box(0,.009,.434,2,.018,.855,steel)
-    }
-    paths.label(0,top?.024:.052,-1.062,1.64,1.444,mint)
+    rails.box(0,1.063,.872,2,2.123,.056,ink)
+    deck.box(0,.009,.434,2,.018,.855,steel)
+    paths.label(0,.024,-1.062,1.64,1.444,mint)
   }
   for(const h of list){
     const {x,y,z,width:w,depth:d}=h

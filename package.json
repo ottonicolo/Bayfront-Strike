@@ -1,10 +1,10 @@
 {
   "name": "polyu-battleground",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/lobby.js --bundle --minify --format=iife --outfile=site/lobby.js && esbuild src/app.js --bundle --minify --format=esm --outfile=site/app.js --legal-comments=external",
+    "build": "esbuild src/map-worker.js --bundle --minify --format=iife --outfile=site/map-worker.js && esbuild src/lobby.js --bundle --minify --format=iife --outfile=site/lobby.js && esbuild src/app.js --bundle --minify --format=esm --outfile=site/app.js --legal-comments=external",
     "start": "python3 tools/serve.py",
     "test": "node --test tests/*.test.js",
     "assets": "node tools/pack.cjs sources",

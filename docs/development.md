@@ -33,11 +33,13 @@ The launcher looks for the installed game alongside the application and falls ba
 
 [Battle](../src/battle.js) uses a 1/120 s simulation step. Actual rendering speed depends on the browser, GPU, scene and graphics settings. [The renderer](../src/renderer.js) handles streaming and [character instances](../src/frames.js). [Building layouts](campus-buildings.md) and [floor plans](../src/floorplan.js) define the playable interiors. The layouts provide gameplay routes and are fictionalized.
 
+[Map preparation](../src/map-cache.js) runs alongside the scene download. The browser starts a worker from `map-worker.js`, and the portable edition reads the bundled copy. The main canvas can also draw the map when workers are unavailable. [Scene preparation](../src/gpu-warmup.js) compiles shader variants and uploads textures and large buffers in batches. The [door view](../src/door-view.js) draws only the visible opening when looking between spaces.
+
 [Profiles](../src/profile.js) store progress in the offline edition. Browser storage can depend on the file path and browser profile. Export before moving the installation, then import from the new location. Older compatible profiles retain settings and inventory. A match on a retired map cannot be restored on the new campus.
 
 ## Rebuilding art assets
 
-The checkout includes the runtime meshes, lighting and textures. The local authoring archive contains survey inputs in `sources/` and the character references under `sources/artwork/PolyU-Battleground-1.3/characters/`. The model files and layered source archive are separate from the public build.
+The checkout includes the runtime meshes, lighting and textures. The local authoring archive contains survey inputs in `sources/` and the character references under `sources/artwork/PolyU-Battleground-1.3/characters/`. The added material originals live in `sources/artwork/PolyU-Battleground-1.5/`. The model files and layered source archive are separate from the public build.
 
 With those sources present, `node tools/cover.mjs` packs the cover illustrations and wardrobe icons. Character depth sampling uses Python, PyTorch and Transformers with [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf). Use the local checkpoint with its configuration and the weight checksum verified by the script.
 
@@ -48,6 +50,6 @@ npm run build
 python3 tools/audit.py --manifest
 ```
 
-The character builder packs front, side, rear and eyelid textures, together with depth samples. [The head builder](../src/animal-head.js) creates three mesh resolutions with shaped ears, snouts, hair and horns. The wardrobe and the live match share these meshes. [The studio test](../tests/turntable.py) uses Playwright Chromium and the game renderer. For a video, install imageio-ffmpeg and pass `--faces 9 --frames 120 --fps 24`.
+The character builder packs front, side, rear and eyelid textures, together with depth samples. [The head builder](../src/animal-head.js) creates three mesh resolutions with shaped ears, snouts, hair and horns. The wardrobe and the live match share these meshes. [Motion profiles](../src/animal-motion.js) control ear flex, gaze, blinking and delayed tail motion across the twelve species. [Fur shading](../src/animal-fur.js) adds surface detail at close range. [The studio test](../tests/turntable.py) uses Playwright Chromium and the game renderer. For a video, install imageio-ffmpeg and pass `--faces 9 --frames 120 --fps 24`.
 
 See [the credits](../site/NOTICE.txt) for source data and licences.

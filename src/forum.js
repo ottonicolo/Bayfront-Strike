@@ -204,7 +204,7 @@ function servery(d,b){
   }
 }
 
-function diner(d,maps){
+function* diner(d,maps){
   const b=d.axis(-75.42,83.13,-68.71,76.55)
   const left=d.axis(-79.36,79.13,-75.42,83.13)
   const right=d.axis(-68.71,76.55,-72.64,72.54)
@@ -265,6 +265,7 @@ function diner(d,maps){
       for(let k=0;k<3;k++)side.box('frame',at,11.638+k*.029,.057,W-.058,.014,.037,silver,'FTD')
     }
     side.title(side===b||side===rear?'American Diner':'H Café',w/2,14.186,.079,side===b||side===rear?5.22:1.694,.511,'#fff4df')
+    yield
   }
   for(let i=0;i<5;i++){
     const h=14.117+i*.072
@@ -284,6 +285,7 @@ function diner(d,maps){
     b.box('lamps',x+.345,13.345,-1.267,1.102,.007,.006,0xffd3a6,'F')
     b.title(['BURGERS','SANDWICHES','SHAKES','COFFEE'][j],x+.348,13.46,-1.27,1.149,.208,'#fff4db')
     b.title(['BEEF  /  CHICKEN','CLUB  /  TOAST','STRAWBERRY','LATTE  /  MOCHA'][j],x+.348,13.236,-1.27,1.079,.095,'#ffce9a')
+    yield
     for(let k=-1;k<=1;k+=2)b.post('frame',x+.726*k,14.123,-1.38,.021,.899,iron,8)
     b.box('lamps',x,14.458,-1.241,1.995,.041,.046,0xef91ee)
     b.box('frame',x,14.513,-1.225,2.066,.061,.139,iron)
@@ -319,7 +321,7 @@ function diner(d,maps){
     b.post('frame',8.275+dx,13.758,-.388,.147,.048,coal,16)
   }
 }
-function seating(d,maps,core){
+function* seating(d,maps,core){
   const rosette=d.rosette
   const at=(x,z,a)=>{
     const u=Math.cos(a),v=Math.sin(a)
@@ -373,6 +375,7 @@ function seating(d,maps,core){
       b.box('oak',0,floor+.744,z,.795,.035,.09,i%3===1?0xd9a873:0xf0c496)
       for(const x of [-.34,.34])b.post('frame',x,floor+.763,z,.006,.003,silver,6)
     }
+    yield
   }
   for(const [x,z,w] of [[-57.036,85.29,2.478],[-59.647,73,2.816],[-56.41,101.621,2.352],[-71.968,70.018,2.502]]){
     const b=at(x,z,-Math.PI/4)
@@ -383,13 +386,14 @@ function seating(d,maps,core){
       for(const k of [-1,1])rosette(b,.751*i,floor+.58,k*.571,1.424-.184*i,16)
       if(i)rosette(b,1.056*i,floor+.58,0,1.11,16)
     }
+    yield
   }
   for(const [x,z,r] of [[-73.914,86.825,1.507],[-73.991,88.38,1.424],[-72.302,87.562,1.373],[-73.97,101.901,1.896],[-74.032,97.954,1.454],[-70.534,95.612,1.326]]){
     rosette(core,x,11.984,z,r,23)
   }
 }
 
-function lightwell(d,core,maps){
+function* lightwell(d,core,maps){
   const low=5.004
   const edge=v=>-55.86+.053*(v-68.03)
   const body=d.layer('stone/solid'),under=d.layer('pier/solid')
@@ -438,12 +442,14 @@ function lightwell(d,core,maps){
     }
   }
   const rosette=d.rosette
+  yield
   for(const [x,z,length] of [[-53.99,74,5.631],[-53.534,83.436,6.216],[-53.238,94.346,8.44],[-52.456,102.922,4.91]]){
     const b=d.axis(x+.0265*length,z+.5*length,x-.0265*length,z-.5*length)
     b.box('brick/solid',length*.5,5.229,.331,length,.465,1.428,0xfff4e9)
     b.box('stone',length*.5,5.494,.327,length+.086,.093,1.523,0xe7d7bf)
     b.box('mulch',length*.5,5.54,.327,length-.199,.036,1.251,0xfaf6ec)
     for(let j=.477;j<length-.212;j+=.633)rosette(b,j,5.554,.463+.296*Math.sin(j*4.08),1.601+.29*Math.cos(j*1.13),15)
+    yield
   }
   for(const [x,z,X,Z] of [[-55.78,68.117,-42.08,67.969],[-42.331,107.326,-53.76,107.566]]){
     const wall=d.axis(x,z,X,Z)
@@ -453,10 +459,20 @@ function lightwell(d,core,maps){
 }
 
 export function forum(scene,campus,maps){
+  const batches=forumBatches(scene,campus,maps)
+  let step=batches.next()
+  while(!step.done)step=batches.next()
+  return step.value
+}
+
+export function* forumBatches(scene,campus,maps){
   openBay(campus,'B36556',-77,-53.46,68.231,104.674,19.51,20.84)
+  yield
   openBay(campus,'B36556',-79.506,-68.53,72.34,83.273,11.423,15.034)
+  yield
   for(const [lo,hi] of [[-84.177,-75.423],[-71.123,-54.801]]){
     openBay(campus,'B36556',lo,hi,87.425,87.921,11.4187,11.994)
+    yield
   }
   const d=new District('FGHJ Courtyard',maps,[-65,14,84],[18,10,23])
   d.rosette=plantFerns(d,maps)
@@ -464,10 +480,12 @@ export function forum(scene,campus,maps){
   const core=d.axis(0,0,1,0)
   core.box('stone/solid',-62.96,11.388,87.66,16.128,.056,.527,0xd1cdbe)
   core.box('stone/solid',-78.121,11.388,87.714,5.367,.056,.482,0xd1cdbe)
-  lightwell(d,core,maps)
+  yield* lightwell(d,core,maps)
   truss(d,core,campus,maps)
-  diner(d,maps)
-  seating(d,maps,core)
+  yield
+  yield* diner(d,maps)
+  yield* seating(d,maps,core)
+  yield
   for(const m of Object.values(d.palette))m.userData.counter=true
   const probe=d.finish(scene,campus)
   const sign=d.buildings.getObjectByName('Letters · '+d.name)
